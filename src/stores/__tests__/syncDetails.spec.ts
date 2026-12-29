@@ -1292,6 +1292,21 @@ describe('moving a -v3 cache and outbox', () => {
     expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
   })
 
+  it('sends a lifted note again only once, then takes the server’s copy', async () => {
+    migrated({ sq: 'Theirs' })
+    editedOffline()
+    for (let i = 0; i < 2; i++)
+      api.failNext('PUT', '/details/exercise/sq', 409, {
+        error: 'conflict',
+        rev: 1,
+        details: { notes: 'Theirs' },
+      })
+    const { sync, details } = await start()
+    expect(api.paths('PUT /details/exercise/sq')).toHaveLength(2)
+    expect(details.notesOf('exercise', 'sq', WEEK)).toBe('Theirs')
+    expect(sync.notice).toBe(DETAILS_CONFLICT_NOTICE)
+  })
+
   it('takes the server’s rev-1 copy over a write that was not lifted', async () => {
     migrated({ sq: 'Old note' })
     api.stall('GET', '/state')

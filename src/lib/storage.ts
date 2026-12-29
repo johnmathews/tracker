@@ -383,6 +383,8 @@ export const DEFAULT_REST_COLOUR: RestColour = 'green'
 export const DATA_KEY = 'tracker-v2'
 /** Food plans per week plus the diet log. */
 export const DIET_KEY = 'tracker-diet-v2'
+/** Which groups are open on this device (openGroups); signing out clears it. */
+export const OPEN_GROUPS_KEY = 'tracker-open-groups-v1'
 export const SETTINGS_KEY = 'tracker-settings-v1'
 /**
  * The earlier single-list format (`{ exercises, log }` and `{ foods, log }`; the exercise one is the
@@ -1219,13 +1221,17 @@ export function readKey(key: string): string | null {
   }
 }
 
-/** Skips unchanged values, so rewriting what is already stored fires no `storage` event. */
-export function writeKey(key: string, value: unknown): void {
+/**
+ * Skips unchanged values, so rewriting what is already stored fires no `storage` event. False when
+ * storage is full or unavailable: the app keeps running with what it has in memory.
+ */
+export function writeKey(key: string, value: unknown): boolean {
   try {
     const json = JSON.stringify(value)
     if (localStorage.getItem(key) !== json) localStorage.setItem(key, json)
+    return true
   } catch {
-    // Storage unavailable or full: keep running with in-memory state.
+    return false
   }
 }
 

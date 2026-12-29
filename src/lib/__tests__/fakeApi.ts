@@ -46,13 +46,22 @@ import {
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
 import { isPressAnimation } from '@/lib/pressAnimation'
 import {
+  dayItems,
   detailsSource,
   normalisePlanDays,
+  planSource,
   withPlanDays,
   type PlanDays,
   type PlanDaysByWeek,
 } from '@/lib/plans'
-import { TRACKER_TYPES, isTrackerKind, type Section, type TrackerTypeId } from '@/lib/trackerTypes'
+import { countedSets, isRecoveryItem } from '@/lib/tracker'
+import {
+  TRACKER_TYPES,
+  isTrackerKind,
+  type Item,
+  type Section,
+  type TrackerTypeId,
+} from '@/lib/trackerTypes'
 import {
   MAX_TRACKERS,
   firstTrackers,
@@ -236,6 +245,30 @@ function setCount(a: Account, s: string, week: string, id: string, day: number, 
   if (!Object.keys(weeks[week]!).length) delete weeks[week]
 }
 
+/**
+ * Whether a day keeps its count, as the API's `keeps_count`: the item counts sets on that day in
+ * the plan the week shows, its own or the latest before it, and a run keeps 1 to 4.
+ */
+function keepsCount(
+  a: Account,
+  s: string,
+  week: string,
+  id: string,
+  day: number,
+  sets: unknown,
+): boolean {
+  const kind = a.trackers.find((t) => t.id === s)!.kind
+  const plans = a.plans[s] ?? {}
+  const weeks = Object.fromEntries(Object.keys(plans).map((w) => [w, []]))
+  const source = planSource(weeks, week)
+  const plan = source === null ? undefined : plans[source]
+  if (!plan) return false
+  const days = source === week ? (plan.days ?? {}) : {}
+  const item = dayItems(plan.items as Item[], days, day).find((it) => it.id === id)
+  if (!countedSets(kind, item)) return false
+  return !isRecoveryItem(item!) || (typeof sets === 'number' && sets <= 4)
+}
+
 /** Whether `v` is a real Monday as `YYYY-MM-DD`, as the API's `monday_key` checks a week. */
 function isMonday(v: string): boolean {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v)
@@ -374,6 +407,7 @@ export class FakeApi {
   private failures: { method: string; path: string; status: number; body?: unknown }[] = []
   private held: (() => void)[] | null = null
   private stalled: { method: string; path: string }[] = []
+  private lost: { method: string; path: string }[] = []
   private delayed: { method: string; path: string; until: Promise<void> }[] = []
   /** Whether the request being routed said it was JSON, as the API's REST guard requires. */
   private json = false
@@ -400,6 +434,11 @@ export class FakeApi {
     const until = new Promise<void>((resolve) => (go = resolve))
     this.delayed.push({ method, path, until })
     return go
+  }
+
+  /** The next matching request is carried out, but its reply is lost: the app sees no answer. */
+  loseNext(method: string, path: string): void {
+    this.lost.push({ method, path })
   }
 
   /** Hold every reply until the returned function is called. */
@@ -617,7 +656,13 @@ export class FakeApi {
         ? new Response('<html>Bad Gateway</html>', { status: f!.status })
         : Response.json(f!.body, { status: f!.status })
     }
-    return this.route(method, path, body as Record<string, unknown>, expectedUser)
+    const reply = this.route(method, path, body as Record<string, unknown>, expectedUser)
+    const gone = this.lost.findIndex((l) => l.method === method && path.startsWith(l.path))
+    if (gone >= 0) {
+      this.lost.splice(gone, 1)
+      throw new TypeError('Failed to fetch')
+    }
+    return reply
   }
 
   /** What the API says about a signed-in account: the name, and each flag when it applies. */
@@ -911,8 +956,10 @@ export class FakeApi {
       // `done` is the body from before marks had kinds, which the API still takes.
       const mark = 'mark' in body ? body.mark : body.done ? 'great' : null
       setMark(a, s, week, id, Number(m[4]), mark)
-      // A count with a mark (K198); a body without `sets` clears it.
-      setCount(a, s, week, id, Number(m[4]), body.sets)
+      // A count with a mark (K198); a body without `sets` clears it, and so does an item that
+      // doesn't count on that day in the plan the server holds now (`keeps_count`).
+      const sets = keepsCount(a, s, week, id, Number(m[4]), body.sets) ? body.sets : 0
+      setCount(a, s, week, id, Number(m[4]), sets)
       const counts = a.counts[s]?.[week]?.[id] ?? Array<number>(7).fill(0)
       return Response.json({ days: marksOf(a, s, week, id), counts })
     }

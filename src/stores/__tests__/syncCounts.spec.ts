@@ -80,6 +80,23 @@ afterEach(() => {
 })
 
 describe('counted sets in sync (K198)', () => {
+  it('keeps the sets counted offline when the week’s plan is edited again after them', async () => {
+    const { sync, trackers } = await start(emptyState())
+    api.offline = true
+    const id = trackers.addItem('exercise', { name: 'Dips', sets: 3, reps: 8 })!
+    await settle()
+    trackers.toggle('exercise', id, 2, 'add')
+    await settle()
+    trackers.toggle('exercise', id, 2, 'add')
+    await settle()
+    trackers.changeTarget('exercise', id, 1)
+    await settle()
+    api.offline = false
+    await sync.refresh()
+    expect(api.accounts.get(USER)!.counts.exercise[WEEK]).toEqual({ [id]: counts(0, 0, 2) })
+    expect(trackers.countOf('exercise', id, 2)).toBe(2)
+  })
+
   it('sends each press with its count, past the sets too, and the empty day without one', async () => {
     const { trackers } = await start(withDips())
     // Three presses, a long press and a triple press's last (K201).

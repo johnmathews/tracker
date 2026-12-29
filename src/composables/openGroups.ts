@@ -4,9 +4,7 @@
  * A group is named by its tracker and its row key (`g:` and its name in lower case).
  */
 import { ref } from 'vue'
-import { readKey, writeKey } from '@/lib/storage'
-
-export const OPEN_GROUPS_KEY = 'tracker-open-groups-v1'
+import { OPEN_GROUPS_KEY, readKey, writeKey } from '@/lib/storage'
 
 /** The open groups as stored: a list of `tracker|g:name`; anything else reads as none. */
 function read(): Set<string> {

@@ -903,6 +903,22 @@ describe('sync status', () => {
     )
   })
 
+  it('says a waiting change isn’t saved here when the browser’s storage won’t take it', async () => {
+    api = signedIn()
+    mountApp()
+    await flushPromises()
+    api.offline = true
+    const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError')
+    })
+    useTrackersStore().changeDailyTarget('exercise', 1)
+    await flushPromises()
+    full.mockRestore()
+    expect(status().get('p').text()).toBe(
+      'Not synced. This browser’s storage is full or blocked, so one change isn’t saved on this device. Keep this page open until you’re back online.',
+    )
+  })
+
   it('says it is showing the saved copy when offline with nothing queued', async () => {
     api = signedIn()
     api.offline = true

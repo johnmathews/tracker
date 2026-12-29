@@ -167,6 +167,35 @@ describe('the ask store', () => {
     expect(ask.status).toBe('idle')
   })
 
+  it('sends nothing when Stop comes while this device’s changes go first', async () => {
+    const { ask } = await start()
+    let saved = () => {}
+    const sync = useSyncStore()
+    const flush = vi
+      .spyOn(sync, 'flush')
+      .mockImplementation(() => new Promise<void>((done) => (saved = done)))
+    ask.draft = 'Is my diet good enough?'
+    let asking = ask.ask()
+    ask.stop()
+    saved()
+    await asking
+    expect(api.calls.filter((c) => c.path === '/ask')).toEqual([])
+    expect(ask.status).toBe('idle')
+    expect(ask.draft).toBe('Is my diet good enough?')
+    expect(ask.turns).toEqual([])
+
+    // One asked again from its turn has no box to go back to: the turn stays, to try again.
+    asking = ask.ask('Q')
+    ask.stop()
+    saved()
+    await asking
+    expect(api.calls.filter((c) => c.path === '/ask')).toEqual([])
+    expect(ask.turns).toMatchObject([
+      { question: 'Q', state: 'stopped', message: ASK_COPY.stopped },
+    ])
+    flush.mockRestore()
+  })
+
   it('calls a stream that ends without done or error a failure (W5 C3)', async () => {
     const { ask } = await start()
     api.answerNext([sse('start', { conversation: 'c7' }), sse('text', { delta: 'Fruit' })])

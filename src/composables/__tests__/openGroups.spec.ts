@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { OPEN_GROUPS_KEY, useOpenGroups } from '@/composables/openGroups'
+import { useOpenGroups } from '@/composables/openGroups'
+import { OPEN_GROUPS_KEY } from '@/lib/storage'
 
 beforeEach(() => localStorage.clear())
 

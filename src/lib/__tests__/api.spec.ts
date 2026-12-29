@@ -195,6 +195,24 @@ describe('request', () => {
   })
 })
 
+describe('a reply that stalls after its headers', () => {
+  it('gives up after the timeout and calls it offline', async () => {
+    vi.useFakeTimers()
+    const half = () =>
+      new ReadableStream<Uint8Array>({ start: (c) => c.enqueue(new TextEncoder().encode('{')) })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () => new Response(half(), { status: 200 })),
+    )
+    const settled = vi.fn<(v: unknown) => void>()
+    void request('GET', '/state').then(settled)
+    await vi.advanceTimersByTimeAsync(TIMEOUT_MS)
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    expect(settled).toHaveBeenCalledWith({ ok: false, error: { kind: 'offline' } })
+  })
+})
+
 describe('request with no body', () => {
   afterEach(() => vi.unstubAllGlobals())
 

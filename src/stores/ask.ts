@@ -181,14 +181,25 @@ export const useAskStore = defineStore('ask', () => {
       turns.value = turns.value.filter((t) => t !== live)
       if (text === undefined) draft.value = question
     }
+    // Stop works from here on, so a question can be stopped while the changes go first.
+    const stopping = new AbortController()
+    stopper = stopping
     await sync.flush()
     if (gen !== generation) return
+    if (stopping.signal.aborted) {
+      stopper = null
+      status.value = 'idle'
+      if (text === undefined) draft.value = question
+      else {
+        const message = ASK_COPY.stopped
+        turns.value.push({ id: ++ids, question, answer: '', state: 'stopped', message })
+      }
+      return
+    }
     unsynced.value = sync.pending
     const fresh = conversationId.value === null
     turns.value.push({ id: ++ids, question, answer: '', state: 'streaming' })
     const live = turns.value.at(-1)!
-    const stopping = new AbortController()
-    stopper = stopping
     let text_ = ''
     let painting = 0
     let heard = false

@@ -1,4 +1,4 @@
-import { ref, watch, type WatchStopHandle } from 'vue'
+import { computed, ref, watch, type WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import { request, type ApiError } from '@/lib/api'
 import {
@@ -33,6 +33,7 @@ import {
   type Mark,
   type PortableSettings,
   type Rest,
+  OPEN_GROUPS_KEY,
 } from '@/lib/storage'
 import {
   detailsSource,
@@ -45,6 +46,7 @@ import {
 import { detailsAtWeek, firstWeek, sameDetails } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'
 import { dayText, runsFromState, type RunSummary } from '@/lib/programmes'
+import { fingerprint } from '@/lib/fingerprint'
 import { numberWord } from '@/lib/words'
 import {
   SECTIONS,
@@ -83,8 +85,10 @@ import { useTrackersStore, type TrackerData } from '@/stores/trackers'
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 
-export const CACHE_PREFIX = 'tracker-cache-v12:'
-export const OUTBOX_PREFIX = 'tracker-outbox-v12:'
+/** The storage format's version: a new format takes the next number (K14), and nothing else here. */
+const VERSION = 12
+export const CACHE_PREFIX = `tracker-cache-v${VERSION}:`
+export const OUTBOX_PREFIX = `tracker-outbox-v${VERSION}:`
 /**
  * The server's today and the runs, as `/api/state` last gave them (programmes spec §8): kept
  * apart from the cache, so its format stays as it is, and read at start so a device offline still
@@ -111,71 +115,32 @@ export const RUNS_PREFIX = 'tracker-runs-v1:'
  * rename (K44) moved every `fitness-planner-…` key to `tracker-…` before the stores start
  * (`migrateKeyPrefix`), so the earlier versions are found under the new prefix.
  */
-export const OLD_CACHE_PREFIXES = [
-  'tracker-cache-v11:',
-  'tracker-cache-v10:',
-  'tracker-cache-v9:',
-  'tracker-cache-v8:',
-  'tracker-cache-v7:',
-  'tracker-cache-v6:',
-  'tracker-cache-v5:',
-  'tracker-cache-v4:',
-  'tracker-cache-v3:',
-  'tracker-cache-v2:',
-  'tracker-cache-v1:',
-] as const
-export const OLD_OUTBOX_PREFIXES = [
-  'tracker-outbox-v11:',
-  'tracker-outbox-v10:',
-  'tracker-outbox-v9:',
-  'tracker-outbox-v8:',
-  'tracker-outbox-v7:',
-  'tracker-outbox-v6:',
-  'tracker-outbox-v5:',
-  'tracker-outbox-v4:',
-  'tracker-outbox-v3:',
-  'tracker-outbox-v2:',
-  'tracker-outbox-v1:',
-] as const
+const OLD_VERSIONS = Array.from({ length: VERSION - 1 }, (_, i) => VERSION - 1 - i)
+export const OLD_CACHE_PREFIXES = OLD_VERSIONS.map((v) => `tracker-cache-v${v}:`)
+export const OLD_OUTBOX_PREFIXES = OLD_VERSIONS.map((v) => `tracker-outbox-v${v}:`)
+/** An earlier name's version. */
+const versionOf = (prefix: string) => Number(/-v(\d+):$/.exec(prefix)![1])
 /**
- * The caches in the current format, short of what came after them, which read as none: `-v11` from
- * before measures (K427), `-v10` from
- * before a plan's day values, `-v9` from before Steps and Run (K238, K239) too, `-v8` from before
- * rest days (K218) too, and `-v7` from before counted sets (K198) as well.
+ * What each version brought, by the number that brought it, so the versions after it have it too. A
+ * version added later needs no change here to keep what is queued under the one before.
  */
-const CURRENT_SHAPE: readonly string[] = [
-  'tracker-cache-v11:',
-  'tracker-cache-v10:',
-  'tracker-cache-v9:',
-  'tracker-cache-v8:',
-  'tracker-cache-v7:',
-]
-/** The cache from before details belonged to weeks: it holds the trackers already (K123). */
-const V6_CACHE = 'tracker-cache-v6:'
-/** The outboxes from after day values (K290): a plan write there says itself whether to keep them. */
-const WITH_DAYS: readonly string[] = ['tracker-outbox-v11:']
-/**
- * The earlier formats that hold item details already (D2): they lift nothing from plan notes. The
- * documents of those before `-v7` have no week, so each moves to its tracker's first week (D3).
- */
-const WITH_DETAILS: readonly string[] = [
-  'tracker-cache-v11:',
-  'tracker-outbox-v11:',
-  'tracker-cache-v10:',
-  'tracker-outbox-v10:',
-  'tracker-cache-v9:',
-  'tracker-outbox-v9:',
-  'tracker-cache-v8:',
-  'tracker-outbox-v8:',
-  'tracker-cache-v7:',
-  'tracker-outbox-v7:',
-  'tracker-cache-v6:',
-  'tracker-outbox-v6:',
-  'tracker-cache-v5:',
-  'tracker-outbox-v5:',
-  'tracker-cache-v4:',
-  'tracker-outbox-v4:',
-]
+const SINCE = {
+  /** Item details of their own (D2): an earlier format's are lifted from plan notes. */
+  details: 4,
+  /** Trackers of the account's own (K123). */
+  trackers: 6,
+  /**
+   * Details by week. The caches from here on are in the current format, short of what came after
+   * them, which reads as none: counted sets (K198), rest days (K218), Steps and Run (K238, K239),
+   * day values and measures (K427). The documents before it have no week, so each moves to its
+   * tracker's first week (D3).
+   */
+  weeks: 7,
+  /** Day values (K290): a plan write queued from here on says itself whether to keep them. */
+  days: 11,
+  /** A food's or a habit's measure (K427): an earlier plan write goes without one. */
+  measures: 12,
+} as const
 
 /**
  * A change for the server. `section` is a tracker id (K123): the first three trackers keep the old
@@ -240,9 +205,12 @@ export type Op =
 /**
  * An operation in the outbox. Plan, details, settings and tracker operations read their values
  * when sent, so two versions of one look alike; the id tells a newer one from the one already in
- * flight.
+ * flight. `sent`: the fingerprints of what this device has sent for the same plan, details or
+ * tracker since the outbox last emptied of it. A reply can be lost after the server saved the
+ * write, and a later one then conflicts with this device's own copy (K445).
  */
-type Queued = Op & { id: string }
+type Queued = Op & { id: string; sent?: string[] }
+type QueuedOf<K extends Op['kind']> = Extract<Queued, { kind: K }>
 
 /**
  * One tracker's data as the diff compares it: its plans, log, counts (K198), rest days (K218) and
@@ -428,6 +396,7 @@ function datedQueued(v: unknown, weekOf: (op: Record<string, unknown>) => string
  */
 function isQueued(v: unknown): v is Queued {
   if (!isRecord(v) || typeof v.id !== 'string') return false
+  if (v.sent !== undefined && !isStrings(v.sent)) return false
   if (v.kind === 'settings') return true
   const sectionOk = isTrackerId(v.section)
   if (v.kind === 'tracker-create' || v.kind === 'tracker-patch') return sectionOk
@@ -474,6 +443,10 @@ function isQueued(v: unknown): v is Queued {
   )
 }
 
+function isStrings(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every((s) => typeof s === 'string')
+}
+
 function newId(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
 }
@@ -511,6 +484,11 @@ function infoOf(t: Tracker): TrackerInfo {
     endWeek,
     ...(colour ? { colour } : {}),
   }
+}
+
+/** The fingerprint of what a tracker's patch sends: its name, place, daily target and colour. */
+function patchPrint({ name, position, dailyTarget, colour }: TrackerInfo): string {
+  return fingerprint([name, position, dailyTarget, colour ?? null])
 }
 
 /** A tracker from the API, validated as a file's is, with its revision (0 when it has none). */
@@ -861,6 +839,15 @@ export const useSyncStore = defineStore('sync', () => {
   /** `offline` after a write or read failed to reach the API; cleared by the next success. */
   const status = ref<'idle' | 'syncing' | 'offline'>('idle')
   const pending = ref(0)
+  /**
+   * The queued operations while storage won't take them (full or blocked), or null while it holds
+   * them. Storage may still hold an older outbox then, so these are the ones that count (K447).
+   */
+  let unsaved: Queued[] | null = null
+  const outboxFailed = ref(false)
+  const cacheFailed = ref(false)
+  /** True while a change waiting to be sent would be lost by closing the page. */
+  const saveFailed = computed(() => outboxFailed.value || cacheFailed.value)
   const notice = ref<string | null>(null)
   /** True once this session has read the account from the server, not only from the cache. */
   const fresh = ref(false)
@@ -962,15 +949,19 @@ export const useSyncStore = defineStore('sync', () => {
     return base!.sections[section]!
   }
 
+  /** A week's plan and day values as the tracker's kind reads them; no day values reads as none. */
+  function readPlan(section: string, week: string, items: unknown[], days: unknown) {
+    const kind = trackers.kindOf(section)
+    const read = normalisePlans({ [week]: items }, TRACKER_TYPES[kind].normalise)[week]!
+    return { items: read, days: normalisePlanDays(kind, read, days) }
+  }
+
   /**
-   * Take the server's copy of a week's plan and its day values, from a conflict, read by the
-   * tracker's kind; no day values reads as none. The base first: adopting their copy is then no
+   * Take the server's copy of a week's plan and its day values, from a conflict (`readPlan`). The base first: adopting their copy is then no
    * change to send back.
    */
   function adoptTheirs(section: string, week: string, items: unknown[], days: unknown): void {
-    const kind = trackers.kindOf(section)
-    const theirs = normalisePlans({ [week]: items }, TRACKER_TYPES[kind].normalise)[week]!
-    const theirDays = normalisePlanDays(kind, theirs, days)
+    const { items: theirs, days: theirDays } = readPlan(section, week, items, days)
     const known = baseSection(section)
     known.plans[week] = clone(theirs)
     if (Object.keys(theirDays).length) {
@@ -1130,13 +1121,18 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   function readOutbox(): Queued[] {
+    if (unsaved) return unsaved
     const ops = parseJson(readKey(outboxKey()))
     return Array.isArray(ops) ? ops.map(upgradeQueued).filter(isQueued) : []
   }
 
+  /** Save the outbox, or keep it in memory when storage won't take it. */
   function writeOutbox(ops: Queued[]): void {
-    if (ops.length) writeKey(outboxKey(), ops)
+    let saved = true
+    if (ops.length) saved = writeKey(outboxKey(), ops)
     else removeKey(outboxKey())
+    unsaved = saved ? null : ops
+    outboxFailed.value = !saved
     pending.value = ops.length
   }
 
@@ -1147,6 +1143,11 @@ export const useSyncStore = defineStore('sync', () => {
    * both (JOH-9): the server has yet to write them. It keeps the newer edit's `current` (K195),
    * and one that replaces a write clearing the days clears them too (K419), unless days are back.
    * A tracker change that replaces one with a new colour sends the colour too (K434).
+   * Each keeps what the replaced one had sent (`sent`, K445).
+   *
+   * A plan takes the replaced one's place in the queue, and anything else goes last. The marks
+   * queued after a plan need it on the server first: a count is kept only on an item that counts
+   * sets in the plan the server holds (K446).
    */
   function enqueue(ops: Op[]): void {
     const keys = new Set(ops.map(opKey))
@@ -1155,7 +1156,9 @@ export const useSyncStore = defineStore('sync', () => {
     const cleared = new Set<string>()
     const pinned = new Map<string, { pins: string[]; current?: string }>()
     const coloured = new Set<string>()
+    const sent = new Map<string, string[]>()
     for (const op of outbox) {
+      if (op.sent) sent.set(opKey(op), op.sent)
       if (op.kind === 'tracker-patch' && op.colour) coloured.add(opKey(op))
       if (op.kind !== 'details') continue
       if (op.lifted) lifted.add(opKey(op))
@@ -1163,11 +1166,10 @@ export const useSyncStore = defineStore('sync', () => {
       if (op.pins) pinned.set(opKey(op), { pins: op.pins, current: op.current })
     }
     const queued = ops.map((op): Queued => {
-      if (op.kind === 'tracker-patch' && coloured.has(opKey(op))) {
-        return { ...op, colour: true, id: newId() }
-      }
-      if (op.kind !== 'details') return { ...op, id: newId() }
       const key = opKey(op)
+      const own = { id: newId(), ...(sent.has(key) ? { sent: sent.get(key)! } : {}) }
+      if (op.kind === 'tracker-patch' && coloured.has(key)) return { ...op, colour: true, ...own }
+      if (op.kind !== 'details') return { ...op, ...own }
       const before = pinned.get(key)
       return {
         ...op,
@@ -1175,10 +1177,26 @@ export const useSyncStore = defineStore('sync', () => {
         ...(cleared.has(key) ? { daysCleared: true as const } : {}),
         ...(before || op.pins ? { pins: union(before?.pins ?? [], op.pins ?? []) } : {}),
         ...((op.current ?? before?.current) ? { current: op.current ?? before?.current } : {}),
-        id: newId(),
+        ...own,
       }
     })
-    writeOutbox([...outbox.filter((op) => !keys.has(opKey(op))), ...queued])
+    const plans = new Map(queued.filter((op) => op.kind === 'plan').map((op) => [opKey(op), op]))
+    const kept = outbox.flatMap((op) => {
+      const key = opKey(op)
+      const plan = plans.get(key)
+      plans.delete(key)
+      if (plan) return [plan]
+      return keys.has(key) ? [] : [op]
+    })
+    writeOutbox([...kept, ...queued.filter((op) => op.kind !== 'plan' || plans.has(opKey(op)))])
+  }
+
+  /** Note what a queued operation is about to send, before it goes: its reply may never come. */
+  function noteSent(op: Queued, print: string): void {
+    if (op.sent?.includes(print)) return
+    writeOutbox(
+      readOutbox().map((q) => (q.id === op.id ? { ...q, sent: [...(q.sent ?? []), print] } : q)),
+    )
   }
 
   /** Drop a sent operation, unless a newer one for the same key has replaced it meanwhile. */
@@ -1201,7 +1219,7 @@ export const useSyncStore = defineStore('sync', () => {
       sections,
       settings: savedSettings(),
     }
-    writeKey(cacheKey(), cache)
+    cacheFailed.value = !writeKey(cacheKey(), cache)
   }
 
   /**
@@ -1298,17 +1316,16 @@ export const useSyncStore = defineStore('sync', () => {
 
   /**
    * A week's plan and its day values as they are now, with the revision last seen; a 409 brings
-   * the server's in. `days` always goes, `{}` for none: the API keeps the saved ones when the key
+   * the server's in, unless it is one this device sent (K445): the newer plan then goes again at
+   * its revision. `days` always goes, `{}` for none: the API keeps the saved ones when the key
    * is missing, so leaving it out could never clear them (D4).
    */
-  async function sendPlan(
-    op: Extract<Queued, { kind: 'plan' }>,
-    gen: number,
-  ): Promise<Outcome | ApiError> {
+  async function sendPlan(op: QueuedOf<'plan'>, gen: number): Promise<Outcome | ApiError> {
     const { section, week } = op
     const plans = trackers.plansOf(section)
     // Gone from the stores (another tab's state, a damaged cache): sending [] would wipe it.
     if (!Object.hasOwn(plans, week)) return 'done'
+    noteSent(op, fingerprint(readPlan(section, week, plans[week]!, trackers.daysOf(section, week))))
     const res = await call<{ rev: number }>('PUT', `/plans/${section}/${week}`, {
       items: op.keepMeasure ? plans[week] : withMeasure(section, plans[week]!),
       ...(op.keepDays ? {} : { days: trackers.daysOf(section, week) }),
@@ -1324,15 +1341,15 @@ export const useSyncStore = defineStore('sync', () => {
     revsFor(revs, section)[week] = body.rev
     // The server has no plan for the week: send ours again as a create.
     if (!Array.isArray(body.items)) return 'again'
+    if (op.sent?.includes(fingerprint(readPlan(section, week, body.items, body.days)))) {
+      return 'again'
+    }
     adoptTheirs(section, week, body.items, body.days)
     notice.value = CONFLICT_NOTICE
     return 'done'
   }
 
-  async function sendTick(
-    op: Extract<Queued, { kind: 'tick' }>,
-    gen: number,
-  ): Promise<Outcome | ApiError> {
+  async function sendTick(op: QueuedOf<'tick'>, gen: number): Promise<Outcome | ApiError> {
     const { section, week, item, day, mark, sets } = op
     const path = `/ticks/${section}/${week}/${encodeURIComponent(item)}/${day}`
     // `done` too, for an API from before marks had kinds (mid-deploy): it saves the day as done,
@@ -1353,10 +1370,7 @@ export const useSyncStore = defineStore('sync', () => {
    * read. A 404 comes from an API without the route (the web image can land first): the write stays
    * queued and is retried like a server failure, never dropped, as a details write's is.
    */
-  async function sendRest(
-    op: Extract<Queued, { kind: 'rest' }>,
-    gen: number,
-  ): Promise<Outcome | ApiError> {
+  async function sendRest(op: QueuedOf<'rest'>, gen: number): Promise<Outcome | ApiError> {
     const { section, week, day, rest } = op
     const res = await call('PUT', `/rest/${encodeURIComponent(section)}/${week}/${day}`, { rest })
     if (gen !== generation) return 'stop'
@@ -1369,7 +1383,8 @@ export const useSyncStore = defineStore('sync', () => {
 
   /**
    * One week's row of an item's details as it is now, with that row's revision last seen (0 for a
-   * week with no row yet); a 409 brings the server's copy of that week in, as a plan's does. A row
+   * week with no row yet); a 409 brings the server's copy of that week in, as a plan's does, or
+   * sends again when that copy is one this device sent (K445). A row
    * gone from the store (another tab's state, a damaged cache) sends nothing: no route removes
    * one. A 404 comes from an API without the route (the web image can land first, F8): the write
    * stays queued and is retried like a server failure, never dropped (D6). So an id the path
@@ -1380,15 +1395,13 @@ export const useSyncStore = defineStore('sync', () => {
    * its own rows (JOH-9); `takePins` takes them. A conflict on it saves no pins, so the state is
    * read once the outbox is empty, and this device's pins give way to the server's rows.
    */
-  async function sendDetails(
-    op: Extract<Queued, { kind: 'details' }>,
-    gen: number,
-  ): Promise<Outcome | ApiError> {
+  async function sendDetails(op: QueuedOf<'details'>, gen: number): Promise<Outcome | ApiError> {
     const { section, item, week } = op
     if (!isDetailsId(item)) return { kind: 'refused', status: 400, code: 'invalid' }
     const rows = details.rowsOf(section, item)
     if (!Object.hasOwn(rows, week)) return 'done'
     const rev = rowRevs(section, item)[week] ?? 0
+    noteSent(op, fingerprint(normaliseDetails(rows[week]) ?? {}))
     const res = await call<{ rev: number }>(
       'PUT',
       `/details/${section}/${encodeURIComponent(item)}/${week}`,
@@ -1414,6 +1427,7 @@ export const useSyncStore = defineStore('sync', () => {
     // Rev 1 under a lifted write is migration 7's copy of the old note: ours is newer, as the
     // queued plan write it came with would have been. Sent again at rev 1, it replaces it.
     if (op.lifted && error.body.rev === 1 && rev !== 1) return 'again'
+    if (op.sent?.includes(fingerprint(normaliseDetails(error.body.details) ?? {}))) return 'again'
     adoptTheirDetails(section, item, week, error.body.details)
     notice.value = DETAILS_CONFLICT_NOTICE
     if (op.pins) reread = true
@@ -1429,11 +1443,7 @@ export const useSyncStore = defineStore('sync', () => {
    * written elsewhere comes in. A reply without `pins` comes from an API from before it wrote
    * them (mid-deploy): the pins made here then go as writes of their own, as they did before.
    */
-  function takePins(
-    op: Extract<Queued, { kind: 'details' }>,
-    local: readonly string[],
-    reply: unknown,
-  ): void {
+  function takePins(op: QueuedOf<'details'>, local: readonly string[], reply: unknown): void {
     const { section, item } = op
     // A change the watcher hasn't queued yet is newer than any pin: queue it first, so it stays.
     capture()
@@ -1503,7 +1513,7 @@ export const useSyncStore = defineStore('sync', () => {
    * is then queued as its own write.
    */
   async function sendCreate(
-    op: Extract<Queued, { kind: 'tracker-create' }>,
+    op: QueuedOf<'tracker-create'>,
     gen: number,
   ): Promise<Outcome | ApiError> {
     const mine = trackers.get(op.section)
@@ -1538,15 +1548,17 @@ export const useSyncStore = defineStore('sync', () => {
    * A tracker's name, position and daily target as they are now, and its colour when it changed
    * here (K434), with the revision last seen (`PATCH /api/trackers/{id}`). A 409 brings the
    * server's copy in, as a plan's does, unless this device never saw a revision of the tracker (a
-   * cache from before trackers): its change then goes again at the server's revision.
+   * cache from before trackers) or the copy is one it sent (K445): its change then goes again at
+   * the server's revision.
    */
   async function sendPatch(
-    op: Extract<Queued, { kind: 'tracker-patch' }>,
+    op: QueuedOf<'tracker-patch'>,
     gen: number,
   ): Promise<Outcome | ApiError> {
     const mine = trackers.get(op.section)
     if (!mine) return 'done'
     const rev = trackerRevs[mine.id] ?? 0
+    noteSent(op, patchPrint(mine))
     const res = await call<unknown>('PATCH', `/trackers/${encodeURIComponent(mine.id)}`, {
       rev,
       name: mine.name,
@@ -1565,6 +1577,7 @@ export const useSyncStore = defineStore('sync', () => {
     trackerRevs[mine.id] = body.rev
     if (rev === 0) return 'again'
     const theirs = normaliseTracker(body.tracker, mine.position)
+    if (theirs && op.sent?.includes(patchPrint(theirs))) return 'again'
     if (theirs) adoptTheirTracker(theirs)
     notice.value = TRACKER_CONFLICT_NOTICE
     return 'done'
@@ -1574,10 +1587,7 @@ export const useSyncStore = defineStore('sync', () => {
    * Delete tracker (K122): the tracker ends from the week that was on screen
    * (`POST /api/trackers/{id}/end`). The server keeps an earlier end, and so does this device.
    */
-  async function sendEnd(
-    op: Extract<Queued, { kind: 'tracker-end' }>,
-    gen: number,
-  ): Promise<Outcome | ApiError> {
+  async function sendEnd(op: QueuedOf<'tracker-end'>, gen: number): Promise<Outcome | ApiError> {
     const { section, week } = op
     const res = await call<unknown>('POST', `/trackers/${encodeURIComponent(section)}/end`, {
       week,
@@ -1664,8 +1674,9 @@ export const useSyncStore = defineStore('sync', () => {
       }
     }
     // Refused for good (an invalid write, a misconfigured origin): retrying cannot help, and
-    // keeping it would block every write behind it. Drop it, and say so: the next read will
-    // show the server's state without this change.
+    // keeping it would block every write behind it. Drop it, say so, and read the state again,
+    // which shows the server's without this change.
+    reread = true
     console.warn('sync: dropped a refused write', op, error)
     if (op.kind === 'tracker-create') {
       // The tracker doesn't exist on the server, so every write queued for it would be refused
@@ -1689,13 +1700,13 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /** A refused mark's item, by its name in the week's plan, and its day: "Mon 9 Nov". */
-  function lateMark(op: Extract<Queued, { kind: 'tick' }>): { name: string; day: string } {
+  function lateMark(op: QueuedOf<'tick'>): { name: string; day: string } {
     const item = trackers.plansOf(op.section)[op.week]?.find((it) => it.id === op.item)
     return { name: item?.name ?? 'an item', day: dayOf(op.week, op.day) }
   }
 
   /** A refused rest day's tracker, by its name, and its day: "Mon 9 Nov". */
-  function lateRestDay(op: Extract<Queued, { kind: 'rest' }>): { tracker: string; day: string } {
+  function lateRestDay(op: QueuedOf<'rest'>): { tracker: string; day: string } {
     return { tracker: trackers.get(op.section)?.name ?? 'a tracker', day: dayOf(op.week, op.day) }
   }
 
@@ -1888,15 +1899,17 @@ export const useSyncStore = defineStore('sync', () => {
     for (const prefix of OLD_CACHE_PREFIXES) {
       const oldCache = readKey(prefix + name)
       if (oldCache === null) continue
-      const lift = !WITH_DETAILS.includes(prefix)
+      const version = versionOf(prefix)
+      const lift = version < SINCE.details
       const raw = parseJson(oldCache)
       // `-v11` is this format without measures (K427), `-v10` without day values too, `-v9` without Steps and Run too, `-v8` without
       // rest days and `-v7` without counts too, which read as none; `-v6` has no weeks on details.
-      const state = CURRENT_SHAPE.includes(prefix)
-        ? readState(raw)
-        : prefix === V6_CACHE
-          ? readState(raw, { week })
-          : legacyState(raw, week, lift)
+      const state =
+        version >= SINCE.weeks
+          ? readState(raw)
+          : version >= SINCE.trackers
+            ? readState(raw, { week })
+            : legacyState(raw, week, lift)
       if (state && readKey(cacheKey()) === null) {
         writeKey(cacheKey(), state)
         if (lift) old = state
@@ -1915,6 +1928,7 @@ export const useSyncStore = defineStore('sync', () => {
     const unsent = new Map<string, Set<string>>()
     const undated: Extract<Op, { kind: 'details' }>[] = []
     for (const prefix of OLD_OUTBOX_PREFIXES) {
+      const version = versionOf(prefix)
       const oldOps = parseJson(readKey(prefix + name))
       if (Array.isArray(oldOps)) {
         const queued = readOutbox()
@@ -1922,14 +1936,13 @@ export const useSyncStore = defineStore('sync', () => {
         const moved: Queued[] = []
         for (const raw of oldOps.map(upgradeQueued)) {
           const dated = datedQueued(raw, weekOf)
-          // Every old outbox is from before measures (K427), and all but `-v11` from before day
-          // values (K290).
+          // A plan write from before day values (K290) or measures (K427) leaves the server's.
           const op =
             isRecord(dated) && dated.kind === 'plan'
               ? {
                   ...dated,
-                  ...(WITH_DAYS.includes(prefix) ? {} : { keepDays: true }),
-                  keepMeasure: true,
+                  ...(version < SINCE.days ? { keepDays: true } : {}),
+                  ...(version < SINCE.measures ? { keepMeasure: true } : {}),
                 }
               : dated
           if (!isQueued(op)) continue
@@ -1937,7 +1950,7 @@ export const useSyncStore = defineStore('sync', () => {
           if (op !== raw && op.kind === 'details') undated.push(op)
         }
         for (const op of moved) {
-          if (op.kind !== 'plan' || WITH_DETAILS.includes(prefix)) continue
+          if (op.kind !== 'plan' || version >= SINCE.details) continue
           unsent.set(op.section, (unsent.get(op.section) ?? new Set()).add(op.week))
         }
         writeOutbox([...moved.filter((op) => !keys.has(opKey(op))), ...queued])
@@ -2106,6 +2119,9 @@ export const useSyncStore = defineStore('sync', () => {
     blank.value = false
     status.value = 'idle'
     pending.value = 0
+    unsaved = null
+    outboxFailed.value = false
+    cacheFailed.value = false
     notice.value = null
     today.value = null
     runs.value = {}
@@ -2114,8 +2130,12 @@ export const useSyncStore = defineStore('sync', () => {
     reread = false
   }
 
-  /** Delete a user's cache and outbox: signing out on purpose leaves nothing behind. */
+  /**
+   * Delete a user's cache and outbox: signing out on purpose leaves nothing behind. Which groups
+   * are open is the device's, but it holds the groups' names, the person's own words.
+   */
   function forget(name: string): void {
+    removeKey(OPEN_GROUPS_KEY)
     for (const prefix of [
       CACHE_PREFIX,
       OUTBOX_PREFIX,
@@ -2197,6 +2217,7 @@ export const useSyncStore = defineStore('sync', () => {
     loaded,
     status,
     pending,
+    saveFailed,
     notice,
     fresh,
     blank,

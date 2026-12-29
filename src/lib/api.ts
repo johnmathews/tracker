@@ -123,18 +123,23 @@ export async function request<T = unknown>(
 ): Promise<ApiResult<T>> {
   const abort = new AbortController()
   const init = initFor(method, body, headers, abort.signal)
+  const late = aborted(abort.signal)
   let res: Response
+  let json: Record<string, unknown> | null
   const timer = setTimeout(() => abort.abort(), TIMEOUT_MS)
   try {
-    // The fetch rejects on a network error, or when the timer aborts it.
-    res = await Promise.race([fetch(`/api${path}`, init), aborted(abort.signal)])
+    // The fetch rejects on a network error, or when the timer aborts it. The timer runs until the
+    // body is read: a reply can stall after its headers.
+    res = await Promise.race([fetch(`/api${path}`, init), late])
+    if (res.status === 204) return { ok: true, data: undefined as T }
+    json = await Promise.race([readJson(res), late])
   } catch {
     return { ok: false, error: OFFLINE }
   } finally {
     clearTimeout(timer)
   }
-  if (res.status === 204) return { ok: true, data: undefined as T }
-  const json = await readJson(res)
+  // The abort can end the body's read before the race hears of it.
+  if (abort.signal.aborted) return { ok: false, error: OFFLINE }
   if (res.ok && json !== null) return { ok: true, data: json as T }
   return { ok: false, error: errorFor(res.status, json) }
 }

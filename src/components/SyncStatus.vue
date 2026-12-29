@@ -30,6 +30,13 @@ const status = computed<Words | null>(() => {
   }
   if (sync.status !== 'offline') return null
   const n = sync.pending
+  if (n && sync.saveFailed) {
+    return {
+      lead: 'Not synced.',
+      text: `This browser’s storage is full or blocked, so ${countOf(n, 'change')} ${n === 1 ? 'isn’t' : 'aren’t'} saved on this device. Keep this page open until you’re back online.`,
+      icon: CloudOff,
+    }
+  }
   return n
     ? {
         lead: 'Not synced.',

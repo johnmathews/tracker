@@ -1,8 +1,8 @@
+import { OPEN_GROUPS_KEY } from '@/lib/storage'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import TrackerGrid from '@/components/TrackerGrid.vue'
-import { OPEN_GROUPS_KEY } from '@/composables/openGroups'
 import type { Mark } from '@/lib/storage'
 import type { Day } from '@/stores/planner'
 

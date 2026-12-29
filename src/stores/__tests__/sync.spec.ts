@@ -23,7 +23,14 @@ import {
   useSyncStore,
   type SyncState,
 } from '@/stores/sync'
-import { DATA_KEY, DIET_KEY, LEGACY_DATA_KEY, SETTINGS_KEY, defaultExercises } from '@/lib/storage'
+import {
+  OPEN_GROUPS_KEY,
+  DATA_KEY,
+  DIET_KEY,
+  LEGACY_DATA_KEY,
+  SETTINGS_KEY,
+  defaultExercises,
+} from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
 import type { DetailsMap, Log, PortableSettings } from '@/lib/storage'
 import type { Plans } from '@/lib/plans'
@@ -488,6 +495,125 @@ describe('sync', () => {
     expect(warn).toHaveBeenCalledOnce()
     expect(sync.pending).toBe(0)
     expect(api.accounts.get(USER)!.ticks.exercise[WEEK]).toEqual({ sq: 1 })
+  })
+
+  it('takes a refused change off the screen, as its notice says', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { sync, trackers } = await start(emptyState())
+    api.failNext('PUT', '/ticks', 413, { error: 'quota' })
+    trackers.toggle('exercise', 'sq', 0)
+    await settle()
+    expect(sync.notice).toBe(QUOTA_NOTICE)
+    expect(trackers.isDone('exercise', 'sq', 0)).toBe(false)
+  })
+
+  it('takes a tracker the server refused off the screen', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { sync, trackers } = await start(emptyState())
+    api.failNext('POST', '/trackers', 409, { error: 'too-many' })
+    const id = trackers.createTracker({ name: 'One too many', kind: 'food' })!
+    await settle()
+    expect(sync.notice).toBe(TRACKER_FULL_NOTICE)
+    expect(trackers.get(id)).toBeUndefined()
+  })
+
+  it('tries again at least once a minute, however long the server is away', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+    vi.setSystemTime(NOW)
+    const { trackers } = await start(emptyState())
+    api.offline = true
+    trackers.toggle('exercise', 'sq', 0)
+    await settle()
+    const tries = () => api.paths(`/plans/exercise/${WEEK}`).length
+    for (const wait of [5_000, 10_000, 20_000, 40_000]) await vi.advanceTimersByTimeAsync(wait)
+    expect(tries()).toBe(5)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(tries()).toBe(6)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(tries()).toBe(7)
+  })
+
+  it('keeps a change made at any moment while a read’s reply is handled', async () => {
+    const { sync, trackers } = await start(emptyState())
+    const target = () => trackers.itemsOf('exercise').find((e) => e.id === 'sq')!.target
+    // The watcher runs a turn after the change, so one of these falls before it.
+    for (let turns = 0; turns < 40; turns++) {
+      const by = turns % 2 ? -1 : 1
+      const want = target() + by
+      const release = api.holdNext('GET', '/state')
+      const read = sync.refresh()
+      await flushPromises()
+      release()
+      for (let i = 0; i < turns; i++) await Promise.resolve()
+      trackers.changeTarget('exercise', 'sq', by)
+      await read
+      await settle()
+      expect(target(), `changed ${turns} turns after the reply`).toBe(want)
+    }
+  })
+
+  /** Every setting the account can have, so each change below is to one already known. */
+  const EVERY_SETTING = {
+    accent: '#30d158',
+    dailyPick: 3,
+    foodPick: 2,
+    goals: 'Run',
+    limits: 'Knee',
+    dailyGoal: true,
+    weekTitle: 'dates',
+    pressAnimation: 'pop',
+    restLook: 'band',
+    restColour: 'green',
+    weekView: 'week',
+    shadeWeeks: false,
+    sectionLook: 'tiles',
+    groupLayout: 'name',
+    todayWidth: 75,
+    iconNames: false,
+    todayBorder: 'none',
+    recommendedColour: 'none',
+    nameSize: 90,
+    sidebarSize: 75,
+    uiSize: 100,
+    wheelClicks: 2,
+  } satisfies PortableSettings
+  type Planner = ReturnType<typeof usePlannerStore>
+  it.each<[string, (p: Planner) => void, unknown]>([
+    ['goals', (p) => p.setGoals('Swim'), 'Swim'],
+    ['limits', (p) => p.setLimits('Shoulder'), 'Shoulder'],
+    ['dailyGoal', (p) => p.setDailyGoal(false), false],
+    ['weekTitle', (p) => p.setWeekTitle('number'), 'number'],
+    ['pressAnimation', (p) => p.setPressAnimation('wiggle'), 'wiggle'],
+    ['restLook', (p) => p.setRestLook('name'), 'name'],
+    ['restColour', (p) => p.setRestColour('blue'), 'blue'],
+    ['weekView', (p) => p.setWeekView('last7'), 'last7'],
+    ['shadeWeeks', (p) => p.setShadeWeeks(true), true],
+    ['sectionLook', (p) => p.setSectionLook('bands'), 'bands'],
+    ['groupLayout', (p) => p.setGroupLayout('section'), 'section'],
+    ['todayWidth', (p) => p.setTodayWidth(50), 50],
+    ['iconNames', (p) => p.setIconNames(true), true],
+    ['todayBorder', (p) => p.setTodayBorder('ink'), 'ink'],
+    ['recommendedColour', (p) => p.setRecommendedColour('violet'), 'violet'],
+    ['nameSize', (p) => p.setNameSize(95), 95],
+    ['sidebarSize', (p) => p.setSidebarSize(80), 80],
+    ['uiSize', (p) => p.setUiSize(95), 95],
+    ['wheelClicks', (p) => p.setWheelClicks(3), 3],
+  ])('sends a change to %s the account already has, at once', async (key, change, value) => {
+    api.accounts.get(USER)!.settings = { ...EVERY_SETTING }
+    const { planner } = await start(emptyState())
+    change(planner)
+    await settle()
+    const puts = api.calls.filter((c) => c.method === 'PUT' && c.path === '/settings')
+    expect(puts).toHaveLength(1)
+    expect(puts[0]!.body).toMatchObject({ [key]: value })
+  })
+
+  it('leaves no group names on the device after signing out', async () => {
+    const { sync } = await start(emptyState())
+    localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(['exercise|g:bad knee']))
+    sync.stop()
+    sync.forget(USER)
+    expect(localStorage.getItem(OPEN_GROUPS_KEY)).toBeNull()
   })
 
   it('never lets a read undo a change made while it was in flight', async () => {
@@ -1286,8 +1412,10 @@ describe('sync', () => {
       detailRevs: {},
     })
     // The plan write moves, marked to go without day values (K290) or measures (K427); no details write is queued,
-    // since a -v4 cache holds them already.
-    expect(outbox()).toEqual([{ ...plan, keepDays: true, keepMeasure: true }])
+    // since a -v4 cache holds them already. It is on its way, so it holds what it sent (K445).
+    expect(outbox()).toEqual([
+      { ...plan, keepDays: true, keepMeasure: true, sent: [expect.any(String)] },
+    ])
     expect(localStorage.getItem(V4_CACHE + USER)).toBeNull()
     expect(localStorage.getItem(V4_OUTBOX + USER)).toBeNull()
   })
