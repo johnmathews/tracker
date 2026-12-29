@@ -15,7 +15,7 @@
   day yet. An activity added again after an undone add shows its new notes.
 - **Import:** a programme run in a file is checked the way the app checks its own, and its stored days count towards
   the account's storage limit before anything is saved. The check runs before the import holds the database, so other
-  people's saves don't wait for it.
+  people's saves don't wait for it. A file's runs are read one at a time, and only the rows they store are kept.
 
 ## 2. Worth knowing
 

@@ -490,7 +490,7 @@ but the same `Content-Type` header.
 | `POST /trackers`                           | session | `{name, kind, id?, week?}` → 201 the new tracker; 200 and the stored one for an id it has (below)                                                   |
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?, colour?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
-| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 when the account waits for 5 large answers already (K467) |
+| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 when the account waits for 5 large answers already, or all accounts for 20 (K467) |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below), or for more than 200 items (K465); a plan already over 200 can be saved with no more than it has. `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
@@ -950,7 +950,7 @@ rather than failing the write:
 The API stores the text as written and never renders it.
 
 **Quota.** Each user may store 5 MiB: the bytes of their plans' (day values included), item details' and library
-programmes' JSON plus 64 for each tick row and each rest row (K218), and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
+programmes' JSON plus 64 for each row of plans, item details (K467), ticks and rest days (K218), and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
 for each conversation and each turn. A plan or details write, a tick or rest write that would
 add a row, or an import that would take the account over it gets 413 `quota` and changes nothing. An Ask turn
 that would is not saved, and its answer says so (§3.2). Writes that keep usage level or shrink
@@ -972,7 +972,7 @@ revisions. The export writes every row. A week whose details were cleared is `{}
 with no rows is left out. A section with counted sets (K198) also carries `counts`, in the shape
 `GET /state` sends. It took no new version: a reader from before it drops the key, and a section
 without one has no counts. The import keeps the file's counts only on items that count sets in the
-plan each week shows after the merge, and never drops a count the account holds (K200, Counted
+plan each week shows after the merge, and never drops a count the account holds, or one on a run's activity that has ended since (K200, K467, Counted
 sets above). A section with rest days (K218) carries `rest` too, in the shape `GET /state` sends.
 It took no new version either: a reader from before it drops the key, and a section without one
 has no rest days. A section with day values carries `planDays`, each week with any to its day

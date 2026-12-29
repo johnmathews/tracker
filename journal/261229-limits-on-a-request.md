@@ -30,7 +30,13 @@ to be fixed.
 - **A run's activities are counted on every day** a change reaches (K467).
 - **Programmes, imports, Work charts and agents' calls share one turn**, taken once the body is read and the account is
   known, and given back before the answer is sent. Page loads have a line of their own. An account waits for at most 5
-  of these answers.
+  of these answers, and all accounts together for 20, and 15 page loads.
+- **A week's plan and a week's notes count 64 bytes each** towards the storage limit besides their text, as a mark does.
+- **A replay looks up a week's edits by activity, field and week**, so a long log costs little more than a short one. The
+  800 random logs gave the same days again.
+- **An import stops reading a run at the first day it doesn't fit**, and logs why a run was passed over.
+- **An import keeps the counted sets of an activity that has ended since.** They were dropped, so undoing the end after
+  an import counted the day as a whole session.
 - **The shared fixtures run the live code.** The merge cases go through a real import, and the expansion cases through
   the replay. The functions only the tests called are deleted. The first-day pause above came out of that: the deleted
   copy worked its week out another way.
