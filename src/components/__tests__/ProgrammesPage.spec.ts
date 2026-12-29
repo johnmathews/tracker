@@ -317,7 +317,7 @@ describe('starting a programme, opened in place (K147)', () => {
     routes[`POST /programmes/${PID}/start`] = 'offline'
     await byTestId('start-confirm').trigger('click')
     await settle()
-    expect(byTestId('programme-start').text()).toContain('Can’t reach the server')
+    expect(byTestId('programme-start').text()).toContain('this may have started')
   })
 
   it('closes on Cancel, putting focus back on Preview and start', async () => {
@@ -373,6 +373,27 @@ describe('the library’s other actions', () => {
     await settle()
     expect(calls.some((c) => c.method === 'DELETE')).toBe(true)
     expect(page().find('[data-testid="library-programme"]').exists()).toBe(false)
+    // Its row went with the focus: with no other programme, the tab has it.
+    expect(document.activeElement).toBe(byTestId('programmes-tab-library').element)
+  })
+
+  it('moves focus to the next programme once one is deleted', async () => {
+    const second = { ...LIBRARY_JSON.programmes[0]!, id: 'second', name: 'Second' }
+    await openPage({
+      'GET /programmes': { body: { programmes: [LIBRARY_JSON.programmes[0]!, second] } },
+      [`DELETE /programmes/${PID}`]: { status: 204 },
+    })
+    await openTab('library')
+    await byTestId('library-delete').trigger('click')
+    await settle()
+    const dialog = new DOMWrapper(document.querySelector<HTMLElement>('[role="alertdialog"]')!)
+    await dialog
+      .findAll('button')
+      .find((b) => b.text() === 'Remove')!
+      .trigger('click')
+    await settle()
+    expect(document.activeElement?.tagName).toBe('H2')
+    expect(document.activeElement?.textContent).toContain('Second')
   })
 
   it('keeps the programme when the question is cancelled, and says why a delete failed', async () => {
@@ -459,16 +480,33 @@ describe('adding a programme', () => {
     const input = byTestId('add-file').element as HTMLInputElement
     const file = new File(['{"name": "From a file"}'], 'p.json', { type: 'application/json' })
     Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    const cleared = vi.fn<(value: string) => void>()
+    Object.defineProperty(input, 'value', { set: cleared, get: () => '', configurable: true })
     await byTestId('add-file').trigger('change')
     await settle()
     expect((byTestId('add-json').element as HTMLTextAreaElement).value).toBe(
       '{"name": "From a file"}',
     )
+    // Cleared, so choosing the same file again once it is fixed reads it again.
+    expect(cleared).toHaveBeenCalledWith('')
     const click = vi.spyOn(input, 'click').mockImplementation(() => {})
     await byTestId('add-choose-file').trigger('click')
     expect(click).toHaveBeenCalled()
     Object.defineProperty(input, 'files', { value: [], configurable: true })
     await byTestId('add-file').trigger('change')
+  })
+})
+
+describe('a file that can’t be read', () => {
+  it('says so, and leaves the box as it was', async () => {
+    await openPage()
+    await openTab('add')
+    const file = { text: () => Promise.reject(new Error('gone')) }
+    const input = byTestId('add-file').element
+    Object.defineProperty(input, 'files', { value: [file], configurable: true })
+    await byTestId('add-file').trigger('change')
+    await settle()
+    expect(page().text()).toContain('That file couldn’t be read.')
   })
 })
 

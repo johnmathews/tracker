@@ -26,6 +26,7 @@ import {
   Upload,
 } from '@lucide/vue'
 import { useConfirm } from '@/composables/useConfirm'
+import { pickedText } from '@/lib/pickedFile'
 import { editProgrammeHref, NEW_PROGRAMME_HREF, programmeHref } from '@/lib/routes'
 import {
   START_PREVIEW_DELAY,
@@ -213,8 +214,23 @@ async function remove(p: ProgrammeSummary): Promise<void> {
     removes: true,
   })
   if (!yes) return
+  const at = (store.library ?? []).findIndex((q) => q.id === p.id)
   const res = await store.remove(p.id)
-  if (!res.ok) libraryNote.value = { tone: 'error', text: res.message! }
+  if (!res.ok) {
+    libraryNote.value = { tone: 'error', text: res.message! }
+    return
+  }
+  // The row went with the focus on it: the one in its place takes it, or the one before, or the tab.
+  // After the dialog's own focus return, which waits a task.
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const next = store.library?.[at] ?? store.library?.[at - 1]
+  root.value
+    ?.querySelector<HTMLElement>(
+      next
+        ? `[data-programme="${CSS.escape(next.id)}"] h2`
+        : '[data-testid="programmes-tab-library"]',
+    )
+    ?.focus()
 }
 
 // -- The shared library (K171, docs/specs/2026-11-19-shared-library.md §7) --
@@ -410,9 +426,11 @@ async function check(): Promise<void> {
 }
 
 async function onFile(ev: Event): Promise<void> {
-  const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (file) json.value = await file.text()
+  const picked = await pickedText(ev)
+  if (picked === null) return
+  addProblems.value = []
+  addMessage.value = picked === 'failed' ? 'That file couldn’t be read.' : null
+  if (picked !== 'failed') json.value = picked.text
 }
 
 const LABEL = 'label text-(length:--set-label) leading-[1.3] text-ink'

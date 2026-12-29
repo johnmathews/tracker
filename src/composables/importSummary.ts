@@ -1,8 +1,9 @@
 import { useAskStore } from '@/stores/ask'
 import { useDetailsStore } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
+import { useProgrammesStore } from '@/stores/programmes'
 import { useTrackersStore } from '@/stores/trackers'
-import { restToMasks } from '@/lib/storage'
+import { isRecord, restToMasks } from '@/lib/storage'
 import { SECTIONS, isSection } from '@/lib/trackerTypes'
 import { mergeSummary, type ExportData } from '@/lib/transfer'
 import { countOf } from '@/lib/words'
@@ -24,6 +25,8 @@ export type Additions = {
   limits: boolean
   /** Ask conversations whose id the account doesn't have yet. */
   conversations: number
+  /** Library programmes whose id the account doesn't have yet. */
+  programmes: number
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -37,13 +40,15 @@ function listed(parts: string[]): string {
  * What importing export data would add to the signed-in user's state, and that as a sentence.
  * Shared by Settings → Import… and the first-login prompt. Both read the stores each time they
  * render, so the answer stays true when another tab or a settings change gets there first. The
- * conversations already here are the Ask store's list, which Settings loads when a file has any.
+ * conversations and programmes already here are the Ask and Programmes stores' lists, which Settings
+ * loads when a file has any. A run comes in with its tracker, which counts as one.
  */
 export function useImportSummary() {
   const planner = usePlannerStore()
   const trackers = useTrackersStore()
   const ask = useAskStore()
   const details = useDetailsStore()
+  const library = useProgrammesStore()
 
   function additions(data: ExportData): Additions {
     const kinds = new Map(data.trackers.map((t) => [t.id, t.kind]))
@@ -72,6 +77,7 @@ export function useImportSummary() {
       rest += added.rest ?? 0
     }
     const here = new Set(ask.conversations.map((c) => c.id))
+    const saved = new Set((library.library ?? []).map((p) => p.id))
     return {
       trackers: data.trackers.filter((t) => !trackers.has(t.id)).length,
       plans,
@@ -83,6 +89,9 @@ export function useImportSummary() {
       goals: !!data.settings?.goals && !planner.goals,
       limits: !!data.settings?.limits && !planner.limits,
       conversations: (data.conversations ?? []).filter((c) => !here.has(c.id)).length,
+      programmes: (data.programmes ?? []).filter(
+        (p) => isRecord(p) && typeof p.id === 'string' && !saved.has(p.id),
+      ).length,
     }
   }
 
@@ -97,7 +106,8 @@ export function useImportSummary() {
       a.settings ||
       a.goals ||
       a.limits ||
-      a.conversations > 0
+      a.conversations > 0 ||
+      a.programmes > 0
     )
   }
 
@@ -112,6 +122,7 @@ export function useImportSummary() {
       goals,
       limits,
       conversations,
+      programmes,
     } = additions(data)
     // An item gains notes and fields only when it has no rows and the file brings a document for
     // it, so they count by item, not by week. The settings as Edit plan names them: Exercises a
@@ -124,6 +135,7 @@ export function useImportSummary() {
     if (settings) extras.push('the exercises and foods a day')
     if (goals) extras.push('your goals')
     if (limits) extras.push('your limits')
+    if (programmes) extras.push(countOf(programmes, 'programme'))
     if (conversations) extras.push(`${countOf(conversations, 'conversation')} from Ask`)
     const extra = extras.length ? `, plus ${listed(extras)}` : ''
     return `Adds ${countOf(plans, 'weekly plan')} and ${countOf(ticks, 'marked day')}${extra}. Existing plans and marks stay as they are.`

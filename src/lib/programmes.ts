@@ -1,6 +1,7 @@
 import type { ApiError, Problem } from '@/lib/api'
 import { isExerciseMeasure, isRecord, type ExerciseMeasure, type Weekday } from '@/lib/storage'
 import { goalMet } from '@/lib/tracker'
+import { MAX_TRACKERS } from '@/lib/trackers'
 import { countOf, durationText, numberWord } from '@/lib/words'
 
 /**
@@ -577,9 +578,18 @@ export function sentenceCase(message: string): string {
   return message.charAt(0).toUpperCase() + message.slice(1)
 }
 
-/** Why a request failed, in a line: what happened, then what to do. */
-export function failureText(error: ApiError): string {
+/**
+ * Why a request failed, in a line: what happened, then what to do. `making` a run or a library
+ * programme, no answer doesn't mean nothing happened, and trying again could make a second.
+ */
+export function failureText(error: ApiError, making?: 'run' | 'programme'): string {
   if (error.kind === 'offline') {
+    if (making === 'run') {
+      return 'The server didn’t answer, so this may have started. Look for it on Started before trying again.'
+    }
+    if (making === 'programme') {
+      return 'The server didn’t answer, so this may have been added. Look for it in Library before trying again.'
+    }
     return 'Can’t reach the server, so nothing changed. Try again when you’re online.'
   }
   if (error.kind === 'server') {
@@ -595,6 +605,10 @@ export function failureText(error: ApiError): string {
     case 'too-large':
       return 'That programme is too big. A programme is at most 128 KB.'
     case 'too-many':
+      // A deleted tracker still counts, so deleting one makes no room.
+      if (making === 'run') {
+        return `Your account already holds ${MAX_TRACKERS} trackers, deleted ones included, so another can’t start.`
+      }
       return 'There’s no room for another. Delete one you don’t need, then try again.'
     case 'ended':
       return 'This programme has ended, so it can’t change.'
@@ -603,7 +617,7 @@ export function failureText(error: ApiError): string {
     case 'not-admin':
       return 'Only an admin can publish to the shared library.'
     default:
-      return 'The server refused it, so nothing changed. Try again.'
+      return 'The server refused it, so nothing changed. Reload the page, then try again.'
   }
 }
 

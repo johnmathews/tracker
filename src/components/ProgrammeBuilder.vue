@@ -93,6 +93,8 @@ const doc = ref<ProgrammeDoc>(newProgramme())
 const session = newSession()
 /** The rev the programme was read at, for Save changes. */
 let rev = 0
+/** The library programme Save changes; a new one has none until its first save. */
+let savedId = props.programmeId
 /** The name as loaded, for the head and the questions. */
 const loadedName = ref('')
 const loaded = ref(props.programmeId === null)
@@ -519,23 +521,31 @@ async function save(): Promise<void> {
   // An untouched new programme's problems wait for this press: it shows them, and saves nothing.
   if (state.value === 'problems') {
     revealed.value = true
+    // Save is disabled now, and would drop the focus it has.
+    await nextTick()
+    page.value
+      ?.querySelector<HTMLElement>('[aria-invalid="true"], [data-testid="activity-add"]')
+      ?.focus()
     return
   }
+  if (saving.value) return
   saving.value = true
   saveError.value = null
+  const draft = JSON.stringify(doc.value)
   const sentDoc = toDocument(doc.value)
   // A new programme goes through Add's own call, as pasted JSON does; the text is the document.
   const res =
-    props.programmeId === null
+    savedId === null
       ? await store.addProgramme(JSON.stringify(sentDoc))
-      : await store.replace(props.programmeId, sentDoc, rev)
+      : await store.replace(savedId, sentDoc, rev)
   saving.value = false
   if (res.ok) {
-    saved.value = JSON.stringify(sentDoc)
+    saved.value = draft
+    savedId = res.data.id
+    rev = res.data.rev
     store.landing = res.data.id
-    leaving = true
-    location.hash = PROGRAMMES_HREF
-    return
+    // Anything typed while it was being sent isn't in it: leaving then asks.
+    return leave(PROGRAMMES_HREF)
   }
   if ('conflict' in res) return conflict(res.conflict)
   if (res.problems.length) return found(res.problems)

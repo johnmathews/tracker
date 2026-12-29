@@ -54,16 +54,22 @@ function runLoadText(error: ApiError): string {
     : 'The server had a problem, so the programme couldn’t load. Try again in a while.'
 }
 
-/** A failed request as an outcome: a refusal's problems when it lists them, else why. */
-function failed(error: ApiError): { ok: false; problems: Problem[]; message: string | null } {
+/**
+ * A failed request as an outcome: a refusal's problems when it lists them, else why. `making` a run
+ * or a programme, as `failureText` has it.
+ */
+function failed(
+  error: ApiError,
+  making?: 'run' | 'programme',
+): { ok: false; problems: Problem[]; message: string | null } {
   if (error.kind === 'refused' && error.errors?.length) {
     return { ok: false, problems: error.errors, message: null }
   }
-  return { ok: false, problems: [], message: failureText(error) }
+  return { ok: false, problems: [], message: failureText(error, making) }
 }
 
-function outcome<T>(res: ApiResult<T>): Outcome<T> {
-  return res.ok ? { ok: true, data: res.data } : failed(res.error)
+function outcome<T>(res: ApiResult<T>, making?: 'run' | 'programme'): Outcome<T> {
+  return res.ok ? { ok: true, data: res.data } : failed(res.error, making)
 }
 
 /**
@@ -157,8 +163,9 @@ export const useProgrammesStore = defineStore('programmes', () => {
   }
 
   async function add(doc: unknown): Promise<Outcome<ProgrammeRecord>> {
-    const res = outcome(await call<ProgrammeRecord>('POST', '/programmes', { doc }))
-    if (res.ok) await loadPage()
+    const res = outcome(await call<ProgrammeRecord>('POST', '/programmes', { doc }), 'programme')
+    // Without an answer too: the list then shows whether it was added.
+    await loadPage()
     return res
   }
 
@@ -231,6 +238,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
   ): Promise<Outcome<{ tracker: { id: string }; run: Run }>> {
     const res = outcome(
       await call<{ tracker: { id: string }; run: Run }>('POST', `/programmes/${id}/start`, body),
+      'run',
     )
     if (!res.ok) {
       // The list then shows whether it started.
@@ -364,7 +372,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
       if (res.error.kind === 'conflict') {
         return { ok: false, stale: res.error.body.preview as RestartPreview }
       }
-      return failed(res.error)
+      return failed(res.error, 'run')
     }
     opened = res.data.tracker.id
     keep(res.data.tracker.id, res.data.run)
@@ -433,8 +441,14 @@ export const useProgrammesStore = defineStore('programmes', () => {
    * top of the list, as the server lists the newest first.
    */
   async function copyShared(id: string): Promise<Outcome<ProgrammeRecord>> {
-    const res = outcome(await call<ProgrammeRecord>('POST', `/shared-programmes/${id}/copy`))
-    if (!res.ok) return res
+    const res = outcome(
+      await call<ProgrammeRecord>('POST', `/shared-programmes/${id}/copy`),
+      'programme',
+    )
+    if (!res.ok) {
+      await loadPage()
+      return res
+    }
     const { doc: _doc, ...summary } = res.data
     library.value = [summary, ...(library.value ?? [])]
     return res

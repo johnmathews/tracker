@@ -277,7 +277,7 @@ export type ImportAdded = {
 }
 export type ImportOutcome =
   | { ok: true; added: ImportAdded }
-  | { ok: false; code: 'offline' | 'server' | 'auth' | 'quota' | 'error' }
+  | { ok: false; code: 'offline' | 'server' | 'auth' | 'quota' | 'too-large' | 'error' }
 
 export const CONFLICT_NOTICE =
   'A plan was changed on another device, so this device now shows that version.'
@@ -1855,6 +1855,9 @@ export const useSyncStore = defineStore('sync', () => {
       }
       if (res.error.kind === 'refused' && res.error.code === 'quota') {
         return { ok: false, code: 'quota' }
+      }
+      if (res.error.kind === 'refused' && res.error.code === 'too-large') {
+        return { ok: false, code: 'too-large' }
       }
       return { ok: false, code: 'error' }
     }

@@ -12,6 +12,7 @@ import {
 import { Download, Upload } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
+import { useProgrammesStore } from '@/stores/programmes'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { FOLDED } from '@/lib/folded'
@@ -59,6 +60,7 @@ import {
   type PressAnimation,
 } from '@/lib/pressAnimation'
 import { APP_NAME } from '@/lib/app'
+import { pickedText } from '@/lib/pickedFile'
 import { settingsHref, settingsTabsFor, type SettingsTab } from '@/lib/routes'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
@@ -121,23 +123,29 @@ const PRESS_ANIMATION_OPTIONS = PRESS_ANIMATION_CHOICES.map((a) => ({
 const IMPORT_ERRORS: Record<ParseError | 'read', string> = {
   json: `That file isn’t a ${APP_NAME} export.`,
   format: `That file isn’t a ${APP_NAME} export.`,
-  version: 'That export comes from a newer version of the app.',
+  version:
+    'That export comes from a newer version of the app. Reload this page, then import it again.',
   read: 'That file couldn’t be read.',
 }
 
-const IMPORT_FAILED: Record<'offline' | 'server' | 'auth' | 'quota' | 'error', string> = {
+const IMPORT_FAILED: Record<
+  'offline' | 'server' | 'auth' | 'quota' | 'too-large' | 'error',
+  string
+> = {
   offline: 'Can’t reach the server, so nothing was imported. Try again when you’re online.',
   server: 'The server had a problem, so nothing was imported. Try again in a while.',
   auth: 'Your session has ended. Sign in again, then import the file.',
   quota: 'Your account is full, so nothing was imported.',
+  'too-large': 'That file is larger than 6 MB, the most an import can be, so nothing was imported.',
   error: 'The server refused the import, so nothing changed. Try again, or export a new file.',
 }
 
 const EXPORT_WITHOUT_HISTORY =
-  'Exported without your Ask conversations, because the server couldn’t be reached.'
+  'Exported without your Ask conversations and programmes, because the server couldn’t be reached.'
 
 const store = usePlannerStore()
 const ask = useAskStore()
+const programmes = useProgrammesStore()
 const session = useSessionStore()
 const sync = useSyncStore()
 const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
@@ -431,44 +439,44 @@ const pressAnimation = computed({
 
 /**
  * The plans, marks, item details and settings as this device has them, unsynced changes included, plus Ask's
- * conversations, which only the server keeps: its own export carries them (docs/api.md §3), so
- * one read fetches them all. Without a server the file still downloads, without them, and says so.
+ * conversations, the programme library and the runs, which only the server keeps: its own export
+ * carries them (docs/api.md §3), so one read fetches them all. Without a server the file still
+ * downloads, without them, and says so.
  */
 async function exportData(): Promise<void> {
   notice.value = null
   const file = sync.exportFile()
-  const res = await request<{ conversations?: unknown }>('GET', '/export', undefined, {
+  const res = await request<Record<string, unknown>>('GET', '/export', undefined, {
     'X-Expected-User': session.user ?? '',
   })
-  const conversations = res.ok ? res.data.conversations : undefined
-  // A file without the list reads as one from before Ask (transfer.ts), so none means no key.
-  const history = Array.isArray(conversations) && conversations.length ? { conversations } : {}
-  downloadExport({ ...file, ...history })
+  // A file without a list reads as one from before it (transfer.ts), so none means no key.
+  const lists = ['conversations', 'programmes', 'runs'].flatMap((key) => {
+    const list = res.ok ? res.data[key] : undefined
+    return Array.isArray(list) && list.length ? [[key, list]] : []
+  })
+  downloadExport({ ...file, ...(Object.fromEntries(lists) as object) })
   if (!res.ok) notice.value = { tone: 'info', text: EXPORT_WITHOUT_HISTORY }
 }
 
 async function onFile(ev: Event): Promise<void> {
-  const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  // Cleared so that choosing the same file again still fires `change`.
-  input.value = ''
-  if (!file) return
+  const picked = await pickedText(ev)
+  if (picked === null) return
   pending.value = null
   notice.value = null
-  let text: string
-  try {
-    text = await file.text()
-  } catch {
+  if (picked === 'failed') {
     notice.value = { tone: 'error', text: IMPORT_ERRORS.read }
     return
   }
-  const result = parseExport(text)
+  const result = parseExport(picked.text)
   if (!result.ok) {
     notice.value = { tone: 'error', text: IMPORT_ERRORS[result.error] }
     return
   }
-  // The summary counts only the file's conversations the account doesn't have yet.
-  if (result.data.conversations?.length) await ask.loadList()
+  // The summary counts only the file's conversations and programmes the account doesn't have yet.
+  await Promise.all([
+    result.data.conversations?.length ? ask.loadList() : null,
+    result.data.programmes?.length ? programmes.loadPage() : null,
+  ])
   if (!summary.addsAnything(result.data)) {
     notice.value = {
       tone: 'success',

@@ -16,6 +16,19 @@ import PAUSED_JSON from '@/lib/__tests__/programmes/run-paused.json'
 const RUN = RUN_JSON as unknown as Run
 const PAUSED = PAUSED_JSON as unknown as Run
 
+/** A log entry: a Set increase of the squat's weight. */
+const entry = (seq: number, from: string, change: object, undoneBy: number | null = null) =>
+  ({
+    seq,
+    madeAt: 0,
+    from,
+    change: { type: 'set-increase', activity: 'squat', field: 'weight', ...change },
+    reason: null,
+    source: 'app',
+    undoneBy,
+    undoable: false,
+  }) as LogEntry
+
 /** A copy of the run, changed by `edit`. */
 function runWith(edit: (run: Run) => void, from: Run = RUN): Run {
   const run = structuredClone(from)
@@ -128,17 +141,6 @@ describe('the chart’s data, from the run’s grid', () => {
   })
 
   it('takes the increase from the latest Set increase in force, not the document', () => {
-    const entry = (seq: number, from: string, change: object, undoneBy: number | null = null) =>
-      ({
-        seq,
-        madeAt: 0,
-        from,
-        change: { type: 'set-increase', activity: 'squat', field: 'weight', ...change },
-        reason: null,
-        source: 'app',
-        undoneBy,
-        undoable: false,
-      }) as LogEntry
     const run = runWith((r) => {
       r.log = [
         entry(7, '2026-11-30', { rate: 10 }), // not in force yet
@@ -159,6 +161,14 @@ describe('the chart’s data, from the run’s grid', () => {
     })
     expect(chart('squat', add).lede.after).toBe(', 3 × 5. It goes up 5 kg a week.')
     expect(chart('squat', add).changes).toEqual([{ at: 2, label: '5 kg a week, from 2 Nov' }])
+  })
+
+  it('draws a change on its own day in a week that crosses a month end', () => {
+    // Sunday 1 November, in the week of 26 October; Wednesday 2 December, in that of 30 November.
+    const run = runWith((r) => {
+      r.log = [entry(6, '2026-12-02', { rate: 5 }), entry(5, '2026-11-01', { rate: 7.5 }), ...r.log]
+    })
+    expect(chart('squat', run).changes.map((c) => c.at)).toEqual([1 + 6 / 7, 6 + 2 / 7])
   })
 
   it('draws a value changed mid-week as two steps, and labels the change', () => {

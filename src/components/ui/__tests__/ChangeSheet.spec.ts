@@ -216,6 +216,21 @@ describe('ChangeSheet, step 2: nothing applies before Confirm (spec P2, §7.3)',
     expect(q('change-hand-edit').textContent).toContain('Week 5 keeps')
   })
 
+  it('waits for the new preview before it can be confirmed', async () => {
+    const { preview, confirm } = await toStep2()
+    let answer = () => {}
+    preview.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve({ ok: true, data: PREVIEW }))),
+    )
+    await click('change-drop-hand-edit')
+    await click('change-confirm')
+    expect(confirm).not.toHaveBeenCalled()
+    answer()
+    await settle()
+    await click('change-confirm')
+    expect(confirm.mock.calls[0]![0].change).toMatchObject({ dropHandEdits: [1] })
+  })
+
   it('goes Back with everything as entered', async () => {
     await toStep2()
     await click('change-back')

@@ -1407,6 +1407,18 @@ describe('export and import', () => {
     )
   })
 
+  it('says when the file is too large', async () => {
+    mountApp()
+    await openSettings('data')
+    await choose(jsonFile(EXPORT))
+    api.failNext('POST', '/import', 413, { error: 'too-large' })
+    await button('Import').trigger('click')
+    await flushPromises()
+    expect(doc().get('[role="alert"]').text()).toBe(
+      'That file is larger than 6 MB, the most an import can be, so nothing was imported.',
+    )
+  })
+
   it('discards the file on Cancel', async () => {
     mountApp()
     await openSettings('data')
@@ -1455,7 +1467,7 @@ describe('export and import', () => {
     [
       'a newer version',
       jsonFile({ format: 'fitness-planner-export', version: 8 }),
-      'That export comes from a newer version of the app.',
+      'That export comes from a newer version of the app. Reload this page, then import it again.',
     ],
   ])('rejects %s with an inline error and changes nothing', async (_, file, message) => {
     mountApp()

@@ -147,6 +147,20 @@ describe('two overviews opened one after the other', () => {
   })
 })
 
+describe('a start with no answer', () => {
+  it('says it may have started, and reads the runs again', async () => {
+    serve({
+      [`POST /programmes/${PID}/start`]: 'offline',
+      'GET /programmes': { body: LIBRARY_JSON },
+      'GET /state': { body: { today: '2026-11-12', runs: { t1: SUMMARY }, trackers: [] } },
+    })
+    const store = useProgrammesStore()
+    const res = await store.start(PID, {} as never)
+    expect(res).toMatchObject({ ok: false, message: expect.stringContaining('may have started') })
+    expect(store.runs).toEqual({ t1: SUMMARY })
+  })
+})
+
 describe('the Programmes page’s data', () => {
   it('loads the library, and the runs and today from the state', async () => {
     serve({
@@ -525,7 +539,7 @@ describe('restarting and re-opening a run (K167, K168)', () => {
     serve({ 'POST /runs/t1/restart': { status: 409, body: { error: 'too-many' } } })
     expect(await store.restart('t1', {}, 'r1')).toMatchObject({
       ok: false,
-      message: expect.stringContaining('There’s no room for another.'),
+      message: expect.stringContaining('already holds 100 trackers'),
     })
   })
 

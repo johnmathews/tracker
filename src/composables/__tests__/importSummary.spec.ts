@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useImportSummary } from '@/composables/importSummary'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
+import { usePlannerStore } from '@/stores/planner'
 import { firstTrackers, type TrackerInfo } from '@/lib/trackers'
 import { emptySection, type ExportData } from '@/lib/transfer'
 
@@ -139,6 +140,17 @@ describe('what an import adds (K123)', () => {
       'Adds one weekly plan and zero marked days, plus one rest day. Existing plans and marks stay as they are.',
     )
     expect(summary.additions(file())).toMatchObject({ rest: 0 })
+  })
+
+  it('counts goals and limits only where the account has none', () => {
+    const summary = useImportSummary()
+    const planner = usePlannerStore()
+    const data = file({ settings: { goals: 'Swim 1 km', limits: 'A bad knee' } as never })
+    expect(summary.additions(data)).toMatchObject({ goals: true, limits: true })
+    planner.setGoals('Run 5 km')
+    expect(summary.additions(data)).toMatchObject({ goals: false, limits: true })
+    planner.setLimits('A bad back')
+    expect(summary.additions(data)).toMatchObject({ goals: false, limits: false })
   })
 
   it('reads a file from before version 6 onto the first three trackers', () => {

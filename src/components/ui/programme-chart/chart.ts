@@ -106,7 +106,10 @@ function clockOf(run: Run, key: string): Clock | undefined {
 
 /** A day's place in its week, Monday 0: the part of the week before it. */
 function dayIndex(monday: string, day: string): number {
-  const at = (iso: string) => Date.UTC(...(iso.split('-').map(Number) as [number, number, number]))
+  const at = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+    return Date.UTC(y, m - 1, d)
+  }
   return Math.round((at(day) - at(monday)) / 86_400_000)
 }
 

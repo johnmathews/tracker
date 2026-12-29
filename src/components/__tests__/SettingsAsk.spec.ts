@@ -121,10 +121,22 @@ describe('export and import with Ask’s history', () => {
     await button('Export').trigger('click')
     await settle()
     expect(api.paths('GET /export')).toHaveLength(1)
+    expect(api.calls.find((c) => c.path === '/export')!.expectedUser).toBe(USER)
     const data = await file()
     expect(data.conversations).toEqual([{ ...conversation, turns: [{ ...turn, askedAt: 1 }] }])
     expect(data.settings).toEqual({ ...PICKS, goals: 'Ten pull-ups by March.', limits: '' })
     expect(doc().find('[data-testid="import-notice"]').exists()).toBe(false)
+  })
+
+  it('exports the server’s programmes and runs, which this device doesn’t keep', async () => {
+    const file = captureDownload()
+    await openSettings()
+    const programmes = [{ id: 'p1', doc: { name: 'Beginner 5×5' }, createdAt: 1, updatedAt: 1 }]
+    const runs = [{ tracker: 'xrun', programmeId: 'p1' }]
+    api.failNext('GET', '/export', 200, { programmes, runs })
+    await button('Export').trigger('click')
+    await settle()
+    expect(await file()).toMatchObject({ programmes, runs })
   })
 
   it('leaves the list out when there are no conversations', async () => {
@@ -143,7 +155,7 @@ describe('export and import with Ask’s history', () => {
     await settle()
     expect('conversations' in (await file())).toBe(false)
     expect(doc().get('[data-testid="import-notice"]').text()).toBe(
-      'Exported without your Ask conversations, because the server couldn’t be reached.',
+      'Exported without your Ask conversations and programmes, because the server couldn’t be reached.',
     )
   })
 
@@ -183,6 +195,16 @@ describe('export and import with Ask’s history', () => {
     await button('Import').trigger('click')
     await settle()
     expect(usePlannerStore().limits).toBe('Vegetarian.')
+  })
+
+  it('offers a file whose only additions are programmes, leaving out the ones already here', async () => {
+    await openSettings()
+    const programme = (id: string) => ({ id, doc: {}, createdAt: 1, updatedAt: 1 })
+    api.failNext('GET', '/programmes', 200, { programmes: [{ id: 'p1' }] })
+    await choose({ ...EMPTY, programmes: [programme('p1'), programme('p2')] })
+    expect(doc().get('[data-testid="import-summary"]').text()).toBe(
+      'Adds zero weekly plans and zero marked days, plus one programme. Existing plans and marks stay as they are.',
+    )
   })
 
   it('counts the conversations it would add, leaving out the ones already here', async () => {

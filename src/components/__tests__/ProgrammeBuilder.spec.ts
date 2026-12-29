@@ -284,6 +284,8 @@ describe('a new programme (spec B1)', () => {
     expect(save().element.disabled).toBe(true)
     // The problems show beside their fields, the server's sentence with a capital.
     expect(name().attributes('aria-invalid')).toBe('true')
+    // Save is disabled now, so focus goes to the first problem's field, not to nowhere.
+    expect(document.activeElement).toBe(name().element)
     expect(document.getElementById(name().attributes('aria-describedby')!)!.textContent).toBe(
       'Give a name of 1 to 60 characters.',
     )
@@ -1383,6 +1385,47 @@ describe('the builder mounted on its own', () => {
     expect(
       wrapper.get('[data-testid="builder-check"]').element.closest('[role="status"]'),
     ).not.toBeNull()
+  })
+})
+
+describe('typing while it saves', () => {
+  const nameField = () => wrapper.get<HTMLInputElement>('[data-testid="builder-name"]')
+
+  /** Saves with the reply held, types a name, then lets the reply come. */
+  async function typeWhileSaving(): Promise<void> {
+    await nameField().setValue('First')
+    await checked()
+    await save().trigger('click')
+    await nameField().setValue('Second')
+    await settle()
+  }
+
+  it('asks before leaving, and Save then changes the programme it made', async () => {
+    let answer = () => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await openNew({
+      'POST /programmes': async (body) => {
+        await held
+        return { body: { ...RECORD, id: NEW_ID, doc: (body as { doc: unknown }).doc } }
+      },
+      'POST /programmes/draft': { body: { errors: [], plan: START } },
+      [`PUT /programmes/${NEW_ID}`]: (body) => ({
+        body: { ...RECORD, id: NEW_ID, doc: (body as { doc: unknown }).doc },
+      }),
+    })
+    await typeWhileSaving()
+    answer()
+    await settle()
+    expect(confirmDialog()?.textContent).toContain('Your changes to Second haven’t been saved.')
+    dialogButton('Cancel').click()
+    await checked()
+    expect(nameField().element.value).toBe('Second')
+    await save().trigger('click')
+    await settle()
+    expect(calls.filter((c) => c.method === 'POST' && c.path === '/programmes')).toHaveLength(1)
+    const put = calls.find((c) => c.method === 'PUT')!
+    expect(put.body).toMatchObject({ doc: { name: 'Second' }, rev: RECORD.rev })
+    expect(location.hash).toBe('#/programmes')
   })
 })
 

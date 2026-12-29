@@ -215,10 +215,14 @@ async function previewChange(): Promise<void> {
 
 /** Drop it too, or Keep it: a fresh preview each time, focus staying on the hand-edit's button. */
 async function setDropped(blocking: Blocking, drop: boolean): Promise<void> {
+  // Confirm waits too: it would send the preview from before this choice.
+  if (busy.value) return
+  busy.value = 'preview'
   const before = dropped.value
   dropped.value = drop ? [...before, blocking] : before.filter((b) => b.change !== blocking.change)
   const sent = request()
   const res = await props.preview(sent)
+  busy.value = null
   if (!res.ok) {
     dropped.value = before
     show(res.problems, res.message)

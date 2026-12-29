@@ -284,6 +284,17 @@ describe('the words around problems and failures', () => {
     expect(failureText({ kind: 'offline' })).toBe(
       'Can’t reach the server, so nothing changed. Try again when you’re online.',
     )
+    // A run or a programme being made may have been, when no answer came back.
+    expect(failureText({ kind: 'offline' }, 'run')).toBe(
+      'The server didn’t answer, so this may have started. Look for it on Started before trying again.',
+    )
+    expect(failureText({ kind: 'offline' }, 'programme')).toBe(
+      'The server didn’t answer, so this may have been added. Look for it in Library before trying again.',
+    )
+    // Deleting a tracker frees no room for another.
+    expect(failureText({ kind: 'refused', status: 409, code: 'too-many' }, 'run')).toBe(
+      'Your account already holds 100 trackers, deleted ones included, so another can’t start.',
+    )
     expect(failureText({ kind: 'server', status: 500 })).toBe(
       'The server had a problem, so nothing changed. Try again in a while.',
     )
@@ -307,7 +318,7 @@ describe('the words around problems and failures', () => {
       'That programme is gone. It may have been deleted on another device.',
     )
     expect(failureText({ kind: 'refused', status: 400, code: 'invalid' })).toBe(
-      'The server refused it, so nothing changed. Try again.',
+      'The server refused it, so nothing changed. Reload the page, then try again.',
     )
   })
 
