@@ -15,9 +15,9 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.routing import Route
 
 from . import ask, auth, data, oauth, oauth_api, outbox, seed, work
-from .backup import BackupThread
+from .backup import BackupThread, migrate_with_copy
 from .config import Config
-from .db import connect, migrate, transaction
+from .db import connect, transaction
 from .edits import new_id
 from .item_sections import item_sections_valid
 from .mail import Mailer, Message, ResendMailer, send_quietly
@@ -147,7 +147,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         conn = connect(config.db_path)
-        migrate(conn)
+        migrate_with_copy(conn, config)
         conn.close()
         backups = BackupThread(config) if run_backups else None
         if backups:

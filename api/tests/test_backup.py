@@ -1,11 +1,14 @@
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
-from tracker_api import auth
-from tracker_api.backup import BackupThread, backup_once
+from tracker_api import auth, backup, db
+from tracker_api.app import create_app
+from tracker_api.backup import BackupThread, backup_once, migrate_with_copy
 from tracker_api.config import Config
 
 from .conftest import START, Clock
@@ -116,3 +119,112 @@ def test_a_failed_sweep_does_not_stop_the_backup(
     thread.stop()
     assert [p.name for p in config.backup_dir.glob("*.db")] == ["fitness-20261023.db"]
     assert "guest sweep failed" in caplog.text
+
+
+def old_database(config: Config, monkeypatch: pytest.MonkeyPatch, behind: int = 1) -> int:
+    """A database `behind` steps before the newest version, with one account; gives its version."""
+    version = len(db.MIGRATIONS) - behind
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:version])
+        conn = db.connect(config.db_path)
+        db.migrate(conn)
+    conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('a', 'h', 0)")
+    conn.close()
+    return version
+
+
+def version_of(path: Path) -> int:
+    conn = sqlite3.connect(path)
+    version: int = conn.execute("PRAGMA user_version").fetchone()[0]
+    conn.close()
+    return version
+
+
+def test_startup_copies_the_database_before_it_migrates(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    version = old_database(config, monkeypatch)
+    with TestClient(create_app(config, run_backups=False)):
+        pass
+    assert version_of(config.db_path) == len(db.MIGRATIONS)
+    (copy_path,) = config.backup_dir.iterdir()
+    assert copy_path.name == f"before-migration-20261023-v{version}.db"
+    assert version_of(copy_path) == version
+    copy = sqlite3.connect(copy_path)
+    assert copy.execute("SELECT username FROM users").fetchall() == [("a",)]
+    assert copy.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+    copy.close()
+
+
+def test_no_copy_when_no_migration_is_pending(config: Config) -> None:
+    """Neither a new database, which holds nothing yet, nor one already at the newest version."""
+    for _ in range(2):
+        with TestClient(create_app(config, run_backups=False)):
+            pass
+    assert version_of(config.db_path) == len(db.MIGRATIONS)
+    assert not config.backup_dir.exists()
+
+
+def test_a_migration_waits_for_its_copy(config: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    """With no copy to go back to, the database stays as it was."""
+    version = old_database(config, monkeypatch)
+    config.backup_dir.write_text("a file where the folder goes")
+    with closing(db.connect(config.db_path)) as conn, pytest.raises(OSError):
+        migrate_with_copy(conn, config)
+    assert version_of(config.db_path) == version
+
+
+def test_nothing_else_writes_during_the_copy(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A `tracker-admin` starting at the same moment can't migrate before the copy is made."""
+    old_database(config, monkeypatch)
+    write_copy = backup._write_copy
+    refused = []
+
+    def copy_while_another_writes(db_path: Path, target: Path) -> None:
+        with closing(sqlite3.connect(db_path, timeout=0)) as other:
+            try:
+                other.execute("BEGIN IMMEDIATE")
+            except sqlite3.OperationalError as e:
+                refused.append(str(e))
+        write_copy(db_path, target)
+
+    monkeypatch.setattr(backup, "_write_copy", copy_while_another_writes)
+    with closing(db.connect(config.db_path)) as conn:
+        migrate_with_copy(conn, config)
+    assert refused == ["database is locked"]
+
+
+def test_each_start_replaces_its_own_copy_only(
+    config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A step that fails restarts the API again and again: one copy per version it stops at."""
+    old_database(config, monkeypatch, behind=2)
+    steps = list(db.MIGRATIONS)
+    monkeypatch.setattr(db, "MIGRATIONS", [*steps[:-1], "SELECT * FROM no_such_table"])
+    for _ in range(3):
+        with closing(db.connect(config.db_path)) as conn, pytest.raises(sqlite3.OperationalError):
+            migrate_with_copy(conn, config)
+    assert sorted(p.name for p in config.backup_dir.iterdir()) == [
+        f"before-migration-20261023-v{len(steps) - 2}.db",
+        f"before-migration-20261023-v{len(steps) - 1}.db",
+    ]
+
+
+def test_copies_before_a_migration_go_after_the_same_days(
+    config: Config, monkeypatch: pytest.MonkeyPatch, clock: Clock
+) -> None:
+    """A deleted person's data leaves these copies when it leaves the daily ones (docs/api.md §7),
+    and they never push a daily copy out."""
+    version = old_database(config, monkeypatch)
+    with closing(db.connect(config.db_path)) as conn:
+        migrate_with_copy(conn, config)
+    before = config.backup_dir / f"before-migration-20261023-v{version}.db"
+    for d in range(7):
+        backup_once(config.db_path, config.backup_dir, START + d * DAY, keep=7)
+    assert before.exists()
+    assert len(list(config.backup_dir.glob("fitness-*.db"))) == 7
+    backup_once(config.db_path, config.backup_dir, START + 7 * DAY, keep=7)
+    assert not before.exists()
+    assert len(list(config.backup_dir.glob("fitness-*.db"))) == 7

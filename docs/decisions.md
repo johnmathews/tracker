@@ -2158,6 +2158,13 @@ an edit to be lost, and for one person's page to outlive their session. John ask
 | K451 | A programme start, add or copy with **no answer** says it may have worked and where to look | It said nothing had changed, and trying again made a second one |
 | K452 | Two groups of a tracker never share a name by accident: a row dropped on "Squats" when a group has that name makes **"Squats 2"**, its name open to change (K282) | Groups are told apart by name (K277), so both rows jumped into the other group |
 
+**Releases and backups that can be trusted.** The same review looked at how a change reaches production and
+how the data would come back. John asked for these to be fixed too.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K468 | The API **copies the database before a pending migration**, and doesn't migrate or start without that copy. The copies are apart from the daily ones and are kept for as many days (`BACKUP_KEEP`) | A step that fails rolls back, but one that succeeds and writes wrong data doesn't. The newest daily copy could be a day old, and everyone's marks since would be lost |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

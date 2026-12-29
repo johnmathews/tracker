@@ -36,7 +36,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `mcp_server.py`    | the MCP endpoint: the SDK server, its token check, and the tools (§3.1)                                               |
 | `oauth.py`         | OAuth connections: clients, consent requests, codes, grants, rotating refresh tokens, access tokens (§3.3)             |
 | `oauth_api.py`     | OAuth's HTTP routes: discovery, authorize, the consent screen's calls, token, revoke, Connections (§3.3)               |
-| `backup.py`        | the daily `VACUUM INTO` copy                                                                                          |
+| `backup.py`        | the `VACUUM INTO` copies: one a day, and one before a migration                                                       |
 | `cli.py`           | `tracker-admin`                                                                                                       |
 | `seed.py`          | `tracker-admin seed-demo`: a demo account, three weeks of marks, three items' details and a running programme, locally |
 
@@ -2294,12 +2294,23 @@ the SDK logs every request body.
 ## 7. Backups
 
 A background thread writes `$DATA_DIR/backup/fitness-YYYYMMDD.db` with `VACUUM INTO` once a day
-(checked hourly, and at startup) and keeps the newest seven. The copy is a consistent, compact
+(checked hourly, and at startup) and keeps the newest `BACKUP_KEEP` (7 by default). The copy is a consistent, compact
 database even while the API is writing. PBS backs up the whole directory on infra-vm. Settings →
 Export gives each person a JSON copy of their own data as well.
 
-A deleted guest (§4), like any deleted data, stays in the daily copies until they roll off, up to
-`BACKUP_KEEP` days (7 by default).
+**Before a migration** (K468). When the API starts on a database with a migration pending, it first
+writes `before-migration-YYYYMMDD-vN.db` beside the daily copies, where N is the version the
+database is at.
+
+- If the copy can't be written, the API doesn't migrate and doesn't start. The database stays as it was.
+- A new database, and one already at the newest version, gets no such copy.
+- An API that restarts on a failing step writes the same file again, so the copies don't pile up.
+- These copies are kept for `BACKUP_KEEP` days, and don't count among the daily ones.
+- A `tracker-admin` command migrates too, but makes no copy. Run it with `docker exec`, as §5 does: the
+  API has already started there, so nothing is pending.
+
+A deleted guest (§4), like any deleted data, stays in the copies until they roll off, up to
+`BACKUP_KEEP` days.
 
 ## 8. Accepted risks
 
@@ -2627,7 +2638,8 @@ Tests sit in `api/tests/`:
   the Monday CHECK, a rerun from a leftover copy, from a dropped old table and from a finished step,
   and `REVERT_WEEK_DETAILS` giving back version 19, and step 21's counted sets: every tick row
   reading 0 and every mark event NULL, every other row and table kept), configuration from the environment (`TIMEZONE`, and the
-  week turning over at local midnight), daily copies, `tracker-admin` (`admin` and `admin --off`
+  week turning over at local midnight), daily copies, the copy before a migration (K468: made first, or
+  nothing migrates; one per version; gone after `BACKUP_KEEP` days), `tracker-admin` (`admin` and `admin --off`
   with `users` showing the flag included). For guests: step 24 adds `guest_until` and
   `guest_client` as NULL on every account, with an index and every other row and table kept; a
   nested `transaction` is a savepoint, so a guest's creation and seed commit as one; the hourly
