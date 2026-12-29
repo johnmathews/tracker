@@ -209,6 +209,17 @@ def test_own_week_copies_the_defaults_on_an_empty_account(
     assert plans(conn, uid, "diet") == {WEEK: insights.default_items("diet")}
 
 
+def test_own_week_is_never_another_accounts(
+    conn: sqlite3.Connection, config: Config, uid: int
+) -> None:
+    """Both accounts have an `exercise` tracker, and only the first has planned the week."""
+    plan(conn, uid, WEEK, [SQUATS])
+    owned = edits.own_week(conn, config, add_user(conn, "bob"), "exercise", WEEK)
+    assert owned["copied_from"] == "defaults"
+    assert owned["items"] == insights.default_items("exercise")
+    assert plans(conn, uid) == {WEEK: [SQUATS]}
+
+
 def test_own_week_adopts_a_copy_another_device_made_meanwhile(
     conn: sqlite3.Connection, config: Config, uid: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
