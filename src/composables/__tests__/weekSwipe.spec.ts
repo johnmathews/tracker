@@ -2,12 +2,57 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import {
+  MomentumWatch,
   SWIPE_PX,
   SidewaysSwipe,
   WHEEL_SWIPE_PX,
   swipeWay,
   useWeekSwipe,
 } from '@/composables/weekSwipe'
+
+describe('MomentumWatch (K95)', () => {
+  /** Feeds steps 16ms apart; the index of the first that starts a push, or -1. */
+  function feed(watch: MomentumWatch, steps: number[], gap = 16): number {
+    return steps.findIndex((size) => watch.next(size, gap))
+  }
+
+  it('never takes momentum, rising or falling, for a push', () => {
+    const watch = new MomentumWatch()
+    const ramp = [4, 8, 16, 24, 32, 40]
+    const fade = Array.from({ length: 60 }, (_, i) => Math.max(1, Math.round(40 * 0.97 ** i)))
+    expect(feed(watch, [...ramp, ...fade])).toBe(-1)
+  })
+
+  it('takes a drop and then two steps up for a new swipe, but not one merged step', () => {
+    const watch = new MomentumWatch()
+    feed(watch, [40, 36, 30, 24, 20])
+    expect(feed(watch, [4, 30, 5, 6])).toBe(-1) // a lone big step: the browser merged two
+    expect(feed(watch, [12, 16])).toBe(1)
+  })
+
+  it('goes by speed, so momentum sent late and merged is still momentum (K96)', () => {
+    const watch = new MomentumWatch()
+    const steps: [number, number][] = [
+      [30, 16],
+      [26, 16],
+      [22, 16],
+      [18, 16],
+      [60, 64], // four frames' worth at once, slower than the frame before
+      [14, 16],
+      [44, 64],
+      [10, 16],
+      [32, 64],
+    ]
+    expect(steps.some(([size, gap]) => watch.next(size, gap))).toBe(false)
+  })
+
+  it('starts afresh for each swipe', () => {
+    const watch = new MomentumWatch()
+    feed(watch, [40, 20, 4])
+    watch.reset()
+    expect(feed(watch, [8, 14, 20])).toBe(-1) // a new ramp, not a rise after a drop
+  })
+})
 
 describe('swipeWay (K231)', () => {
   it('goes to the next week when the finger moves left, the previous when it moves right', () => {
@@ -225,6 +270,17 @@ describe('useWeekSwipe (K231)', () => {
     expect(wheel(el('field'), 60)).toBe(false)
     expect(wheel(el('week'), 60)).toBe(false)
     expect(go).not.toHaveBeenCalled()
+  })
+
+  it('leaves the wheel alone on a pinch-zoomed page, which it pans', () => {
+    const go = holder()
+    page()
+    vi.stubGlobal('visualViewport', { scale: 2 })
+    expect(wheel(el('week'), 60)).toBe(false)
+    vi.stubGlobal('visualViewport', { scale: 1 })
+    expect(wheel(el('week'), 60)).toBe(true)
+    vi.unstubAllGlobals()
+    expect(go).toHaveBeenCalledTimes(1)
   })
 
   it('counts lines as 16px', () => {

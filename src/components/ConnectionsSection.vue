@@ -117,13 +117,16 @@ const createBusy = ref(false)
 /** A token just created: shown once, until Done. */
 const shown = ref<string | null>(null)
 
-function startCreating(): void {
+async function startCreating(): Promise<void> {
   shown.value = null
   creating.value = true
   newName.value = ''
   newScope.value = 'read'
   nameError.value = undefined
   createProblem.value = null
+  // The button gives way to the form, so its first field takes the focus.
+  await nextTick()
+  document.querySelector<HTMLElement>('[data-testid="token-name"]')?.focus()
 }
 
 async function create(): Promise<void> {

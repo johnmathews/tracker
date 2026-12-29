@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import {
-  CLICK_GAP_MS,
   EDGE_RESET_MS,
   EDGE_TOUCH_SHARE,
   EDGE_WHEEL_SHARE,
@@ -29,7 +28,6 @@ import {
   holdTracker,
   showTracker,
   rubberBand,
-  MomentumWatch,
   bandHeight,
   edgeOf,
   focusOnScreen,
@@ -612,59 +610,6 @@ describe('stopOffsets with open groups (K403)', () => {
   })
 })
 
-describe('MomentumWatch (K95)', () => {
-  /** Feeds steps 16ms apart; the index of the first that starts a push, or -1. */
-  function feed(watch: MomentumWatch, steps: number[], gap = 16): number {
-    return steps.findIndex((size) => watch.next(size, gap))
-  }
-
-  it('never takes momentum, rising or falling, for a push', () => {
-    const watch = new MomentumWatch()
-    const ramp = [4, 8, 16, 24, 32, 40]
-    const fade = Array.from({ length: 60 }, (_, i) => Math.max(1, Math.round(40 * 0.97 ** i)))
-    expect(feed(watch, [...ramp, ...fade])).toBe(-1)
-  })
-
-  it('takes a drop and then two steps up for a new swipe, but not one merged step', () => {
-    const watch = new MomentumWatch()
-    feed(watch, [40, 36, 30, 24, 20])
-    expect(feed(watch, [4, 30, 5, 6])).toBe(-1) // a lone big step: the browser merged two
-    expect(feed(watch, [12, 16])).toBe(1)
-  })
-
-  it('goes by speed, so momentum sent late and merged is still momentum (K96)', () => {
-    const watch = new MomentumWatch()
-    const steps: [number, number][] = [
-      [30, 16],
-      [26, 16],
-      [22, 16],
-      [18, 16],
-      [60, 64], // four frames' worth at once, slower than the frame before
-      [14, 16],
-      [44, 64],
-      [10, 16],
-      [32, 64],
-    ]
-    expect(steps.some(([size, gap]) => watch.next(size, gap))).toBe(false)
-  })
-
-  it('takes a click after a silence for a push, but not momentum’s last small steps', () => {
-    const watch = new MomentumWatch()
-    feed(watch, [40, 30, 20, 2, 1])
-    expect(watch.next(2, CLICK_GAP_MS)).toBe(false) // 2px after 1px: a tail, not a click
-    expect(watch.next(4, CLICK_GAP_MS)).toBe(true) // 4px, twice the last
-    expect(watch.next(100, CLICK_GAP_MS)).toBe(true) // a mouse wheel's notch
-    expect(watch.next(100, CLICK_GAP_MS - 1)).toBe(false) // too soon after the last
-  })
-
-  it('starts afresh for each sprint', () => {
-    const watch = new MomentumWatch()
-    feed(watch, [40, 20, 4])
-    watch.reset()
-    expect(feed(watch, [8, 14, 20])).toBe(-1) // a new ramp, not a rise after a drop
-  })
-})
-
 describe('EdgePush (K345)', () => {
   // An 800px window with no band: a trackpad's push moves on at 240px.
   const room = 800
@@ -785,7 +730,7 @@ describe('EdgePush (K345)', () => {
     const push = new EdgePush()
     push.arrive(1)
     pixels(push, Array<number>(10).fill(40))
-    expect(click(push, CLICK_GAP_MS)).toBe(false)
+    expect(click(push, 100)).toBe(false)
     expect(click(push)).toBe(false)
     expect(click(push)).toBe(true)
   })
@@ -1145,6 +1090,22 @@ describe('useScreenSprint', () => {
     vi.advanceTimersByTime(REST_MS - 20)
     expect(scrollTo).toHaveBeenCalled()
     expect(landed()).toBe(1300)
+    wrapper.unmount()
+  })
+
+  it('stops a sprint when the page is put to rest on a screen, or the screens go', async () => {
+    const enabled = ref(true)
+    const wrapper = holder(enabled)
+    sprintTo(1300)
+    vi.advanceTimersByTime(SPRINT_MS / 2)
+    restOnScreen(document.querySelector<HTMLElement>('[data-planner-screen]')!)
+    expect(sprinting()).toBe(false)
+    expect(landed()).toBe(0)
+
+    sprintTo(1300)
+    enabled.value = false
+    await nextTick()
+    expect(sprinting()).toBe(false)
     wrapper.unmount()
   })
 
@@ -2431,6 +2392,25 @@ describe('useScreenSprint', () => {
       expect(moved()).toEqual([0, 0, 0, 0])
     })
 
+    it('springs back frame by frame when a second finger comes down on a pull', () => {
+      finger('touchstart', 600)
+      for (let k = 1; k <= 4; k++) finger('touchmove', 600 - (300 * k) / 4)
+      const from = moved()[0]!
+      expect(from).toBeLessThan(-50)
+      window.dispatchEvent(
+        Object.assign(new Event('touchstart'), {
+          touches: [
+            { clientX: 200, clientY: 300 },
+            { clientX: 200, clientY: 500 },
+          ],
+          changedTouches: [{ clientX: 200, clientY: 500 }],
+        }),
+      )
+      expect(moved()[0]).toBeCloseTo(from, 1) // from where it was, not at once
+      vi.advanceTimersByTime(SPRING_MS + 20)
+      expect(moved()).toEqual([0, 0, 0, 0])
+    })
+
     it('stands the day names where they would stick while the screens move, and as they spring back (K344)', () => {
       at(2100) // Food's top: Exercises' grid ends there, its names pushed up above the window
       finger('touchstart', 300)
@@ -3097,7 +3077,7 @@ describe('useScreenSprint', () => {
         scrollToY(400)
         swipe(Array<number>(12).fill(30)) // to the foot, and held there
         expect(window.scrollY).toBe(500)
-        click(100, CLICK_GAP_MS + 20) // still inside the gesture's WHEEL_MS, but a click
+        click(100, 100 + 20) // still inside the gesture's WHEEL_MS, but a click
         expect(scrollTo).not.toHaveBeenCalled()
         click()
         expect(landed()).toBe(1300)
@@ -3790,6 +3770,36 @@ describe('useScreenSprint', () => {
       expect(copy()).toBeNull()
     })
 
+    it('leaves no copy when another sprint takes a wrap’s place, down or up', () => {
+      at(1300)
+      wrapAround(1)
+      vi.advanceTimersByTime(SPRINT_MS / 2)
+      sprintTo(100)
+      expect(landed()).toBe(100)
+      expect(copy()).toBeNull()
+
+      // Up: the copy stands over the page and pushes it down, so the page follows as it goes.
+      at(0)
+      wrapAround(-1)
+      vi.advanceTimersByTime(SPRINT_MS / 2)
+      expect(copyFirst()).toBe(true)
+      sprintTo(1000) // with the copy's 800px over it, 200px down the page
+      expect(landed()).toBe(200)
+      expect(copy()).toBeNull()
+    })
+
+    it('can be turned round again once another sprint has taken a wrap’s place', () => {
+      const wrapper = holder()
+      at(1300)
+      wrapAround(1)
+      vi.advanceTimersByTime(SPRINT_MS / 2)
+      sprintTo(window.scrollY + 100) // on down
+      expect(sprinting()).toBe(true)
+      wheel(-10)
+      expect(sprinting()).toBe(false)
+      wrapper.unmount()
+    })
+
     it('needs two screens, and leaves no copy when stopped', () => {
       document.querySelectorAll('[data-planner-screen]')[1]!.remove()
       expect(wrapAround(1)).toBe(false)
@@ -3866,7 +3876,7 @@ describe('useScreenSprint', () => {
       wheel()
       scrollToY(600) // down to Food
       expect(sprinting()).toBe(true)
-      vi.advanceTimersByTime(CLICK_GAP_MS)
+      vi.advanceTimersByTime(100)
       expect(wheeled(40)).toBe('held') // a click mid-sprint: swallowed
       expect(landed()).toBe(1300) // Food, and no further
       expect(copy()).toBeNull()

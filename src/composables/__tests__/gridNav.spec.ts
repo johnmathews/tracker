@@ -9,9 +9,9 @@ import { createGridNav, useGridNav, type GridNav } from '@/composables/gridNav'
  * stand for any cell's controls beside its widget. `names` makes each day's header a button (the
  * day's name, which marks a rest day, K223); without it the headers are plain, and never stops.
  */
-function html({ today = true, edit = false, names = false } = {}): string {
+function html({ today = true, edit = false, names = false, links = false } = {}): string {
   const header = (name: string) =>
-    `<th role="rowheader" data-c="${name}">${name}${
+    `<th role="rowheader" data-c="${name}">${links ? `<a data-w data-c="${name}-link" href="#x">${name}</a>` : name}${
       edit
         ? `<button data-c="${name}-lower" aria-disabled="true">-</button><input data-c="${name}-input" />` +
           `<button data-c="${name}-skip" tabindex="-1">?</button><button data-c="${name}-off" disabled>x</button>`
@@ -39,7 +39,13 @@ let nav: GridNav | undefined
 let table: HTMLTableElement
 
 function setup(
-  opts: { today?: boolean; edit?: boolean; names?: boolean; start?: string } = {},
+  opts: {
+    today?: boolean
+    edit?: boolean
+    names?: boolean
+    links?: boolean
+    start?: string
+  } = {},
 ): HTMLTableElement {
   document.body.innerHTML = `<a href="#x">before</a>${html(opts)}<a href="#y">after</a>`
   table = document.querySelector('table')!
@@ -84,6 +90,11 @@ describe('createGridNav', () => {
 
     it('starts on the first day cell when today isn’t in this week', () => {
       setup({ today: false })
+      expect(stops()).toEqual([el('a-0')])
+    })
+
+    it('starts on the first day, not the activity’s link before it', () => {
+      setup({ today: false, links: true })
       expect(stops()).toEqual([el('a-0')])
     })
 

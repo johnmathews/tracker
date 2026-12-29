@@ -143,7 +143,9 @@ const CAPTION = 'caption text-(length:--set-caption) leading-[1.35] text-ink-sec
             data-testid="work-activity"
             :data-activity="a.key"
           >
-            <h3 class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink">
+            <h3
+              class="label text-(length:--set-label) leading-[1.3] font-semibold wrap-anywhere text-ink"
+            >
               {{ title }}
             </h3>
             <p :class="CAPTION" data-testid="work-activity-line">

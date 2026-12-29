@@ -526,10 +526,20 @@ export const usePlannerStore = defineStore('planner', () => {
     if (strip.value) setStripRest(null)
     else moveTo(0)
   }
-  /** Moves "today" only when the calendar date has changed, so periodic calls are free. */
+  /**
+   * Moves "today" only when the calendar date has changed, so periodic calls are free. Weeks are
+   * counted from this one, so when a new week starts, another week on screen is counted again and
+   * stays where it is. This week moves on with today, and so does a rolling window, a day.
+   */
   function refreshNow(): void {
     const next = new Date()
-    if (dateKey(next) !== dateKey(now.value)) now.value = next
+    if (dateKey(next) === dateKey(now.value)) return
+    const passed = daysBetween(mondayOf(now.value, 0), mondayOf(next, 0)) / 7
+    now.value = next
+    if (!passed) return
+    const byWeek = windowLength.value === null || configMode.value
+    if (byWeek && weekOffset.value !== 0) weekOffset.value -= passed
+    if (editFrom && editFrom.offset !== 0) editFrom.offset -= passed
   }
 
   /**

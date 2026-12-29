@@ -262,6 +262,24 @@ export function groupNameFrom(name: string): string {
 }
 
 /**
+ * `name` for a new group, or with the next free number after it ("Squats 2") when a group of the
+ * plan has it: two groups of one name are one group, wherever each stands.
+ */
+function freeGroupName<T extends Arranged>(blocks: readonly Block<T>[], name: string): string {
+  const taken = new Set(blocks.map((b) => b.key))
+  let free = name
+  for (let n = 2; name && taken.has(groupRow(free)); n++) {
+    const end = ` ${n}`
+    free =
+      [...name]
+        .slice(0, MAX_GROUP_NAME - end.length)
+        .join('')
+        .trim() + end
+  }
+  return free
+}
+
+/**
  * The item dropped onto another row (K280): onto an item on its own, the two make a group named
  * after it, the dropped one first, where it stands ("Group with Deep Squats"); onto a group's
  * heading or one of its items, it joins that group at the top.
@@ -279,7 +297,7 @@ export function groupWith<T extends Arranged>(
   if (group) return joinGroup(items, id, group.name)
   const onto = blocks.find((b): b is ItemBlock<T> => b.key === target)
   if (!onto || onto.item.id === id) return [...items]
-  const name = groupNameFrom(onto.item.name)
+  const name = freeGroupName(blocks, groupNameFrom(onto.item.name))
   if (!name) return [...items]
   const out = takeOut(items, id)!
   const at = out.blocks.findIndex((b) => b.key === target)

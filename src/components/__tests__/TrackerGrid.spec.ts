@@ -339,6 +339,16 @@ describe('TrackerGrid, a rest day (K218, K223, K224)', () => {
       'D6 6, rest day',
       'D7 7, rest day',
     ])
+    // A column is a rest day's only when the day is one.
+    expect(heads().map((h) => h.attributes('aria-label'))).toEqual([
+      'D1 1, locked',
+      'D2 2, daily goal met',
+      'D3 3, rest day',
+      'D4 4',
+      'D5 5, today',
+      'D6 6',
+      'D7 7',
+    ])
     expect(names().some((b) => b.attributes('aria-label') !== undefined)).toBe(false)
     expect(names().map((b) => b.attributes('aria-pressed'))).toEqual(REST.map((r) => String(r)))
     expect(names().every((b) => b.attributes('type') === 'button')).toBe(true)

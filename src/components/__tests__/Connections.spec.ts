@@ -201,6 +201,9 @@ describe('Settings › Connections', () => {
     await openSettings()
     await button('Create token')!.trigger('click')
     const form = section().get('[data-testid="token-form"]')
+    // The form's first field has focus, so typing goes on from the button.
+    await settle()
+    expect(document.activeElement).toBe(form.get('input').element)
     await form.get('input').setValue('Desktop')
     await form
       .findAll('button')

@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted } from 'vue'
-import { MomentumWatch, WHEEL_MS } from '@/composables/screenSprint'
+import { OVER_THE_PAGE, zoomedIn } from '@/composables/overPage'
+import { MIN_STEP_MS, WHEEL_MS } from '@/composables/screenSprint'
 
 /** How far a finger must travel sideways before a swipe changes the week (K231). */
 export const SWIPE_PX = 60
@@ -18,6 +19,54 @@ export function swipeWay(x0: number, y0: number, x1: number, y1: number): -1 | 0
   return dx < 0 ? 1 : -1
 }
 
+/**
+ * Tells a new push from the momentum of the last one (K95, K96), fed one wheel step at a time once
+ * a gesture has moved: the week's sideways swipe's (K272). The screens' edge push goes by
+ * SwipeWatch, built on a recording of John's trackpad, where this one took a swipe that jumps about
+ * for a new one (K345). It goes by speed, a step's size over the time since the last:
+ * while the page sprints the browser sends steps late and merged, a frame's worth or three at
+ * once, and their sizes jump though the speed doesn't. Momentum only slows. A trackpad's new swipe
+ * cuts it off, so the speed drops and then grows: once it has fallen below 70% of its peak, two
+ * steps in a row at least 1.6 times the lowest since (and 6px a frame more) are a new push. A step
+ * after a silence is no push by itself: a mouse wheel has no sideways click, and a late step merged
+ * while the page redraws looks like one.
+ */
+export class MomentumWatch {
+  private peak = 0
+  private low = Infinity
+  private armed = false
+  private rising = 0
+
+  /** A new sprint: start watching its momentum afresh. */
+  reset(): void {
+    this.peak = 0
+    this.low = Infinity
+    this.armed = false
+    this.rising = 0
+  }
+
+  /** One wheel step, its size in pixels and the ms since the last; true when it starts a push. */
+  next(size: number, gap: number): boolean {
+    const speed = size / Math.max(gap, MIN_STEP_MS)
+    this.peak = Math.max(this.peak, speed)
+    if (!this.armed) {
+      if (speed < this.peak * 0.7) {
+        this.armed = true
+        this.low = speed
+      }
+      return false
+    }
+    if (speed < this.low) {
+      this.low = speed
+      this.rising = 0
+      return false
+    }
+    if (speed >= Math.max(this.low * 1.6, this.low + 6 / 16)) return ++this.rising >= 2
+    this.rising = 0
+    return false
+  }
+}
+
 /** How far a trackpad's sideways swipe must go before it changes the week (K272). */
 export const WHEEL_SWIPE_PX = 40
 
@@ -26,14 +75,14 @@ export const WHEEL_SWIPE_PX = 40
  * week (the fingers moved left, as `deltaX` > 0 says), -1 to the previous, 0 for neither. One
  * swipe is one week: a gesture (steps less than WHEEL_MS apart) counts once it has gone
  * WHEEL_SWIPE_PX sideways, and its momentum then counts for nothing, however long it runs, until
- * the wheel is still for WHEEL_MS or a new swipe starts inside it, which the page's own
- * MomentumWatch tells apart by speed (K95), as it does for the screens' sprint.
+ * the wheel is still for WHEEL_MS or a new swipe starts inside it, which MomentumWatch tells apart
+ * by speed (K95).
  */
 export class SidewaysSwipe {
   private sum = 0
   private spent = false
   private at = -Infinity
-  private readonly watch = new MomentumWatch(false)
+  private readonly watch = new MomentumWatch()
 
   /** One sideways wheel step, in pixels, at `now` ms. */
   next(dx: number, now: number): -1 | 0 | 1 {
@@ -64,8 +113,6 @@ function sidewaysPixels(event: WheelEvent): number {
   return event.deltaX * unit
 }
 
-/** What lies over the page, with its own gestures: while one is open, a swipe is never the week's. */
-const OVER_THE_PAGE = '[role="dialog"], [role="alertdialog"], [data-slot="popover-content"]'
 /** Where a touch is never a week swipe: what lies over the page, and a field. */
 // A row's grip in Edit plan carries its row up and down (K276), never the week.
 const NOT_A_SWIPE = [
@@ -86,9 +133,6 @@ function inSidewaysScroller(el: Element | null): boolean {
   }
   return false
 }
-
-/** Whether the page is pinch-zoomed in, so a sideways swipe pans the zoomed page. */
-const zoomedIn = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01
 
 /**
  * A sideways swipe on a touch screen, or with two fingers on a trackpad, goes to the previous or

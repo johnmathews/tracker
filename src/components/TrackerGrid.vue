@@ -167,11 +167,24 @@ const shownMet = (i: number): boolean => Boolean(props.metDays?.[i]) && !props.r
  * it sees finds it (WCAG 2.5.3).
  */
 function restWords(d: Day, i: number): string {
+  return ` ${dayWords(d, i)}, rest day`
+}
+
+/** A day's date and what is so of it, for a screen reader. */
+function dayWords(d: Day, i: number): string {
   const date = d.full.slice(d.full.indexOf(' ') + 1)
   const today = d.isToday ? ', today' : ''
   const locked = props.lockedDays?.[i] ? ', locked' : ''
   const met = shownMet(i) ? ', daily goal met' : ''
-  return ` ${date}${today}${locked}${met}, rest day`
+  return `${date}${today}${locked}${met}`
+}
+
+/**
+ * The column's own name, which a screen reader says before each box in it: "rest day" only when the
+ * day is one. Without it the column takes its button's words, which every day has.
+ */
+function columnName(d: Day, i: number): string {
+  return `${d.name} ${dayWords(d, i)}${props.restDays?.[i] ? ', rest day' : ''}`
 }
 
 /** A locked day's name doesn't toggle (K220): it keeps its lock and stays reachable. */
@@ -883,6 +896,7 @@ watch(
             role="columnheader"
             class="p-0 text-center align-bottom font-normal screen:flex screen:flex-col screen:items-center screen:justify-end screen:border-b screen:border-ink"
             :class="strip && 'folded:snap-start'"
+            :aria-label="columnName(d, i)"
             :aria-current="d.isToday ? 'date' : undefined"
             :data-today="d.isToday"
             :data-met="shownMet(i) ? 'true' : undefined"

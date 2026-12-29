@@ -45,7 +45,8 @@ export interface PressHandlers {
 /**
  * Follows a press on a grip until it ends. The grip takes the pointer, so its moves keep coming
  * wherever the pointer goes; Escape, which nothing else then hears, or a cancelled pointer (a
- * touch the browser took back) cancels it. Returns the way to cancel it from outside.
+ * touch the browser took back) cancels it. Another finger or a palm on the screen meanwhile has no
+ * part in it. Returns the way to cancel it from outside.
  */
 export function followPress(ev: PointerEvent, grip: HTMLElement, h: PressHandlers): () => void {
   let frame = 0
@@ -54,14 +55,22 @@ export function followPress(ev: PointerEvent, grip: HTMLElement, h: PressHandler
     if (over) return
     over = true
     cancelAnimationFrame(frame)
-    window.removeEventListener('pointermove', h.move)
+    window.removeEventListener('pointermove', onMove)
     window.removeEventListener('pointerup', onUp)
     window.removeEventListener('pointercancel', onCancel)
     window.removeEventListener('keydown', onKey, true)
     h.end(cancel)
   }
-  const onUp = (): void => finish(false)
-  const onCancel = (): void => finish(true)
+  const mine = (e: PointerEvent): boolean => e.pointerId === ev.pointerId
+  const onMove = (e: PointerEvent): void => {
+    if (mine(e)) h.move(e)
+  }
+  const onUp = (e: PointerEvent): void => {
+    if (mine(e)) finish(false)
+  }
+  const onCancel = (e: PointerEvent): void => {
+    if (mine(e)) finish(true)
+  }
   const onKey = (e: KeyboardEvent): void => {
     if (e.key !== 'Escape') return
     claim(e)
@@ -72,7 +81,7 @@ export function followPress(ev: PointerEvent, grip: HTMLElement, h: PressHandler
     frame = requestAnimationFrame(tick)
   }
   grip.setPointerCapture?.(ev.pointerId)
-  window.addEventListener('pointermove', h.move)
+  window.addEventListener('pointermove', onMove)
   window.addEventListener('pointerup', onUp)
   window.addEventListener('pointercancel', onCancel)
   window.addEventListener('keydown', onKey, true)

@@ -175,7 +175,7 @@ export function useRowArrange(o: RowArrangeOptions) {
   function onPointerDown(ev: PointerEvent): void {
     const table = o.table.value
     const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!table || !grip || ev.button > 0 || carried.value) return
+    if (!table || !grip || ev.button > 0 || carried.value || stop) return
     const key = grip.dataset.row!
     // No text selection, and no focus ring from a press.
     ev.preventDefault()

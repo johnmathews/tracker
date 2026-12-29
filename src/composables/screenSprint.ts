@@ -1,4 +1,5 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { OVER_THE_PAGE, zoomedIn } from '@/composables/overPage'
 import { DEFAULT_WHEEL_CLICKS } from '@/lib/storage'
 
 /*
@@ -142,10 +143,8 @@ export function slideMs(distance: number, height: number): number {
  */
 export const WHEEL_MS = 150
 export const FLING_MS = 1200
-/** A wheel step after this long a silence, and big enough, is a new click of a mouse wheel (K95). */
-export const CLICK_GAP_MS = 100
 /** The shortest time a wheel step is taken to cover, so a burst of steps can't read as fast. */
-const MIN_STEP_MS = 8
+export const MIN_STEP_MS = 8
 
 /**
  * A wheel step after this long a silence starts a new swipe (K345). In John's recording (SwipeWatch)
@@ -232,63 +231,6 @@ export class SwipeWatch {
       this.low = Infinity
       this.rising = 0
     } else if (median <= SWIPE_COAST * this.peak && median < this.low) this.low = median
-    return false
-  }
-}
-
-/**
- * Tells a new push from the momentum of the last one (K95, K96), fed one wheel step at a time once
- * a gesture has moved: the week's sideways swipe's (K272). The screens' edge push goes by
- * SwipeWatch, built on a recording of John's trackpad, where this one took a swipe that jumps about
- * for a new one (K345). It goes by speed, a step's size over the time since the last:
- * while the page sprints the browser sends steps late and merged, a frame's worth or three at
- * once, and their sizes jump though the speed doesn't. Momentum only slows. A trackpad's new swipe
- * cuts it off, so the speed drops and then grows: once it has fallen below 70% of its peak, two
- * steps in a row at least 1.6 times the lowest since (and 6px a frame more) are a new push. A mouse
- * wheel's click comes after a silence, so a step of 10px or more, or of 4px and half as big again
- * as the one before, after CLICK_GAP_MS is a new push too; momentum's last steps are smaller.
- * Built with `clicks` false it leaves that rule out, for a trackpad's sideways swipe (K272): a
- * mouse wheel has no sideways click, and a late step merged while the page redraws looks like one.
- */
-export class MomentumWatch {
-  constructor(private readonly clicks = true) {}
-
-  private peak = 0
-  private low = Infinity
-  private armed = false
-  private rising = 0
-  private prev = 0
-
-  /** A new sprint: start watching its momentum afresh. */
-  reset(): void {
-    this.peak = 0
-    this.low = Infinity
-    this.armed = false
-    this.rising = 0
-  }
-
-  /** One wheel step, its size in pixels and the ms since the last; true when it starts a push. */
-  next(size: number, gap: number): boolean {
-    const prev = this.prev
-    this.prev = size
-    if (this.clicks && gap >= CLICK_GAP_MS && (size >= 10 || (size >= 4 && size > prev * 1.5)))
-      return true
-    const speed = size / Math.max(gap, MIN_STEP_MS)
-    this.peak = Math.max(this.peak, speed)
-    if (!this.armed) {
-      if (speed < this.peak * 0.7) {
-        this.armed = true
-        this.low = speed
-      }
-      return false
-    }
-    if (speed < this.low) {
-      this.low = speed
-      this.rising = 0
-      return false
-    }
-    if (speed >= Math.max(this.low * 1.6, this.low + 6 / 16)) return ++this.rising >= 2
-    this.rising = 0
     return false
   }
 }
@@ -475,21 +417,12 @@ export function pullReach(
 const SCREENS_AND_COPIES = '[data-planner-screen], [data-snap-copy]'
 
 /**
- * What lies over the page (as weekSwipe has it): a touch while one is open is never a pull, so a
- * drag inside a dialog over the week scrolls the dialog, and the screens behind it stay put.
- */
-const OVER_THE_PAGE = '[role="dialog"], [role="alertdialog"], [data-slot="popover-content"]'
-
-/**
  * A modal over the page: a dialog, a sheet, an ask (each `aria-modal`). The wheel is the browser's
  * while one is open, so it scrolls what is in the modal, and the screens behind it stay put: a
  * push behind Delete tracker's ask would move the page on, and the ask name another tracker. A
  * popover (a note) isn't modal: the wheel still moves the page under it.
  */
 const MODAL_OVER_THE_PAGE = '[aria-modal="true"], [role="alertdialog"]'
-
-/** Whether the page is pinch-zoomed in, so a drag pans the zoomed page. */
-const zoomedIn = (): boolean => (window.visualViewport?.scale ?? 1) > 1.01
 
 /**
  * The elements whose inline style the edge push sets on a touch screen (K345): the screens and
@@ -773,7 +706,7 @@ const FRAME_CAP_MS = 20
  * a frame the phone draws late carries on from where the last left the page: John's iPhone drew
  * the first frame after a pull handed its stretch to the scroll 32–41ms late, and a sprint by the
  * clock moved the page 195–320px in it, a quarter to two fifths of the window, its fastest part all
- * at once (2026-12-19).
+ * at once (2026-12-19). One that takes a wrap's place takes its copy away as it lands (K92).
  */
 export function sprintTo(top: number, done?: () => void): void {
   // A sprint running ends where it is, and the browser's snap goes off before anything reads the
@@ -782,6 +715,7 @@ export function sprintTo(top: number, done?: () => void): void {
   // where a pull handed it over (K345).
   cancelAnimationFrame(frame)
   landing = null
+  wrapping = false
   snapOff()
   // It may land on any screen: each is a place to rest again once it has (K345).
   unguard()
@@ -792,6 +726,7 @@ export function sprintTo(top: number, done?: () => void): void {
     window.scrollTo({ top, behavior: 'auto' })
     uncommit()
     done?.()
+    dropWrapCopies()
     snapOn()
     followCurrent()
     return
@@ -807,6 +742,7 @@ export function sprintTo(top: number, done?: () => void): void {
     landing = null
     uncommit()
     done?.()
+    dropWrapCopies()
     snapOn()
     followCurrent()
   }
@@ -1007,6 +943,8 @@ export function pageEasing(): boolean {
  * current at once (K356).
  */
 export function restOnScreen(screen: HTMLElement): void {
+  // A sprint still running would carry the page on from here.
+  stopSprint()
   const top = screen.getBoundingClientRect().top + window.scrollY - bandHeight()
   restingOn = screen
   window.scrollTo({ top, behavior: 'auto' })
@@ -1355,6 +1293,19 @@ export function stopSprint(): void {
 /** Whether a wrap's sprint is running: it can't be turned round halfway (K92). */
 let wrapping = false
 
+/**
+ * Takes away the copy of a wrap that another sprint replaced, once the page has landed. One over the
+ * page had pushed it down, so the page moves up as far, and nothing moves on screen.
+ */
+function dropWrapCopies(): void {
+  for (const copy of document.querySelectorAll('[data-wrap-copy]')) {
+    const over = copy.nextElementSibling?.hasAttribute('data-planner-screen') ?? false
+    const { height } = copy.getBoundingClientRect()
+    copy.remove()
+    if (over) window.scrollTo({ top: window.scrollY - height, behavior: 'auto' })
+  }
+}
+
 /** How much of the window a swipe inside a tall screen moves on (K101), so a line cut at the foot shows again at the top. */
 export const STOP_SHARE = 0.8
 
@@ -1545,7 +1496,6 @@ export function wrapAround(way: 1 | -1, done?: () => void): boolean {
     to = copy.getBoundingClientRect().top + window.scrollY - band
   }
   sameScroll(copy, target)
-  wrapping = true
   sprintTo(to, () => {
     wrapping = false
     const offset = window.scrollY - (copy.getBoundingClientRect().top + window.scrollY)
@@ -1556,6 +1506,8 @@ export function wrapAround(way: 1 | -1, done?: () => void): boolean {
     })
     done?.()
   })
+  // With reduced motion it has landed already.
+  wrapping = sprinting()
   return true
 }
 
@@ -2568,6 +2520,7 @@ export function useScreenSprint(
       turning = false
       edgeTouch = null
       endPull()
+      stopSprint()
       unguard()
     }
     dirty = 'all'

@@ -7,11 +7,11 @@ import {
   clearGroup,
   flatten,
   groupKey,
-  groupNameFrom,
   groupDrop,
   groupNames,
   groupOf,
   groupRow,
+  groupNameFrom,
   groupWith,
   itemRow,
   joinGroup,
@@ -236,6 +236,43 @@ describe('grouping (K280)', () => {
     const out = groupWith(plan(), 'cs', 'i:ds')
     expect(ids(out)).toBe('be pu sw li dh ah cs ds')
     expect(out.slice(-2).map((it) => it.group)).toEqual(['Deep Squats', 'Deep Squats'])
+  })
+
+  it('names a new group apart from one that has its name already', () => {
+    const items: Arranged[] = [
+      { id: 'a', name: 'Lunges', group: 'Squats' },
+      { id: 'b', name: 'Calf raise' },
+      { id: 'c', name: 'Squats' },
+      { id: 'd', name: 'Plank' },
+    ]
+    const out = groupWith(items, 'd', 'i:c')
+    expect(ids(out)).toBe('a b d c')
+    expect(out.map((it) => it.group)).toEqual(['Squats', undefined, 'Squats 2', 'Squats 2'])
+    // The next number when that one is taken, and never past the longest name a group can have.
+    const long = 'x'.repeat(200)
+    const more = groupWith(
+      [
+        { id: 'a', name: 'A', group: 'Squats' },
+        { id: 'e', name: 'E', group: 'squats 2' },
+        { id: 'c', name: 'Squats' },
+        { id: 'd', name: 'Plank' },
+      ],
+      'd',
+      'i:c',
+    )
+    expect(more.at(-1)!.group).toBe('Squats 3')
+    const cut = groupNameFrom(long)
+    const last = groupWith(
+      [
+        { id: 'a', name: 'A', group: cut },
+        { id: 'c', name: long },
+        { id: 'd', name: 'Plank' },
+      ],
+      'd',
+      'i:c',
+    ).at(-1)!.group!
+    expect(last).toMatch(/x 2$/)
+    expect(last).toHaveLength(cut.length)
   })
 
   it('adds an item dropped onto a group, or one of its items, at the group’s top', () => {

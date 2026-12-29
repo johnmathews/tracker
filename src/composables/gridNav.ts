@@ -11,8 +11,9 @@ import { onBeforeUnmount, onMounted, type Ref } from 'vue'
  *   Picked row). A cell's focus target is its one widget (the `widget` selector: the DayMark
  *   button, a day's name) when it has one, else the cell itself.
  * - **One tab stop.** Exactly one target has `tabindex="0"`; every other has -1. It starts on the
- *   first target matching `start` (today's DayMark in the first row), else the first widget in the
- *   body (the first day of a week that isn't this one), else the first cell, else a day's name
+ *   first target matching `start` (today's DayMark in the first row), else the first widget outside
+ *   the row names (the first day of a week that isn't this one), else the first one in a row name,
+ *   else the first cell, else a day's name
  *   (a grid with no rows); once a cell has been focused it is the last cell focused. Rows coming
  *   and going (adding, removing, another week) are picked up by a MutationObserver; a tab stop
  *   whose row has gone falls back to the start.
@@ -133,6 +134,7 @@ export function createGridNav(table: HTMLTableElement, options: GridNavOptions):
       const body = cells.filter((c) => !inHead(c)).map(targetOf)
       stop =
         body.find((t) => t.matches(options.start)) ??
+        body.find((t) => t.matches(options.widget) && !t.closest('th')) ??
         body.find((t) => t.matches(options.widget)) ??
         body[0] ??
         targets[0] ??

@@ -62,6 +62,40 @@ describe('planner store', () => {
     expect(s.days.findIndex((d) => d.isToday)).toBe(5)
   })
 
+  it('keeps another week on screen when Sunday passes, and moves this week on', () => {
+    const s = usePlannerStore()
+    const monday = new Date(2026, 9, 26, 0, 5)
+    s.prevWeek()
+    expect(s.weekKey).toBe('2026-10-12')
+    vi.setSystemTime(monday)
+    s.refreshNow()
+    expect(s.weekKey).toBe('2026-10-12')
+    s.thisWeek()
+    expect(s.weekKey).toBe('2026-10-26')
+    // Next week becomes this week when it starts; this week follows today.
+    s.nextWeek()
+    vi.setSystemTime(new Date(2026, 10, 2, 0, 5))
+    s.refreshNow()
+    expect(s.weekKey).toBe('2026-11-02')
+    expect(s.otherWeek).toBe(false)
+    vi.setSystemTime(new Date(2026, 10, 9, 0, 5))
+    s.refreshNow()
+    expect(s.weekKey).toBe('2026-11-09')
+  })
+
+  it('keeps the week Edit plan is on when Sunday passes in a rolling view', () => {
+    const s = usePlannerStore()
+    s.setWeekView('last7')
+    s.prevWeek()
+    s.setConfigMode(true)
+    vi.setSystemTime(new Date(2026, 9, 25, 23, 59))
+    s.refreshNow()
+    const week = s.weekKey
+    vi.setSystemTime(new Date(2026, 9, 26, 0, 5))
+    s.refreshNow()
+    expect(s.weekKey).toBe(week)
+  })
+
   it('leaves now untouched when refreshNow runs on the same date', () => {
     const s = usePlannerStore()
     const before = s.now
