@@ -6,13 +6,12 @@ import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
-import { useSamePerson } from '@/composables/samePerson'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { metDays as daysMet } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK } from '@/lib/storage'
-import { MAX_TRACKER_NAME, showsIn, trackerTint, type TrackerInfo } from '@/lib/trackers'
+import { showsIn, trackerTint, type TrackerInfo } from '@/lib/trackers'
 import { TRACKER_TYPES, type ChipText, type Item } from '@/lib/trackerTypes'
 import { EMPTY_ADD, SCREEN, SCREEN_GRID, screenHeadingId } from '@/lib/screens'
 import { viewRowStyle } from '@/lib/viewRows'
@@ -21,6 +20,7 @@ import { useDayMarks } from '@/composables/dayMarks'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTightList } from '@/composables/tightList'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useNameField } from '@/composables/nameField'
 import { FOLDED, SHORT } from '@/lib/folded'
 import { dayText, reasonText, weekOf } from '@/lib/programmes'
 import type { Tracked } from '@/lib/tracker'
@@ -305,67 +305,14 @@ const lineClass = computed(() => {
 
 const nameId = useId()
 const titleField = useTemplateRef<InstanceType<typeof TitleField>>('titleField')
-/** What the title's field says: the tracker's name, until it is typed in. */
-const nameDraft = ref(props.tracker.name)
-const nameError = ref<string | undefined>()
-// A name typed into an empty one clears "Enter a name.".
-watch(nameDraft, (now) => {
-  if (now.trim()) nameError.value = undefined
-})
-/** The name the field last showed: a change from elsewhere replaces a draft still the same. */
-let nameFrom = nameDraft.value
-watch(
-  () => props.tracker.name,
-  (now) => {
-    if (nameDraft.value === nameFrom) nameDraft.value = now
-    nameFrom = now
-  },
-)
-// Leaving Edit plan leaves the field, with the name as it was.
-watch(
-  () => planner.configMode,
-  () => {
-    nameDraft.value = nameFrom = props.tracker.name
-    nameError.value = undefined
-  },
-)
-
-const samePerson = useSamePerson()
-/**
- * Saves the name, trimmed and cut to the longest a tracker's name can be; an unchanged name saves
- * nothing. An empty name saves nothing either (false).
- */
-function saveName(): boolean {
-  const name = nameDraft.value.trim().slice(0, MAX_TRACKER_NAME)
-  if (!name || !samePerson()) return false
-  nameDraft.value = name
-  nameError.value = undefined
-  if (name !== props.tracker.name) trackers.renameTracker(id.value, name)
-  return true
-}
-
-/** Enter saves and leaves the field; an empty name says so, and stays. */
-function onNameEnter(): void {
-  if (!saveName()) {
-    nameError.value = 'Enter a name.'
-    return
-  }
-  titleField.value?.blur()
-}
-
-/** Escape: the old name back, and out of the field. Edit plan stays on (the field keeps Escape). */
-function onNameEscape(): void {
-  nameDraft.value = nameFrom
-  nameError.value = undefined
-  titleField.value?.blur()
-}
-
-/** A press away saves; from an empty name, it puts the old name back. */
-function onNameBlur(): void {
-  if (saveName()) return
-  nameDraft.value = nameFrom
-  nameError.value = undefined
-}
+const {
+  draft: nameDraft,
+  error: nameError,
+  save: saveName,
+  onEnter: onNameEnter,
+  onEscape: onNameEscape,
+  onBlur: onNameBlur,
+} = useNameField({ tracker: () => props.tracker, leave: () => titleField.value?.blur() })
 </script>
 
 <!--

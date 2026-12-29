@@ -6,16 +6,16 @@ import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
 import { FOLDED, SHORT } from '@/lib/folded'
 import { TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
-import { MAX_TRACKER_NAME, trackerTint } from '@/lib/trackers'
+import { trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
 import { TitleField } from '@/components/ui/title-field'
 import { Tooltip, TooltipGroup } from '@/components/ui/tooltip'
-import { useSamePerson } from '@/composables/samePerson'
 import { fitBandName } from '@/composables/bandName'
 import { BAR_ID, barDown, useBarEscape } from '@/composables/barReveal'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useNameField } from '@/composables/nameField'
 import { useFullscreen } from '@/composables/fullscreen'
 import { screenInView } from '@/composables/screenSprint'
 import { useTrackerLinks } from '@/composables/trackerLinks'
@@ -176,73 +176,26 @@ const naming = ref<string | null>(null)
 const nameTracker = computed(
   () => trackers.shown.find((t) => t.id === (naming.value ?? here.value?.id)) ?? here.value,
 )
-/** What the field says: the tracker's name, until it is typed in. */
-const nameDraft = ref(nameTracker.value?.name ?? '')
-const nameError = ref<string | undefined>()
+// Leaving Edit plan leaves the field. Before useNameField, which then reads the tracker on show.
+watch(
+  () => store.configMode,
+  () => (naming.value = null),
+)
+const {
+  draft: nameDraft,
+  error: nameError,
+  save: saveName,
+  onEnter: onNameEnter,
+  onEscape: onNameEscape,
+  onBlur: leaveName,
+} = useNameField({ tracker: () => nameTracker.value, leave: () => nameField.value?.blur() })
 /** The colour of the line under the name (K434); none under an empty name, whose message is there. */
 const nameTint = computed(() =>
   nameTracker.value && !nameError.value ? trackerTint(nameTracker.value) : undefined,
 )
-/** The name the field last showed: a change from elsewhere replaces a draft still the same. */
-let nameFrom = nameDraft.value
-watch(nameDraft, (now) => {
-  if (now.trim()) nameError.value = undefined
-})
-watch(
-  () => [nameTracker.value?.id, nameTracker.value?.name ?? ''] as const,
-  ([id, name], [was]) => {
-    // Another tracker on show: its own name. The same one renamed elsewhere: the new name, unless
-    // a draft is typed.
-    if (id !== was || nameDraft.value === nameFrom) {
-      nameDraft.value = name
-      nameError.value = undefined
-    }
-    nameFrom = name
-  },
-)
-// Leaving Edit plan leaves the field, with the name as it was.
-watch(
-  () => store.configMode,
-  () => {
-    naming.value = null
-    nameDraft.value = nameFrom = nameTracker.value?.name ?? ''
-    nameError.value = undefined
-  },
-)
-const samePerson = useSamePerson()
-/**
- * Saves the name, trimmed and cut to the longest a tracker's name can be; an unchanged name saves
- * nothing. An empty name saves nothing either (false).
- */
-function saveName(): boolean {
-  const tracker = nameTracker.value
-  const name = nameDraft.value.trim().slice(0, MAX_TRACKER_NAME)
-  if (!tracker || !name || !samePerson()) return false
-  nameDraft.value = name
-  nameError.value = undefined
-  if (name !== tracker.name) trackers.renameTracker(tracker.id, name)
-  return true
-}
-/** Enter saves and leaves the field; an empty name says so, and stays. */
-function onNameEnter(): void {
-  if (!saveName()) {
-    nameError.value = 'Enter a name.'
-    return
-  }
-  nameField.value?.blur()
-}
-/** Escape: the old name back, and out of the field. Edit plan stays on (the field keeps Escape). */
-function onNameEscape(): void {
-  nameDraft.value = nameFrom
-  nameError.value = undefined
-  nameField.value?.blur()
-}
-/** A press away saves; from an empty name, it puts the old name back. The field lets go. */
+/** A press away saves, or puts an empty name back, and the field lets its tracker go. */
 function onNameBlur(): void {
-  if (!saveName()) {
-    nameDraft.value = nameFrom
-    nameError.value = undefined
-  }
+  leaveName()
   naming.value = null
 }
 /** The name at the title's size while it fits, else smaller, to the section title's. */
