@@ -750,7 +750,7 @@ def end_credentials(conn: sqlite3.Connection, user_id: int) -> tuple[int, int]:
     """Revoke every personal token and end every OAuth connection of the user; returns how many
     of each. A connection's codes, access tokens and retired refresh tokens go with it (the
     tables cascade). Callers run it inside their own transaction, beside what else they change,
-    so a failure ends nothing (D7)."""
+    so a failure ends nothing (P37)."""
     tokens = conn.execute("DELETE FROM api_tokens WHERE user_id = ?", (user_id,)).rowcount
     grants = conn.execute("DELETE FROM oauth_grants WHERE user_id = ?", (user_id,)).rowcount
     return tokens, grants
@@ -767,11 +767,14 @@ def revoke_sessions(conn: sqlite3.Connection, username: str) -> tuple[int, int, 
 
 
 def set_disabled(conn: sqlite3.Connection, username: str, disabled: bool) -> None:
+    """Disable the account, which ends every session, token, connection and unused reset link it
+    has, or enable it again."""
     uid = _user_id(conn, username)
     with transaction(conn):
         conn.execute("UPDATE users SET disabled = ? WHERE id = ?", (int(disabled), uid))
         if disabled:
             conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            conn.execute("DELETE FROM invites WHERE user_id = ? AND used_at IS NULL", (uid,))
             end_credentials(conn, uid)
 
 
@@ -969,6 +972,8 @@ def mint_link(
 _LIVE_LINK = (
     "SELECT kind, username, user_id, mailed FROM invites"
     " WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?"
+    # A reset for a disabled account does nothing until it is enabled.
+    " AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = invites.user_id AND u.disabled)"
 )
 
 

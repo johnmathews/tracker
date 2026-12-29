@@ -454,6 +454,37 @@ def test_a_reset_unlocks_every_client(conn: sqlite3.Connection, config: Config) 
             )
 
 
+def test_a_reset_link_does_nothing_while_the_account_is_disabled(
+    client: TestClient, conn: sqlite3.Connection, config: Config
+) -> None:
+    make_user(conn, config)
+    before = auth.mint_link(conn, config, "reset", "alice@example.com")
+    auth.set_disabled(conn, "alice@example.com", True)
+    during = auth.mint_link(conn, config, "reset", "alice@example.com")
+    for token in (before, during):
+        assert client.post("/api/invites/lookup", json={"token": token}).status_code == 410
+        body = {"token": token, "password": "a brand new password"}
+        r = client.post("/api/invites/redeem", json=body)
+        assert (r.status_code, r.json()) == (410, {"error": "gone"})
+        assert "set-cookie" not in r.headers
+    # Enabled again: the old password still works, the link from before is gone for good, and the
+    # one made for it since works.
+    auth.set_disabled(conn, "alice@example.com", False)
+    assert auth.login(conn, config, "alice@example.com", PASSWORD)
+    assert auth.link_info(conn, config, before) is None
+    assert auth.redeem(conn, config, during, "a brand new password")
+
+
+def test_disabling_leaves_another_accounts_links_alone(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    make_user(conn, config)
+    make_user(conn, config, "bob@example.com")
+    link = auth.mint_link(conn, config, "reset", "bob@example.com")
+    auth.set_disabled(conn, "alice@example.com", True)
+    assert auth.link_info(conn, config, link) is not None
+
+
 def test_two_databases_keep_separate_lockouts(
     conn: sqlite3.Connection, config: Config, tmp_path: Path
 ) -> None:

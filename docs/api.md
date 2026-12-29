@@ -477,7 +477,7 @@ but the same `Content-Type` header.
 | `POST /auth/signup`                        | no      | `{email, password}` creates an account → the account and the cookie                                                                                 |
 | `POST /auth/guest`                         | no      | `{}` creates a guest filled with the demo data → 201 the account, with `guest`, and the cookie (§4)                                                 |
 | `POST /auth/keep`                          | session | a guest's `{email, password}` makes it a member under that email → the account, without `guest`, and the cookie; 403 `not-guest` for a member (§4) |
-| `POST /auth/logout`                        | session | ends this session and clears the cookie; for a guest, deletes the account and all its data (§4); 204                                               |
+| `POST /auth/logout`                        | no      | ends this session, if there is one, and clears the cookie; for a guest, deletes the account and all its data (§4); 204                                               |
 | `GET /auth/me`                             | session | the account: `{username}`, plus `admin`, `confirmed` and `guest` (below)                                                                            |
 | `GET /auth/options`                        | no      | `{mail, ask, demo}`: whether this API sends email (§4.1), whether it answers this session's account's questions (§3.2), and whether it makes guests (§4); `ask` is false signed out and for a guest |
 | `POST /auth/forgot`                        | no      | `{email}` → 202 `{}` for any well-formed email; a reset link goes to a matching account (§4.1)                                                      |
@@ -1575,7 +1575,8 @@ grant, so Settings can say "Claude · claude.ai". Good documents are cached in m
 (32 at most); a refusal is never cached.
 
 **`GET /api/oauth/authorize`** is where Claude sends the person's browser. A request whose
-client or redirect cannot be checked gets a 400 text page and is never redirected to. After
+client or redirect cannot be checked gets a 400 text page and is never redirected to. The page
+says what can be done about it, and ends with the reason's code for whoever runs the tracker. After
 that, an error goes back to the client's `redirect_uri` as a 302 with `error`, `state` and `iss`:
 `invalid_request` (a repeated parameter; a missing or malformed PKCE challenge, which must be
 `S256` and 43 to 128 characters from the unreserved set; a `state` over 1024 characters or not
@@ -2073,8 +2074,9 @@ out, an admin's export included, and import never writes it.
   and lower-cased, so every new account, invited or signed up, signs in with an email. Inviting
   an email that already has an account fails; use `reset`. With mail on, redeeming an invite
   sends a confirm link, as sign-up does. `tracker-admin reset <email>` mints a reset link the same
-  way, valid for 24 hours. Using it ends every session and API token of that user and clears any
-  lockout.
+  way, valid for 24 hours. Using it ends every session, API token and OAuth connection of that user
+  and clears any lockout; minting it changes nothing yet. `disable` deletes the account's unused reset
+  links, and one minted while it is disabled answers 410 `gone` until `enable`.
   Minting a new link revokes the earlier unused `tracker-admin` links of the same kind for that account
   (a new invite leaves a reset link alone, and the reverse). A reset sent by email
   (§4.1) revokes nothing, and nothing revokes it but its hour running out. The token travels
@@ -2368,7 +2370,7 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
   stop at the account budget, 50 an hour. Past it, a stranger can keep a new device of the
   account's owner out for the rest of the hour, until that device signs in with a session it
   already has or the owner signs in from a device that signed in since the last restart.
-  `tracker-admin reset` clears every lock and renews the budget.
+  Using a reset link clears every lock and renews the budget; `tracker-admin reset` only mints one.
 - **Sessions have no absolute lifetime.** A session used at least every 90 days lasts
   indefinitely. Logout, `revoke-sessions`, a reset and `disable` all end it.
 - **Personal API tokens have no lifetime at all.** A token works until something revokes it:
