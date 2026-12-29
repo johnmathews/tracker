@@ -71,6 +71,12 @@ const describedBy = computed(() =>
 
 /** The markdown this editor last wrote, so the page handing it back changes nothing. */
 let written = model.value
+/** The words as this editor would write them, before the next change to them. */
+let unchanged = ''
+/** The notes as markdown. A list ends with a blank line; the store trims a note's end anyway. */
+function markdownOf(ed: Editor): string {
+  return ed.getMarkdown().replace(/\s+$/, '')
+}
 /** A pointer put focus here: the keyboard's ring stays off (a click shows the cursor alone). */
 const byPointer = ref(false)
 
@@ -169,10 +175,17 @@ const editor = useEditor({
       return true
     },
   },
-  onCreate: ({ editor: ed }) => readState(ed),
+  onCreate: ({ editor: ed }) => {
+    unchanged = markdownOf(ed)
+    readState(ed)
+  },
   onUpdate: ({ editor: ed }) => {
-    // A list ends its markdown with a blank line; the store trims a note's end anyway.
-    written = ed.getMarkdown().replace(/\s+$/, '')
+    // The cursor moving in a note that ends in a list adds the empty line under it (trailingNode),
+    // which is no change to the words.
+    const now = markdownOf(ed)
+    if (now === unchanged) return
+    unchanged = now
+    written = now
     model.value = written
   },
   onTransaction: ({ editor: ed }) => {
@@ -184,18 +197,23 @@ const editor = useEditor({
     focused.value = true
     void nextTick(placeBar)
   },
-  onBlur: () => {
-    // Focus going into the bar (its link field) keeps it.
-    setTimeout(() => {
-      const bar = barEl.value?.$el as HTMLElement | undefined
-      if (bar?.contains(document.activeElement)) return
-      if (editor.value?.isFocused) return
-      focused.value = false
-      byPointer.value = false
-      emit('blur')
-    })
-  },
+  onBlur: () => onLeave(),
 })
+
+/**
+ * Focus left the words or the bar's link field. Going from one to the other stays in the notes;
+ * anywhere else puts the bar away and tells the page.
+ */
+function onLeave(): void {
+  setTimeout(() => {
+    const bar = barEl.value?.$el as HTMLElement | undefined
+    if (bar?.contains(document.activeElement)) return
+    if (editor.value?.isFocused) return
+    focused.value = false
+    byPointer.value = false
+    emit('blur')
+  })
+}
 
 // A change from elsewhere (another tab, the server's copy) replaces the text; what this editor
 // just wrote, handed back, changes nothing, so the cursor stays put.
@@ -203,6 +221,7 @@ watch(model, (now) => {
   if (now === written || !editor.value) return
   written = now
   editor.value.commands.setContent(now, { contentType: 'markdown', emitUpdate: false })
+  unchanged = markdownOf(editor.value)
 })
 watch([describedBy, () => props.error, () => props.labelledby, fieldId, byPointer], () => {
   editor.value?.setOptions({
@@ -234,7 +253,8 @@ function onLink(url: string): void {
 }
 
 function onLinkDone(): void {
-  editor.value?.commands.focus()
+  // At once: Tiptap's own focus() waits for a frame, and `onLeave` would see focus nowhere.
+  editor.value?.view.focus()
 }
 
 function onPointerDown(): void {
@@ -287,6 +307,7 @@ onBeforeUnmount(() => {
       @format="onFormat"
       @link="onLink"
       @link-done="onLinkDone"
+      @focusout="focused && onLeave()"
     />
   </div>
 </template>

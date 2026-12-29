@@ -77,6 +77,17 @@ describe('NotesEditor (K254)', () => {
     expect(emitted().at(-1)).toBe('**Hinge from the hips.**')
   })
 
+  it('writes nothing while the cursor only moves through a note that ends in a list', async () => {
+    await mountEditor({ modelValue: 'Warm up:\n\n* a\n* b' })
+    await focusNotes()
+    editor().commands.setTextSelection(4)
+    editor().commands.setTextSelection(2)
+    await settle()
+    expect(emitted()).toEqual([])
+    editor().commands.insertContentAt(1, 'X')
+    expect(emitted()).toEqual(['XWarm up:\n\n- a\n- b'])
+  })
+
   it('takes a change from elsewhere without writing it back', async () => {
     await mountEditor({ modelValue: 'Old' })
     await wrapper!.setProps({ modelValue: '*New* words' })
@@ -244,6 +255,37 @@ describe('NotesEditor (K254)', () => {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
       await settle()
       expect(emitted().at(-1)).toBe('Video: [https://example.com/v](https://example.com/v)')
+    })
+
+    it('goes when focus leaves the page’s notes from its link field, and tells the page', async () => {
+      await mountEditor({ modelValue: 'Hinge' })
+      const elsewhere = document.body.appendChild(document.createElement('button'))
+      await focusNotes()
+      selectWords()
+      await settle()
+      ;(bar()!.querySelector('[aria-label="Link"]') as HTMLButtonElement).click()
+      await settle()
+      expect(wrapper!.emitted('blur')).toBeUndefined()
+      elsewhere.focus()
+      await settle()
+      elsewhere.remove()
+      expect(bar()).toBeNull()
+      expect(wrapper!.emitted('blur')).toHaveLength(1)
+    })
+
+    it('stays, with focus back in the notes, when its link field closes on Escape', async () => {
+      await mountEditor({ modelValue: 'Hinge' })
+      await focusNotes()
+      selectWords()
+      await settle()
+      ;(bar()!.querySelector('[aria-label="Link"]') as HTMLButtonElement).click()
+      await settle()
+      const input = bar()!.querySelector<HTMLInputElement>('input[aria-label="Link"]')!
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+      await settle()
+      expect(document.activeElement).toBe(field().element)
+      expect(bar()).not.toBeNull()
+      expect(wrapper!.emitted('blur')).toBeUndefined()
     })
 
     it('follows the words as the page scrolls or the window changes size', async () => {
