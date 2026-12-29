@@ -654,8 +654,10 @@ when the number changes), and a `PATCH` of either tracker's `dailyTarget` writes
 no settings saved, the tracker holds its target alone. A later run drops the two settings.
 
 **Settings.** `PUT /settings` normalises the accent and daily picks (a bad accent reads as the
-default, a pick is clamped to 1 to 8) and returns what it stored. A body without `foodPick` (K57),
+default, a pick is clamped to 1 to 8) and returns what it stored. A body without `accent`,
 `itemSections` (K66), `goals` or `limits` keeps the saved value, so a tab on older code cannot reset it.
+Without `dailyPick` or `foodPick`, the tracker keeps the target it has, whoever set it last, also when
+no settings are saved yet.
 `dailyGoal` (boolean, default `true`) is Daily goal (K85): off, the daily targets (`dailyPick`,
 `foodPick`) are kept but apply nowhere, so no day is met and the insights give no daily target
 (§1.1). A body without `dailyGoal`, or with a value that isn't a boolean, keeps the saved one. The

@@ -950,6 +950,33 @@ def test_settings_without_a_food_pick_keep_the_saved_one(
     }
 
 
+def test_settings_without_an_accent_or_a_daily_pick_keep_the_saved_ones(
+    client: TestClient, config: Config
+) -> None:
+    """A body that leaves out a daily target must not reset it: another device, or Claude, may
+    have set it since. The trackers' revisions stay too, so nothing there conflicts."""
+    sign_up(client, config)
+    client.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 6, "foodPick": 4})
+    before = client.get("/api/trackers").json()
+    saved = client.put("/api/settings", json={"weekTitle": "number"}).json()
+    assert (saved["accent"], saved["dailyPick"], saved["foodPick"]) == ("#bf5af2", 6, 4)
+    assert client.get("/api/trackers").json() == before
+
+
+def test_the_first_settings_saved_keep_the_trackers_daily_targets(
+    client: TestClient, config: Config
+) -> None:
+    """With no settings saved, a target set on a tracker is on the tracker alone. The first
+    settings to be saved without the targets take them from there."""
+    sign_up(client, config)
+    client.patch("/api/trackers/exercise", json={"rev": 1, "dailyTarget": 6})
+    client.patch("/api/trackers/diet", json={"rev": 1, "dailyTarget": 5})
+    before = client.get("/api/trackers").json()
+    saved = client.put("/api/settings", json={"accent": "#bf5af2"}).json()
+    assert (saved["dailyPick"], saved["foodPick"]) == (6, 5)
+    assert client.get("/api/trackers").json() == before
+
+
 def test_settings_carry_daily_goal_on_by_default(client: TestClient, config: Config) -> None:
     """K85: Daily goal is saved with the account, on until it is turned off, and survives a round
     trip either way with the targets kept."""

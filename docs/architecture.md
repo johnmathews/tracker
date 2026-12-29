@@ -2203,7 +2203,7 @@ in the outbox:
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
   screen. The server keeps an earlier end, and so does the device;
 - `settings`: the accent, both daily picks (the `exercise` and `diet` trackers' targets, which the
-  API keeps in step with them: a missing `dailyPick` would reset one), My goals, Your limits,
+  API keeps in step with them), My goals, Your limits,
   Daily goal, the week title, the rest look and colour (K218), the press animation and the item
   pages' arrangement,
   `PUT /api/settings`. The goals go only when `goalsKnown`, the limits only when `limitsKnown`,

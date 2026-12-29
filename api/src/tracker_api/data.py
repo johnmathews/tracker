@@ -1436,11 +1436,13 @@ def _locked_day_check(
 def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) -> Portable:
     """Store the settings, and the daily targets on the `exercise` and `diet` trackers with them:
     two writes, so the caller holds a transaction."""
-    # A tab still running the app from before foods a day (K57) sends no foodPick, and one from
-    # before arranging the item page (K66) no itemSections, one from before My goals no goals, one
-    # from before Daily goal (K85) no dailyGoal, one from before the limits note (K107) no limits,
-    # and one from before the week title (K131) no weekTitle; keep the saved ones rather than
-    # reset them. The app sends `itemSections: {}` for the default arrangement. Goals or limits
+    # A daily target left out is not a change: it stays as the trackers have it, whichever device
+    # or agent set it last, with or without settings saved. A missing accent keeps the saved one.
+    # A tab from before arranging the item page (K66) sends no itemSections, one from before My
+    # goals no goals, one from before Daily goal (K85) no dailyGoal, one from before the limits
+    # note (K107) no limits, and one from before the week title (K131) no weekTitle; keep the
+    # saved ones rather than reset them. The app sends `itemSections: {}` for the default
+    # arrangement. Goals or limits
     # that aren't a string count as not sent, and a tab never sends a note it hasn't read (F1); a
     # dailyGoal that isn't a boolean likewise (F2), and a weekTitle that isn't "dates" or
     # "number". The result always has dailyGoal, on when nothing gave one, and weekTitle, dates
@@ -1461,10 +1463,14 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # A nameSize, sidebarSize or uiSize that isn't a whole percent in range keeps the saved one too,
     # as does a wheelClicks (K420) that isn't a whole number in range, and a todayWidth (K440) that
     # isn't one of its three.
+    for tracker_id, (key, _) in TARGET_SETTINGS.items():
+        if key not in raw:
+            tracker = load_tracker(conn, user_id, tracker_id)
+            raw = {**raw, key: None if tracker is None else tracker["dailyTarget"]}
     saved = load_settings(conn, user_id)
     if saved is not None:
-        if "foodPick" not in raw:
-            raw = {**raw, "foodPick": saved["foodPick"]}
+        if "accent" not in raw:
+            raw = {**raw, "accent": saved["accent"]}
         if not isinstance(raw.get("dailyGoal"), bool):
             raw = {**raw, "dailyGoal": saved["dailyGoal"]}
         if not is_week_title(raw.get("weekTitle")):
