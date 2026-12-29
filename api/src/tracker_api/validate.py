@@ -1393,6 +1393,45 @@ def plan_source(plans: Mapping[str, object], week: str) -> str | None:
     return keys[0] if keys else None
 
 
+def default_items(tracker_id: str) -> list[Item]:
+    """The items a week shows while nothing is planned (spec §4, "Default items"): storage.ts's
+    defaultExercises on the `exercise` tracker and defaultFoods on the `diet` tracker. Every
+    other tracker starts empty: `cardio` (an account from before Cardio shows an empty section)
+    and each tracker the person makes."""
+    if tracker_id == "exercise":
+        return [
+            {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
+            {"id": "pl", "name": "Pull-ups", "reps": 3, "target": 4},
+            {"id": "sq", "name": "Squats", "reps": 15, "target": 4},
+            {"id": "be", "name": "Back extensions", "reps": 12, "target": 3},
+            {"id": "kh", "name": "Kettlebell halos", "reps": 8, "perSide": True, "target": 3},
+        ]
+    if tracker_id == "diet":
+        return [
+            {"id": "veg", "name": "Vegetables", "target": 7},
+            {"id": "fruit", "name": "Fruit", "target": 5},
+            {"id": "fish", "name": "Fish", "target": 2},
+            {"id": "nuts", "name": "Nuts", "target": 3},
+        ]
+    return []
+
+
+def details_source(rows: Mapping[str, Details], week: str) -> str | None:
+    """The week whose row an item's details in `week` come from (D2), by `plan_source`'s rule:
+    its own row; else the latest earlier one; else, for weeks before every row, the earliest.
+    None when the item has no rows. A row holding `{}` is the week's own, so a week cleared on
+    purpose shows none and does not fall through. Its cases are in fixtures/insights/details-source/
+    (tests/test_parity.py), shared with the web app's `detailsSource`."""
+    return plan_source(rows, week)
+
+
+def week_items(tracker_id: str, plans: Mapping[str, list[Item]], week: str) -> list[Item]:
+    """The items `week` shows: its plan source's, or the tracker's defaults. A copy, safe to
+    change."""
+    source = plan_source(plans, week)
+    return copy.deepcopy(plans[source]) if source is not None else default_items(tracker_id)
+
+
 #: The fields that follow the day which every stored item keeps, at 0 too. Any other is left out
 #: of an item at its none (0, or false for `perSide`), as the kinds' normalisers leave it out.
 _ALWAYS_KEPT = frozenset({"reps", "target"})

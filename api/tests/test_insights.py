@@ -1,6 +1,7 @@
 """The insights module: the shared fixtures in fixtures/insights/ (which
 src/lib/__tests__/insights-parity.spec.ts runs too), then the readers over a real database."""
 
+import ast
 import json
 import re
 import sqlite3
@@ -11,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tracker_api import edits, insights
+from tracker_api import data, edits, insights
 from tracker_api.config import Config
 from tracker_api.data import (
     DetailsSaved,
@@ -1563,6 +1564,14 @@ def new_tracker(
 
 def plan_in(conn: sqlite3.Connection, uid: int, tracker_id: str, week: str, items: Any) -> None:
     assert isinstance(put_plan(conn, uid, tracker_id, week, items, 0, quota=QUOTA), PlanSaved)
+
+
+def test_the_data_layer_does_not_import_its_readers() -> None:
+    """`insights` reads through `data`, so an import back would be a loop, wherever it hides."""
+    tree = ast.parse(Path(data.__file__).read_text())
+    found = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
+    assert "validate" in found
+    assert not found & {"insights", "edits", "ask", "mcp_server"}
 
 
 def test_default_items_are_for_the_first_strength_and_food_trackers_only() -> None:

@@ -885,7 +885,7 @@ account.
 
 **Item details** belong to weeks. A row is one item's document for one week, keyed by section,
 item id (1 to 128 characters) and the week's Monday. A week reads its own row. With none, it reads
-the latest earlier row, and with none of those, the earliest (`insights.details_source`, the rule
+the latest earlier row, and with none of those, the earliest (`validate.details_source`, the rule
 `plan_source` follows for plans). A row holding `{}` is the week's own: a week cleared on purpose
 shows no details. The body of `PUT /details/{section}/{item}/{week}` is
 `{"details": {...}, "rev": n}`, where `rev` is the revision of that week's row the client last

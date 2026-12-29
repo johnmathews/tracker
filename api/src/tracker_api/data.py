@@ -105,6 +105,7 @@ from .validate import (
     day_items,
     days_to_masks,
     details_fit,
+    details_source,
     encode_details,
     encode_plan_days,
     first_week,
@@ -141,6 +142,7 @@ from .validate import (
     parse_json,
     unpack_counts,
 )
+from .validate import week_items as shown_items
 from .work import plain_activities, plain_weeks, work_for_weeks, work_json
 
 log = logging.getLogger(__name__)
@@ -635,11 +637,8 @@ def load_details(conn: sqlite3.Connection, user_id: int, section: str) -> Detail
 
 
 def details_in(rows: DetailsMap, week: str) -> DetailsByItem:
-    """Each item's details as `week` shows them (`insights.details_source`), leaving out items
+    """Each item's details as `week` shows them (`details_source`), leaving out items
     that show none: the shape of a version 6 file and of the state's older keys (D8)."""
-    # insights imports this module, so its rule is imported when first used.
-    from .insights import details_source
-
     out: DetailsByItem = {}
     for item_id, weeks in rows.items():
         source = details_source(weeks, week)
@@ -1037,7 +1036,7 @@ def put_details(
     """Store an item's details for `week`, a Monday, if `rev` is that week's own row's, by
     put_plan's rules: a stale `rev` conflicts unless the week's stored document already equals
     the sent one after validation. A week without a row of its own reads one by
-    `insights.details_source`. An empty document is stored too, so
+    `details_source`. An empty document is stored too, so
     the revision keeps counting and a device holding an older one conflicts. Raises
     DetailsTooLarge for a document over MAX_DETAILS_BYTES, QuotaExceeded past the quota, and
     NoTracker when the user has no tracker `section`.
@@ -1149,7 +1148,7 @@ def set_details_locked(
     them) or both for `week`, keeping the rest of what that week shows: the details store's
     `setNotes` and `setRecommendedDays` (src/stores/details.ts), for a caller already inside
     `transaction`. The week's own row is written; a week without one starts from the row it
-    reads (`insights.details_source`), so the weeks after it that have no row follow it. Earlier
+    reads (`details_source`), so the weeks after it that have no row follow it. Earlier
     weeks never change: when no row is earlier than `week`, the week before it is written with
     what it showed (a pin, `_pin_neighbours`, as `put_details` with `pin`), or the
     earliest-row fallback would carry the edit to every earlier week. A new item's details pass
@@ -2888,9 +2887,6 @@ def tracker_work(
     run's: each week reads the plan it shows (`week_items`, carried forward or the defaults) and
     its own day values. None when the user has no such tracker; ProgrammeTracker for a programme
     tracker, whose run carries its work."""
-    # insights imports this module, so its rule is imported when first used.
-    from .insights import week_items as shown_items
-
     tracker = load_tracker(conn, user_id, tracker_id)
     if tracker is None:
         return None
