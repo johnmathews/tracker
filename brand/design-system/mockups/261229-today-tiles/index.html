@@ -1,0 +1,48 @@
+<title>Today: a tile for each tracker</title>
+<meta name="claude:search" content="A design mockup for the Today screen of a weekly tracker app. Three ways to give each tracker a tile or column of its own, side by side and only as wide as its content. Live windows for a wide desktop, a laptop and a phone: press a box to mark it.">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="candidates.css"><link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1500px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  
+  .panes.wide { grid-template-columns: minmax(0, 1fr); }
+  .q { display: grid; gap: 8px; max-width: 70ch; border-top: 1px solid var(--ink); padding-top: 24px; } .q h2, .q p, .option h3 { margin: 0; }
+  .pane { padding: 12px; }
+  .panes { align-items: start; }
+</style>
+<main class="mockup-page">
+<header class="mockup-head"><p class="caption mockup-meta">Mockup, 29 December 2026. The activities are sample data.</p>
+<h1 class="title-1">Today: a tile for each tracker</h1>
+<p class="body">Each tracker with something to do gets a place of its own, side by side. The whole is only as wide as its content, and stands in the middle under “Today”. When the next one doesn’t fit, it starts a new row.</p>
+<p class="body">Any day this week, below, is laid out the same way. Every window is live: press a box to count a set.</p>
+<p class="body"><a href="try.html">Try them at full size on your own screen</a>, with a switch between them and the way it is now.</p></header>
+<section class="option" id="a" aria-labelledby="a-h"><div class="option-head"><h2 class="title-2" id="a-h">Tiles as wide as their content</h2><span class="label option-tag">A</span></div><p class="body">A tile fits its longest row, so “5 km run” gets a small tile and the clubs a bigger one. With two trackers due, the page uses a little over half of your screen. On a busier day the fourth tile starts a new row.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. Your wide screen, two trackers due today</p><div data-win data-layout="A" data-w="2244" data-h="860"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. The same screen on a busier day, four trackers due</p><div data-win data-layout="A" data-w="2244" data-h="860" data-day="busy"></div></div></div><div class="panes"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop, 1280 × 800: scroll inside it</p><div data-win data-layout="A" data-w="1280" data-h="800"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="A" data-shape="phone"></div></div></div></section>
+<section class="option" id="b" data-recommended aria-labelledby="b-h"><div class="option-head"><h2 class="title-2" id="b-h">Narrow tiles, all one width</h2><span class="label option-tag">B</span></div><p class="body">The plan and how the week stands go under the name, so the tiles are narrower and more fit side by side. They line up in columns from one section to the next. With two trackers due, the page uses about half of your screen, and four fit in one row.</p><p class="body">A tile with one short row has some empty space in it.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. Your wide screen, two trackers due today</p><div data-win data-layout="B" data-w="2244" data-h="860"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. The same screen on a busier day, four trackers due</p><div data-win data-layout="B" data-w="2244" data-h="860" data-day="busy"></div></div></div><div class="panes"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop, 1280 × 800: scroll inside it</p><div data-win data-layout="B" data-w="1280" data-h="800"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="B" data-shape="phone"></div></div></div></section>
+<section class="option" id="c" aria-labelledby="c-h"><div class="option-head"><h2 class="title-2" id="c-h">Columns without tiles</h2><span class="label option-tag">C</span></div><p class="body">The same as A without the boxes. A line under each tracker’s name and the space between the columns keep them apart.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. Your wide screen, two trackers due today</p><div data-win data-layout="C" data-w="2244" data-h="860"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. The same screen on a busier day, four trackers due</p><div data-win data-layout="C" data-w="2244" data-h="860" data-day="busy"></div></div></div><div class="panes"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop, 1280 × 800: scroll inside it</p><div data-win data-layout="C" data-w="1280" data-h="800"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="C" data-shape="phone"></div></div></div></section>
+<section class="option" id="now" aria-labelledby="now-h"><div class="option-head"><h2 class="title-2" id="now-h">As it is now</h2><span class="label option-tag">For comparison</span></div><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. Your wide screen, two trackers due today</p><div data-win data-layout="now" data-w="2244" data-h="860"></div></div></div></section>
+</main>
+<script src="proto.js"></script>
