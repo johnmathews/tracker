@@ -15,6 +15,9 @@ connections and mail.
 - **A busy database** is OAuth's 503 with `Retry-After` on the token and revoke endpoints, as the docs said.
 - **A refused app's page** says what can be done. A client id that is no URL gets that page too.
 - **The mail log** holds the status and the name of Resend's error, never its message, which may repeat the address.
+- **Old OAuth rows** are cleared hourly, before the day's copy is written. Until now only the next connection
+  request cleared them.
+- **`tracker-admin`** copies the database before a pending migration, as the API does at startup (K468).
 - **Refusals** have one typed list, one status table and one handler, so a new route needs no `try` of its own.
 - **Written once now:** the config's defaults, a link's lifetime, a token's prefix, the MCP path and the scopes.
 

@@ -1624,9 +1624,9 @@ the form content type (400), and a body of at most 8 KiB (413, counted as it str
 - `grant_type=refresh_token` needs `client_id` and `refresh_token`. Each refresh rotates both
   tokens. For 60 seconds the replaced refresh token still gets the same new pair, so a client
   that retried after a lost reply is not cut off: the new pair is kept for those 60 seconds,
-  sealed with the replaced token, and the next sweep clears that copy once they are over. After
-  that the old token is retired, and presenting it ends the connection. A token that matches nothing ends nothing, so a guess cannot cut a person
-  off.
+  sealed with the replaced token, and a sweep clears that copy within the hour after they are over.
+  After the 60 seconds the old token is retired, and presenting it ends the connection. A token that
+  matches nothing ends nothing, so a guess cannot cut a person off.
 - Success is 200 `{access_token, token_type: "Bearer", expires_in, refresh_token, scope}`, with
   `scope` as `"read"` or `"read write"`. A `resource` sent must equal ours, else 400
   `invalid_target`.
@@ -2668,7 +2668,7 @@ Tests sit in `api/tests/`:
   with `users` showing the flag included). For guests: step 24 adds `guest_until` and
   `guest_client` as NULL on every account, with an index and every other row and table kept; a
   nested `transaction` is a savepoint, so a guest's creation and seed commit as one; the hourly
-  backup thread deletes ended guests before its copy, and a failed sweep doesn't stop the copy;
+  backup thread deletes ended guests and old OAuth rows before its copy, and a failed sweep doesn't stop the copy;
   `token create` makes none for a guest; and `users` marks guests and counts them apart. Step 28
   leaves every saved settings row's `shade_weeks` NULL, read as off, and its CHECK takes 0 and 1
   only. Step 30 leaves every saved settings row's `icon_names` NULL, read as icons only, keeps

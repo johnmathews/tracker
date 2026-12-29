@@ -9,12 +9,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, backup, db
+from tracker_api import auth, backup, db, oauth
 from tracker_api.app import create_app
 from tracker_api.backup import BackupThread, backup_once, migrate_with_copy
 from tracker_api.config import Config
 
 from .conftest import START, Clock
+from .test_oauth import StubFetch, connect_claude, make_user, refresh
 
 DAY = 86_400
 
@@ -152,6 +153,27 @@ def test_thread_goes_on_backing_up_and_sweeping(
     assert conn.execute("SELECT count(*) FROM users").fetchone()[0] == 0
 
 
+def test_thread_clears_what_oauth_no_longer_needs_before_its_copy(
+    config: Config, conn: sqlite3.Connection, clock: Clock
+) -> None:
+    """A replaced token's sealed pair is for 60 seconds, so the day's copy doesn't hold it."""
+    resolver = oauth.ClientResolver(["claude.ai"], clock, StubFetch())
+    first = connect_claude(conn, config, resolver, make_user(conn, config))
+    second = refresh(conn, config, first.refresh_token)
+    clock.advance(oauth.GRACE_SECONDS + 1)
+    thread = BackupThread(config, interval=60)
+    thread.start()
+    wait_for_copy(config)
+    thread.stop()
+    (copy_path,) = config.backup_dir.glob("*.db")
+    copy = sqlite3.connect(copy_path)
+    assert copy.execute("SELECT grace_pair, prev_refresh_hash FROM oauth_grants").fetchall() == [
+        (None, None)
+    ]
+    copy.close()
+    assert refresh(conn, config, second.refresh_token)  # the connection goes on
+
+
 def test_a_failed_sweep_does_not_stop_the_backup(
     config: Config,
     conn: sqlite3.Connection,
@@ -167,7 +189,7 @@ def test_a_failed_sweep_does_not_stop_the_backup(
     wait_for_copy(config)
     thread.stop()
     assert [p.name for p in config.backup_dir.glob("*.db")] == ["fitness-20261023.db"]
-    assert "guest sweep failed" in caplog.text
+    assert "sweep failed" in caplog.text
 
 
 def old_database(config: Config, monkeypatch: pytest.MonkeyPatch, behind: int = 1) -> int:

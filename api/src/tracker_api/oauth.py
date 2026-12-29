@@ -1002,7 +1002,7 @@ def _sweep(conn: sqlite3.Connection, now: int) -> int:
 def sweep(conn: sqlite3.Connection, config: Config) -> int:
     """Delete expired requests, codes and access tokens, and grants that have ended or whose code
     lapsed unredeemed; returns how many grants. It also reports wrong-secret counts that are due.
-    Requests, approvals and the Settings list do the same."""
+    Requests, approvals and the Settings list do the same, and the backup thread runs it hourly."""
     now = config.clock()
     flush_wrong_secret_log(now)
     with transaction(conn):

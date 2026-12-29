@@ -1,5 +1,5 @@
 """The `VACUUM INTO` copies of the database, one a day and one before a migration (docs/api.md §7),
-and the hourly sweep of ended guests that runs before the daily one (§4)."""
+and the hourly sweep of ended guests (§4) and OAuth rows (§3.3) that runs before the daily one."""
 
 import logging
 import sqlite3
@@ -7,7 +7,7 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import auth, db
+from . import auth, db, oauth
 from .config import Config
 from .db import connect, transaction
 
@@ -76,8 +76,8 @@ def backup_once(db_path: Path, backup_dir: Path, now: int, keep: int) -> Path | 
 
 
 class BackupThread(threading.Thread):
-    """Runs `backup_once` at start and then hourly, after a sweep of ended guests; a copy is
-    written once per UTC day."""
+    """Runs `backup_once` at start and then hourly, after a sweep of ended guests and
+    OAuth rows; a copy is written once per UTC day."""
 
     def __init__(self, config: Config, interval: float = 3600) -> None:
         super().__init__(name="backup", daemon=True)
@@ -86,16 +86,17 @@ class BackupThread(threading.Thread):
         self._stop_event = threading.Event()
 
     def sweep(self) -> None:
-        """Delete ended guests (docs/api.md §4), so the day's copy holds none. A failure is
-        logged and the backup still runs."""
+        """Delete ended guests (docs/api.md §4) and what OAuth no longer needs (§3.3), so the
+        day's copy holds neither. A failure is logged and the backup still runs."""
         try:
             conn = connect(self.config.db_path)
             try:
                 auth.delete_guests(conn, self.config, self.config.clock())
+                oauth.sweep(conn, self.config)
             finally:
                 conn.close()
         except Exception:
-            log.exception("guest sweep failed")
+            log.exception("sweep failed")
 
     def run(self) -> None:
         while True:
