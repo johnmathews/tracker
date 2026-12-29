@@ -1513,7 +1513,9 @@ breakpoint is on it, and the tools render before it. Today, this week, the track
 shows (`<trackers>`, one a line: `id | kind | name`, from `ask.shown_trackers`), the My goals note
 (`<my_goals>`) and the limits note (`<my_limits>`) open the first user turn instead, each named
 as data. A week with no tracker says so. Each programme tracker the week shows adds a
-`<programme>` block (`ask.programme_runs`): where its run is today, as JSON (its programme week of
+`<programme>` block (`ask.programme_runs`). The question's `today` picks the week for both, so a
+listed programme tracker always has its block; the run's own days are sealed and read by the
+server's time. The block has where its run is today, as JSON (its programme week of
 weeks, its dates, parameters, pause and each activity's state and activity week), then its log,
 newest first, one change a line as JSON with when it was made, its from day, the change, the
 reason and the source. Each run gives at most its 50 newest changes, and all the runs' log lines
@@ -1534,8 +1536,10 @@ must stay the same bytes for the cache. The readers look it up among the session
 only, so another account's id is an error result naming `tracker`. No schema has a user field, and a
 key the schema lacks is never read, so a tool reads only the asker's data whatever the model
 writes. Each call runs on a worker thread with its own connection. An `InsightsError` goes back
-to Claude as an error result naming the field. A result over 20 KB of JSON goes back as an error
-too, telling Claude to ask for less, rather than cut mid-JSON. Eight weeks of `weeks`, the most
+to Claude as an error result naming the field. A result over 20 KB of JSON has its notes cut, all to
+the longest one length that fits, each cut one ending in "…": `goals` takes no arguments, and one
+week or one item's note is the least there is, so Claude couldn't ask for less. One that is over
+even so goes back as an error naming a smaller call, never cut mid-JSON. Eight weeks of `weeks`, the most
 its description asks for, fit: on the demo account's Strength tracker it is 16.8 KB with each
 item's amounts (15.6 KB before them), and 17.7 KB once every item of this week has `changes`.
 `test_eight_weeks_of_the_demo_account_fit_under_the_cap` (`tests/test_ask.py`) holds each of the
@@ -2647,8 +2651,9 @@ Tests sit in `api/tests/`:
 - `test_ask.py`: Ask with no network. An `httpx2.MockTransport` behind the SDK replays Messages
   API event streams, built in the documented wire format: a plain answer, a tool round, every
   tool, a refusal, `max_tokens`, the last round, 529, 429, 500, a dropped connection, a timeout,
-  an error mid-stream, and 400, 401, 403 and 404. It covers the request's settings, the context
-  turn, the event order, user isolation against forged tool input, error results, the 20 KB cap,
+  an error and a lost connection mid-stream, and 400, 401, 403 and 404. It covers the request's settings, the context
+  turn, the event order, user isolation against forged tool input, error results, the 20 KB cap and
+  the notes cut to fit it, every date following the browser's,
   every validation refusal (forged tool and thinking blocks included), both caps and their
   `Retry-After`, parallel claims, keep-alives, a disconnect cancelling the answer, the prompt's
   rules and the verdict switch, the trackers the week shows in the context turn, a tracker id

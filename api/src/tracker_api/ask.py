@@ -53,6 +53,7 @@ from . import data, insights
 from .config import Config
 from .db import connect, transaction
 from .validate import (
+    MAX_DETAILS_NOTES,
     MAX_QUESTION,
     AskStop,
     Tracker,
@@ -77,7 +78,8 @@ MAX_TOKENS = 4_000
 MAX_ROUNDS = 6
 #: The starting point for chat on Claude Sonnet 5.5; adaptive thinking stays on, its default.
 EFFORT: Literal["low"] = "low"
-#: Bytes of JSON in one tool result. A bigger result is refused whole, never cut mid-JSON.
+#: Bytes of JSON in one tool result. A bigger one has its notes cut until it fits (`_fitted`), and
+#: is refused whole when it can't: never cut mid-JSON.
 MAX_RESULT = 20_000
 #: Seconds of silence before the stream sends a comment, so no proxy's read timeout fires.
 KEEP_ALIVE = 15.0
@@ -276,8 +278,8 @@ TOOLS: list[ToolParam] = [
     _tool(
         "weeks",
         "week_summary for every week from start to end, both Mondays, oldest first, leaving out"
-        " the weeks that don't show the tracker. At most 26 weeks; a result over 20 KB is"
-        " refused, so ask for 8 weeks or fewer at a time.",
+        " the weeks that don't show the tracker. At most 26 weeks; a result over 20 KB has its"
+        " notes cut or is refused, so ask for 8 weeks or fewer at a time.",
         {"tracker": _TRACKER, "start": _MONDAY, "end": _MONDAY},
     ),
 ]
@@ -417,6 +419,58 @@ def _call(
     return insights.item_history(conn, user_id, tracker, item_id, weeks, today)
 
 
+#: The smaller call a refusal names, for each tool whose result can pass the cap without notes.
+SMALLER = {
+    "goals": "Call week_summary for one tracker at a time instead.",
+    "item_history": "Ask for fewer weeks.",
+    "week_summary": "Call item_history for one item at a time instead.",
+    "weeks": "Ask for fewer weeks.",
+}
+
+
+def _cut_notes(value: object, limit: int) -> object:
+    """A reader's result with every item's `notes` at most `limit` characters, a cut one ending
+    in "…" as the readers' own cut does."""
+    if isinstance(value, dict):
+        return {
+            k: v[: limit - 1] + "…"
+            if k == "notes" and isinstance(v, str) and len(v) > limit
+            else _cut_notes(v, limit)
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_cut_notes(v, limit) for v in value]
+    return value
+
+
+def _json(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+
+def _fits(content: str) -> bool:
+    return len(content.encode()) <= MAX_RESULT
+
+
+def _fitted(result: object) -> str | None:
+    """The result's JSON within MAX_RESULT bytes: whole, or else with its notes cut to the longest
+    length that fits, one length for all of them. None when it doesn't fit even so. `goals` takes
+    no arguments, and one week or one item's note is the least there is, so for those Claude has
+    no smaller call to make."""
+    content = _json(result)
+    if _fits(content):
+        return content
+    best: str | None = None
+    low, high = 1, MAX_DETAILS_NOTES
+    while low <= high:
+        limit = (low + high) // 2
+        content = _json(_cut_notes(result, limit))
+        if _fits(content):
+            best, low = content, limit + 1
+        else:
+            high = limit - 1
+    return best
+
+
 def read_tool(
     db_path: Path, user_id: int, today: date, name: str, args: object
 ) -> tuple[str, bool]:
@@ -434,11 +488,10 @@ def read_tool(
         return _error("invalid", str(e), e.field), True
     finally:
         conn.close()
-    content = json.dumps(result, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
-    size = len(content.encode())
-    if size > MAX_RESULT:
-        message = f"The result is {size} bytes, over the {MAX_RESULT}-byte limit. Ask for less."
-        return _error("too-large", message), True
+    content = _fitted(result)
+    if content is None:
+        step = SMALLER[name]
+        return _error("too-large", f"The result is over the {MAX_RESULT}-byte limit. {step}"), True
     return content, False
 
 
@@ -515,12 +568,15 @@ def _run_context(tracker: Tracker, run: dict[str, Any], when: data.When) -> RunC
     }
 
 
-def programme_runs(conn: sqlite3.Connection, user_id: int, when: data.When) -> list[RunContext]:
-    """The run of each programme tracker today's week shows, in the week's order, for
-    `context`. Reading a run seals its days up to yesterday first, as every read of one does. A
+def programme_runs(
+    conn: sqlite3.Connection, user_id: int, today: date, when: data.When
+) -> list[RunContext]:
+    """The run of each programme tracker the week of `today`, the asker's date, shows, for
+    `context`: the same trackers it lists (`shown_trackers`). Reading a run seals its days up to
+    yesterday first, as every read of one does, and that goes by the server's time, `when`. A
     run that can't be read is logged and left out, so Ask still answers about the rest."""
     out: list[RunContext] = []
-    for tracker in data.trackers_in(conn, user_id, insights.monday_of(when.today).isoformat()):
+    for tracker in shown_trackers(conn, user_id, today):
         try:
             run = data.read_run(conn, user_id, tracker["id"], when)
         except data.RunUnreadable:

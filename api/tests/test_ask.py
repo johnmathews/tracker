@@ -691,6 +691,99 @@ def test_a_tool_result_over_the_cap_is_refused(
     assert json.loads(content)["error"] == "too-large"
 
 
+def noted(config: Config, items: int, note: str) -> None:
+    """User 1's Strength tracker with `items` items this week, each with `note` as its notes."""
+    conn = connect(config.db_path)
+    try:
+        plan = [{"id": f"i{n}", "name": f"Item {n}", "target": 3} for n in range(items)]
+        conn.execute(
+            "INSERT INTO plans (user_id, section, week, items_json, rev)"
+            " VALUES (1, 'exercise', ?, ?, 1)",
+            (WEEK, json.dumps(plan)),
+        )
+        conn.executemany(
+            "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
+            " VALUES (1, 'exercise', ?, ?, ?, 1)",
+            [(it["id"], WEEK, json.dumps({"notes": note})) for it in plan],
+        )
+    finally:
+        conn.close()
+
+
+@pytest.mark.parametrize(
+    ("name", "args"),
+    [
+        ("goals", {}),
+        ("week_summary", {"tracker": "exercise", "week": WEEK}),
+        ("weeks", {"tracker": "exercise", "start": WEEK, "end": WEEK}),
+    ],
+)
+def test_a_result_over_the_cap_has_its_notes_cut_until_it_fits(
+    ask_config: Config, user_one: int, name: str, args: dict[str, Any]
+) -> None:
+    """`goals` takes no arguments and one week is the least there is, so Claude can't ask for
+    less: every item stays, and the notes give up the room, each cut one ending in "…"."""
+    noted(ask_config, 40, "Slow on the way down. " * 30)
+    content, failed = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), name, args)
+    assert failed is False, content
+    assert ask.MAX_RESULT * 0.9 < len(content.encode()) <= ask.MAX_RESULT
+    result = json.loads(content)
+    if name == "goals":
+        (tracker,) = (t for t in result["trackers"] if t["id"] == "exercise")
+        items = tracker["items"]
+    else:
+        items = (result["weeks"][0] if name == "weeks" else result)["items"]
+    assert [it["id"] for it in items] == [f"i{n}" for n in range(40)]
+    assert all(it["notes"].startswith("Slow") and it["notes"].endswith("…") for it in items)
+
+
+@pytest.mark.parametrize("letter", ["a", "\u6f22"], ids=["ascii", "three-byte"])
+def test_the_longest_note_is_cut_to_fit_item_historys_result(
+    ask_config: Config, user_one: int, letter: str
+) -> None:
+    noted(ask_config, 1, letter * (32_000 // 3 if letter != "a" else 20_000))
+    args = {"tracker": "exercise", "item_id": "i0", "weeks": 1}
+    content, failed = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), "item_history", args)
+    assert failed is False, content
+    assert ask.MAX_RESULT - 10 < len(content.encode()) <= ask.MAX_RESULT
+    notes = json.loads(content)["notes"]
+    assert notes == letter * (len(notes) - 1) + "…"
+
+
+def test_a_result_under_the_cap_keeps_its_notes_whole(ask_config: Config, user_one: int) -> None:
+    note = "Slow on the way down. " * 20 + "End."
+    noted(ask_config, 5, note)
+    content, _ = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), "goals", {})
+    (tracker,) = (t for t in json.loads(content)["trackers"] if t["id"] == "exercise")
+    assert [it["notes"] for it in tracker["items"]] == [note] * 5
+
+
+@pytest.mark.parametrize(
+    ("name", "args", "step"),
+    [
+        ("goals", {}, "week_summary for one tracker"),
+        ("week_summary", {"tracker": "exercise", "week": WEEK}, "item_history for one item"),
+        ("weeks", {"tracker": "exercise", "start": WEEK, "end": WEEK}, "fewer weeks"),
+        ("item_history", {"tracker": "exercise", "item_id": "i0", "weeks": 2}, "fewer weeks"),
+    ],
+)
+def test_a_result_too_long_without_its_notes_names_a_smaller_call(
+    ask_config: Config,
+    user_one: int,
+    monkeypatch: pytest.MonkeyPatch,
+    name: str,
+    args: dict[str, Any],
+    step: str,
+) -> None:
+    noted(ask_config, 5, "Slow.")
+    monkeypatch.setattr(ask, "MAX_RESULT", 100)
+    content, failed = ask.read_tool(ask_config.db_path, 1, date(2026, 10, 23), name, args)
+    assert failed is True
+    error = json.loads(content)
+    assert error["error"] == "too-large"
+    assert step in error["message"]
+
+
 def test_twenty_six_weeks_fit_under_the_cap_or_are_refused_whole(
     ask_config: Config, user_one: int
 ) -> None:
@@ -1039,6 +1132,29 @@ def test_today_may_be_a_day_either_side_of_the_servers(
     sign_up(ask_client, ask_config)
     events = ask_events(ask_client, body(today=today))
     assert events[-1] == ("done", {"stop": "end_turn", "saved": True})
+
+
+def test_ask_answers_by_the_browsers_today(
+    ask_client: TestClient, ask_config: Config, clock: Clock, upstream: Upstream
+) -> None:
+    """The server's Sunday is already Monday for the person asking: the context's dates, the
+    trackers listed, their programme runs and the tools all follow the person's Monday."""
+    sign_up(ask_client, ask_config)
+    r = ask_client.post(f"/api/programmes/{library(ask_client)}/start", json={"start": NEXT_MONDAY})
+    assert r.status_code == 201, r.text
+    tracker = r.json()["tracker"]["id"]
+    clock.advance(2 * DAY)
+    assert ask_config.today().isoformat() == "2026-10-25"
+    upstream.replies = [tool_round("goals", {}), answer("Fine.")]
+    ask_events(ask_client, body(today=NEXT_MONDAY))
+    context = upstream.requests[0]["messages"][0]["content"][0]["text"]
+    assert f"Today is Monday {NEXT_MONDAY}." in context
+    assert f"\n{tracker} | strength | " in context
+    state = json.loads(block(context)[0])
+    assert (state["tracker"], state["start"]) == (tracker, NEXT_MONDAY)
+    goals = json.loads(upstream.tool_results(1)[0]["content"])
+    assert goals["week"] == NEXT_MONDAY
+    assert tracker in [t["id"] for t in goals["trackers"]]
 
 
 def test_the_servers_today_is_its_time_zones(
@@ -2115,7 +2231,8 @@ LUNGE = {
 def runs_of(config: Config, uid: int) -> list[ask.RunContext]:
     conn = connect(config.db_path)
     try:
-        return ask.programme_runs(conn, uid, data.When(config.clock(), config.timezone))
+        when = data.When(config.clock(), config.timezone)
+        return ask.programme_runs(conn, uid, when.today, when)
     finally:
         conn.close()
 

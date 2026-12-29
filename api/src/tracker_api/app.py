@@ -1196,7 +1196,7 @@ def create_app(
                 goals,
                 limits,
                 ask.shown_trackers(conn, user.id, question.today),
-                ask.programme_runs(conn, user.id, now()),
+                ask.programme_runs(conn, user.id, question.today, now()),
             ),
             ask.tools_for(config.db_path, user.id, question.today),
             save,
