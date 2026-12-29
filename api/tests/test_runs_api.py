@@ -2469,3 +2469,37 @@ def test_the_files_programmes_and_runs_normalise(name: str, case: dict[str, Any]
     parsed = parse_export(json.dumps(case["input"]))
     out = {k: v for k, v in parsed.items() if k in ("programmes", "runs")}
     assert out == case["expected"]
+
+
+def test_a_start_a_change_an_end_and_a_reopen_have_a_last_day(
+    client: TestClient, config: Config
+) -> None:
+    """A start is within 52 weeks, and the rest within 208 (K464). Each problem is a 400."""
+
+    def day(weeks: int, days: int = 0) -> str:
+        return (date.fromisoformat(TODAY) + timedelta(weeks=weeks, days=days)).isoformat()
+
+    def late(field: str, message: str) -> dict[str, Any]:
+        return {"error": "invalid", "errors": [{"path": field, "message": message}]}
+
+    sign_up(client, config)
+    programme = library(client)
+    for on in (day(52, 1), "9999-12-31"):
+        for path in ("start", "preview"):
+            r = client.post(f"/api/programmes/{programme}/{path}", json={"start": on})
+            by = "a programme starts by 22 October 2027 at the latest."
+            assert (r.status_code, r.json()) == (400, late("start", by))
+    assert start(client, programme, start=day(52)).status_code == 201
+
+    tracker = start(client, programme, start=TODAY).json()["tracker"]["id"]
+    for on in (day(208, 1), "9999-12-31"):
+        r = change(client, tracker, SQUAT_50, on)
+        by = "a change starts by 18 October 2030 at the latest."
+        assert (r.status_code, r.json()) == (400, late("from", by))
+        r = client.post(f"/api/runs/{tracker}/end", json={"from": on})
+        by = "the programme ends by 18 October 2030 at the latest."
+        assert (r.status_code, r.json()) == (400, late("from", by))
+    assert client.post(f"/api/runs/{tracker}/end", json={"from": TODAY}).status_code == 200
+    r = client.post(f"/api/runs/{tracker}/reopen", json={"from": day(208, 1), "rev": "x"})
+    by = "the programme re-opens by 18 October 2030 at the latest."
+    assert (r.status_code, r.json()) == (400, late("from", by))

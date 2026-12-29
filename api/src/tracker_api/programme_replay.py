@@ -91,10 +91,11 @@ hand-edits that block it, the activities that end short, the log's `rev_of(log)`
 import copy
 import hashlib
 import json
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from functools import partial
 from typing import Any, Literal, cast
 
 from . import validate
@@ -166,6 +167,15 @@ _RANGE_PATH: dict[str, str] = {
     "edit-week": "value",
 }
 UNKNOWN_KEY = "this key is not part of the change."
+#: How far ahead of today a change, an end or a re-open may start (K464): four years, enough for
+#: the last week of the longest programme started a year from now. The replay works out every day
+#: up to it.
+MAX_AHEAD_WEEKS = 208
+#: How far ahead a programme may start (K464).
+MAX_START_WEEKS = 52
+#: The most days a replay works out: twenty years. The limits above keep every run the app makes
+#: far under it, so only a file or a row they never checked can reach it.
+MAX_REPLAY_DAYS = 7_305
 
 #: `date`, for the classes with a field named `date`.
 type Day = date
@@ -185,6 +195,16 @@ def _plain(rule: FieldRule, n: Decimal) -> int | float:
 
 def _monday(when: date) -> date:
     return when - timedelta(days=when.weekday())
+
+
+def latest_day(today: date, weeks: int = MAX_AHEAD_WEEKS) -> date:
+    """The last day `weeks` ahead of today."""
+    return today + timedelta(weeks=weeks)
+
+
+def too_late(what: str, latest: date) -> str:
+    """The sentence for a day after `latest`: a change starts by 18 October 2030 at the latest."""
+    return f"{what} by {latest.day} {latest:%B %Y} at the latest."
 
 
 # ---- Inputs ----
@@ -404,6 +424,8 @@ class _Act:
     rested: int = 0
     ended_on: date | None = None
     deleted: bool = False
+    #: The last day worked out, with what it was worked out from (`_Sim._day_of`).
+    shown_as: tuple[tuple[object, ...], ActivityDay] | None = None
 
 
 @dataclass
@@ -465,6 +487,8 @@ class _Sim:
             key=lambda c: (c.from_date, c.seq),
         )
         self.next = 0
+        #: How many changes have been applied: only one can change a series or a hand-edit.
+        self.applied = 0
         self.status: Literal["before", "running", "paused", "ended"] = "before"
         self.pw = 0
         self.pause: _Pause | None = None
@@ -492,7 +516,7 @@ class _Sim:
     def run_days(self, *, until: date | None = None, stop: date | None = None) -> date:
         """Step day by day to the run's end, or to the run's last week while it is paused with
         no resume date (at least to `until`). With `stop`, return after that day. Returns the
-        first day not stepped."""
+        first day not stepped. Raises ValueError past MAX_REPLAY_DAYS."""
         day = self.first
         while True:
             if day.weekday() == 0 and day > self.first and self._done(day, until):
@@ -500,6 +524,8 @@ class _Sim:
             self._step(day)
             if self.status == "ended":
                 return day
+            if len(self.days) >= MAX_REPLAY_DAYS:
+                raise ValueError("the run is longer than twenty years.")
             self.days.append(self._emit(day))
             if stop is not None and day >= stop:
                 return day + timedelta(days=1)
@@ -696,6 +722,7 @@ class _Sim:
         )
 
     def _apply(self, change: Change, day: date) -> None:
+        self.applied += 1
         body = change.body
         kind = body.get("type")
         key = body.get("activity")
@@ -824,6 +851,31 @@ class _Sim:
             for name in act.segments
         }
 
+    def _day_of(
+        self, act: _Act, made_from: tuple[object, ...], make: Callable[[], ActivityDay]
+    ) -> ActivityDay:
+        """The activity's day from `make`, or the last one again when nothing it is made from has
+        changed. Most days of a week are the same, so a long run shares them rather than holding a
+        copy for each day."""
+        made_from = (self.applied, *made_from)
+        if act.shown_as is None or act.shown_as[0] != made_from:
+            act.shown_as = (made_from, make())
+        return act.shown_as[1]
+
+    def _paused(self, act: _Act, week: int, until: date | None, reason: str | None) -> ActivityDay:
+        values = self._values(act, week)
+        # A paused week's item stays a run, or steps (K238-K241).
+        if act.activity.measure is not None:
+            values["measure"] = act.activity.measure
+        return ActivityDay(
+            state="paused",
+            activity_week=week,
+            values=values,
+            base=values,
+            until=until,
+            reason=reason,
+        )
+
     def _running(self, act: _Act, week: int, day: date) -> ActivityDay:
         values: PlanValues = {}
         hand: dict[str, HandMark] = {}
@@ -869,18 +921,11 @@ class _Sim:
                 if week < 1:
                     acts[key] = ActivityDay(state="not-started")
                     continue
-                values = self._values(act, week)
-                # A paused week's item stays a run, or steps (K238-K241).
-                if act.activity.measure is not None:
-                    values["measure"] = act.activity.measure
                 act.appeared, act.shown = True, week
-                acts[key] = ActivityDay(
-                    state="paused",
-                    activity_week=week,
-                    values=values,
-                    base=values,
-                    until=until,
-                    reason=reason,
+                acts[key] = self._day_of(
+                    act,
+                    ("paused", week, until, reason),
+                    partial(self._paused, act, week, until, reason),
                 )
             elif week < 1:
                 acts[key] = ActivityDay(state="not-started")
@@ -890,7 +935,9 @@ class _Sim:
                     act.rest = week
                 elif act.rest is not None:
                     self._end_rest(act)
-                acts[key] = self._running(act, week, day)
+                acts[key] = self._day_of(
+                    act, ("running", self.pw, week), partial(self._running, act, week, day)
+                )
                 act.appeared, act.last_week, act.shown = True, week, week
         paused = self.status == "paused" and self.pause is not None
         return DayPlan(
@@ -980,7 +1027,8 @@ def _simulate(
             programme_week=sim.pause.programme_week,
             reason=sim.pause.reason,
         )
-        final = copy.deepcopy(sim)
+        # The copy steps on from here, so it needs its own state but not its own days.
+        final = copy.deepcopy(sim, {id(kept): kept for kept in (sim.run, sim.sealed, sim.days)})
         projected = final.project(after)
     gone = {k for k, a in sim.acts.items() if a.deleted}
     days = []
@@ -1084,6 +1132,9 @@ class _Check:
                 self.error(json_path("", key), UNKNOWN_KEY)
         if self.from_date < self.today:
             self.error("from", "a change starts today or later.")
+        if self.from_date > latest_day(self.today):
+            self.error("from", too_late("a change starts", latest_day(self.today)))
+            return
         if self.from_date < self.run.start:
             self.error("from", f"the programme starts on {_day(self.run.start)}.")
             return

@@ -14,11 +14,12 @@ from typing import Any
 
 import pytest
 
-from tracker_api import validate
-from tracker_api.programme import ProgrammeInvalid, Series, parse_programme
+from tracker_api import programme_replay, validate
+from tracker_api.programme import ProgrammeError, ProgrammeInvalid, Series, parse_programme
 from tracker_api.programme_replay import (
     CHANGE_TYPES,
     END_PROGRAMME,
+    MAX_AHEAD_WEEKS,
     REOPEN_PROGRAMME,
     ActivityDay,
     Change,
@@ -1119,6 +1120,35 @@ def test_a_change_is_checked_against_the_run(
             preview_change(
                 run, log, body, from_date=d(from_day), today=today, made_at=datetime(2026, 12, 16)
             )
+
+
+def test_a_change_starts_at_most_208_weeks_ahead(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Later than that is refused before any day is worked out."""
+    run, paused = mockup_run(), [change(1, TODAY, {"type": "pause-programme"})]
+    latest, body = TODAY + timedelta(weeks=MAX_AHEAD_WEEKS), {"type": "resume-programme"}
+    assert check_change(run, paused, body, from_date=latest, today=TODAY) == []
+    late = [ProgrammeError("from", "a change starts by 11 December 2030 at the latest.")]
+    monkeypatch.setattr(programme_replay, "_simulate", None)
+    for day in (latest + timedelta(days=1), date.max):
+        assert check_change(run, paused, body, from_date=day, today=TODAY) == late
+
+
+def test_a_replay_stops_at_twenty_years() -> None:
+    """A log the checks never saw, such as a file's, can't make it work out more."""
+    log = [
+        change(1, d("2026-12-02"), {"type": "pause-programme"}),
+        change(2, date(9000, 1, 1), {"type": "resume-programme"}),
+    ]
+    with pytest.raises(ValueError, match="longer than twenty years"):
+        replay(plain_run(), log)
+
+
+def test_days_that_are_the_same_are_one_object() -> None:
+    """A long run holds each week's values once, not once a day."""
+    rp = replay(mockup_run(), [change(1, d("2026-12-02"), {"type": "pause-programme"})])
+    before, split, paused = rp.weeks[0], rp.weeks[1], rp.weeks[2]
+    for week, runs in ((before, 1), (split, 2), (paused, 1)):
+        assert len({id(day.activities["squat"]) for day in week.days}) == runs
 
 
 def test_undo_of_an_undo_or_an_undone_change_is_refused() -> None:

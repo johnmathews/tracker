@@ -31,6 +31,7 @@ from .programme import (
 )
 from .programme_replay import (
     END_PROGRAMME,
+    MAX_START_WEEKS,
     REOPEN_PROGRAMME,
     ActivityDay,
     Change,
@@ -42,10 +43,12 @@ from .programme_replay import (
     confirm_token,
     day_from_json,
     day_to_json,
+    latest_day,
     preview_change,
     replay,
     rev_of,
     start_run,
+    too_late,
     week_days,
     week_goal,
     week_items,
@@ -2927,6 +2930,9 @@ def _start_inputs(
     day = today if start is None else _parse_day(start, "start", errors)
     if day is not None and day < today:
         errors.append(ProgrammeError("start", "a programme starts today or later."))
+    if day is not None and day > (latest := latest_day(today, MAX_START_WEEKS)):
+        errors.append(ProgrammeError("start", too_late("a programme starts", latest)))
+        day = today
     title = programme.name if name is None else name.strip(BLANK) if isinstance(name, str) else ""
     if not 1 <= len(title) <= MAX_TRACKER_NAME:
         errors.append(ProgrammeError("name", f"give a name of 1 to {MAX_TRACKER_NAME} characters."))
@@ -3321,6 +3327,8 @@ def _end_args(
     on = today if from_day is None else _parse_day(from_day, "from", errors)
     if on is not None and on < today:
         errors.append(ProgrammeError("from", "the programme ends today or later."))
+    if on is not None and on > latest_day(today):
+        errors.append(ProgrammeError("from", too_late("the programme ends", latest_day(today))))
     return on, _parse_reason(reason, errors)
 
 
@@ -3703,6 +3711,8 @@ def _reopen_args(
     on = today if from_day is None else _parse_day(from_day, "from", errors)
     if on is not None and on < today:
         errors.append(ProgrammeError("from", "the programme re-opens today or later."))
+    if on is not None and on > latest_day(today):
+        errors.append(ProgrammeError("from", too_late("the programme re-opens", latest_day(today))))
     return on, _parse_reason(reason, errors)
 
 
