@@ -2316,8 +2316,7 @@ database is at.
 - A new database, and one already at the newest version, gets no such copy.
 - An API that restarts on a failing step writes the same file again, so the copies don't pile up.
 - These copies are kept for `BACKUP_KEEP` days, and don't count among the daily ones.
-- A `tracker-admin` command migrates too, but makes no copy. Run it with `docker exec`, as §5 does: the
-  API has already started there, so nothing is pending.
+- A `tracker-admin` command that finds a migration pending makes the copy too.
 
 **Restoring** a copy has its own steps, since copying it over `fitness.db` can leave a database that
 doesn't open: [deployment.md](deployment.md) §4.1.

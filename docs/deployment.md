@@ -369,6 +369,23 @@ image is malformed`. Keep the files in the `aside-` folder until everything is c
 These steps were run on a throwaway stack on 2026-12-29, after killing the API in the middle of writing.
 `test_backup.py` runs the same steps on every push, from a copy one version old.
 
+### 4.2 When the daily backup stops
+
+The API logs `backup written: fitness-YYYYMMDD.db` once a day and `backup failed` when it can't write one. The
+site stays up either way, so the first line needs an alert in Grafana (K470). It fires when a day's copy fails, and
+when the API or its backup thread has stopped.
+
+The rule is added by hand, on the Loki datasource:
+
+- **Query** (instant): `sum(count_over_time({service_name="fitness-api"} |= "backup written" [26h])) or vector(0)`
+- **Condition:** the last value is below 1
+- **Pending period:** 15 minutes, evaluated every 5 minutes
+- **No data, or an error:** Alerting for no data, Error for an error
+- **Summary:** "The tracker has written no backup for 26 hours. Look for `backup failed` in `docker logs fitness-api`."
+
+26 hours, because a copy is made in the first hour after midnight UTC, so two can be 25 hours apart.
+`test_backup.py` holds the log line to these words.
+
 ## 5. Connecting Claude and ChatGPT (OAuth and Cloudflare)
 
 claude.ai, Claude Code and ChatGPT connect to `https://tracker.itsa-pizza.com/api/mcp` with an

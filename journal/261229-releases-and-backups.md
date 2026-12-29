@@ -1,7 +1,7 @@
 # 2026-12-29: releases and backups that can be trusted
 
 > Purpose: what changed in how a commit reaches production and how the data comes back. The decisions are K468
-> and K469.
+> to K471.
 
 ## 1. What was asked
 
@@ -20,6 +20,8 @@ to be fixed.
 - **The two rollback scripts** in `db.py` now say in the docs which version they fit. On a later one they leave a database
   the current API can't start on.
 - **CI audits the npm packages the app ships.** Development tools are left out: JOH-67 has the two known there.
+- **An alert** for a daily backup that stops is described in [deployment.md](../docs/deployment.md) §4.2, for the home
+  server's Grafana (K470).
 - **The README** says to set the client address behind a proxy.
 
 ## 3. Worth knowing
@@ -35,4 +37,4 @@ to be fixed.
 
 ## 4. What is deliberately not done
 
-- A `tracker-admin` command migrates without a copy. In the API's container the API has always migrated first.
+- GitHub doesn't require CI on `main`, so direct pushes stay (K471).

@@ -2173,6 +2173,8 @@ how the data would come back. John asked for these to be fixed too.
 | ---- | -------- | --- |
 | K468 | The API **copies the database before a pending migration**, and doesn't migrate or start without that copy. The copies are apart from the daily ones and are kept for as many days (`BACKUP_KEEP`) | A step that fails rolls back, but one that succeeds and writes wrong data doesn't. The newest daily copy could be a day old, and everyone's marks since would be lost |
 | K469 | A release **starts both images before production can have them**. They are pushed under their commit, started together on amd64 and arm64, and only then does `latest` move, the API's first. `latest` never moves to an older commit | Work lands by direct push, and the images were only started on pull requests, so nothing ran the real app against the real API before a deploy. The two images were also published apart: one could go out alone, and a slow run could put an older version back |
+| K470 | An **alert in Grafana** says when the daily backup has stopped: no `backup written` line for 26 hours. The health check says nothing about backups | A failed backup was only a log line, so nobody would know until a restore was needed. The alert needs no change to the API, and catches a stopped API too. The health check is public |
+| K471 | **Direct pushes to `main` stay**, and GitHub doesn't require CI there | John's choice. A red commit never reaches production, because a release waits for CI. Requiring it would put every change on a branch first, and run CI twice |
 
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that

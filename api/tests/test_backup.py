@@ -80,7 +80,10 @@ def test_a_copy_cut_short_is_never_taken_for_the_day_s_copy(
     copy.close()
 
 
-def test_thread_backs_up_at_start_and_stops(config: Config, conn: sqlite3.Connection) -> None:
+def test_thread_backs_up_at_start_and_stops(
+    config: Config, conn: sqlite3.Connection, caplog: pytest.LogCaptureFixture
+) -> None:
+    caplog.set_level("INFO", logger="tracker_api")
     thread = BackupThread(config, interval=60)
     thread.start()
     deadline = time.monotonic() + 5
@@ -89,6 +92,8 @@ def test_thread_backs_up_at_start_and_stops(config: Config, conn: sqlite3.Connec
     thread.stop()
     assert not thread.is_alive()
     assert [p.name for p in config.backup_dir.glob("*.db")] == ["fitness-20261023.db"]
+    # Grafana's alert looks for these words (docs/deployment.md §4.2): change both, or neither.
+    assert caplog.messages == ["backup written: fitness-20261023.db"]
 
 
 def test_thread_survives_a_failed_backup(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
