@@ -1301,7 +1301,11 @@ def test_programmes_migration_keeps_every_row_of_a_dirty_database(
         for r in c.execute("SELECT details_json FROM item_details WHERE user_id = 1")
     )
     ask_text = len(b"How was my week?") + len(b"How was it?Fine.And?")
-    assert usage(c, 1) == plans + details + 3 * 64 + ask_text + 64 + 2 * 64
+    rows = sum(
+        c.execute(f"SELECT count(*) FROM {t} WHERE user_id = 1").fetchone()[0]  # noqa: S608
+        for t in ("plans", "item_details")
+    )
+    assert usage(c, 1) == plans + details + rows * 64 + 3 * 64 + ask_text + 64 + 2 * 64
     assert [t["endWeek"] for t in load_trackers(c, 1)][3] == "2026-10-12"
     c.close()
 

@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
+from tracker_api import data
 from tracker_api.config import Config
 from tracker_api.data import (
     When,
@@ -752,9 +753,9 @@ def test_details_count_towards_the_quota(client: TestClient, config: Config) -> 
     assert usage(config) == 0
     client.put(PU, json={"details": {"notes": "é"}, "rev": 0})
     # The stored JSON's bytes, as UTF-8: {"notes":"é"} is 14.
-    assert usage(config) == len('{"notes":"é"}'.encode()) == 14
+    assert usage(config) == len('{"notes":"é"}'.encode()) + data.DETAILS_BYTES == 14 + 64
     client.put(f"/api/plans/exercise/{WEEK}", json={"items": [PUSHUPS], "rev": 0})
-    assert usage(config) == 14 + len(json.dumps([PUSHUPS]))
+    assert usage(config) == 14 + 64 + len(json.dumps([PUSHUPS])) + data.PLAN_BYTES
 
 
 def test_the_quota_refuses_details_growth_but_not_shrinking(
@@ -772,7 +773,7 @@ def test_the_quota_refuses_details_growth_but_not_shrinking(
         assert c.put(PU, json={"details": {"notes": "x" * 105}, "rev": 1}).json() == {"rev": 2}
         assert c.put(PU, json={"details": {"notes": "x"}, "rev": 2}).json() == {"rev": 3}
         # The plan quota sees the details' bytes too.
-        assert usage(config) == len('{"notes":"x"}')
+        assert usage(config) == len('{"notes":"x"}') + data.DETAILS_BYTES
 
 
 # --- export and import ----------------------------------------------------------------------------

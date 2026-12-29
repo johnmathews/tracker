@@ -1009,8 +1009,13 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
                 f"SELECT count(*) FROM {table} WHERE user_id = ?",  # noqa: S608
                 (uid,),
             ).fetchone()[0]
-            for table in ("programme_runs", "run_changes", "programme_days", "mark_events", "ticks")
+            for table in (
+                *("programme_runs", "run_changes", "programme_days", "mark_events"),
+                *("ticks", "plans", "item_details"),
+            )
         }
+        others = data.TICK_BYTES * rows_of.pop("ticks") + data.PLAN_BYTES * rows_of.pop("plans")
+        others += data.DETAILS_BYTES * rows_of.pop("item_details")
         text = conn.execute(
             "SELECT (SELECT sum(length(CAST(items_json AS BLOB))) FROM plans WHERE user_id = :u)"
             " + (SELECT sum(length(CAST(details_json AS BLOB))) FROM item_details"
@@ -1024,9 +1029,7 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
             "  WHERE user_id = :u)",
             {"u": uid},
         ).fetchone()[0]
-        assert data.usage(conn, uid) == text + data.TICK_BYTES * rows_of.pop("ticks") + (
-            data.RUN_ROW_BYTES * sum(rows_of.values())
-        )
+        assert data.usage(conn, uid) == text + others + (data.RUN_ROW_BYTES * sum(rows_of.values()))
     finally:
         conn.rollback()
         conn.close()
@@ -2509,7 +2512,8 @@ def test_an_import_counts_the_weeks_ahead_before_it_reads_the_next_run(
         assert post_import(bob, file).json()["runs"] == 4
         conn = connect(config.db_path)
         stored = conn.execute(
-            "SELECT sum(length(CAST(items_json AS BLOB))) FROM plans WHERE section LIKE 'run%'"
+            "SELECT sum(length(CAST(items_json AS BLOB)) + ?) FROM plans WHERE section LIKE 'run%'",
+            (data.PLAN_BYTES,),
         ).fetchone()[0]
         conn.close()
     assert sum(sizes) == stored > 0

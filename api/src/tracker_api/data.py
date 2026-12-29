@@ -156,6 +156,9 @@ log = logging.getLogger(__name__)
 TICK_BYTES = 64
 #: What a rest row counts (K222): its key and mask, as for a tick.
 REST_BYTES = 64
+#: What a plan row and an item's details row count besides their JSON (K467), as for a tick.
+PLAN_BYTES = 64
+DETAILS_BYTES = 64
 #: What an Ask conversation or turn row counts besides its text: its key and times, as for a tick.
 CONVERSATION_BYTES = 64
 TURN_BYTES = 64
@@ -273,25 +276,25 @@ class TrackerRun:
 
 def usage(conn: sqlite3.Connection, user_id: int) -> int:
     """The bytes of the user's plans' JSON, their day values' included (F18), and of their item
-    details' and library programmes' JSON, plus
-    TICK_BYTES per tick row and REST_BYTES per rest row (K218); for the programme runs, the bytes
-    of each run's document and parameters, each log entry's change and reason, and each sealed
-    day's JSON, plus RUN_ROW_BYTES for each of those rows and each mark event; and for Ask's
-    history the bytes of each title, question and answer, plus CONVERSATION_BYTES and TURN_BYTES
-    for each row.
+    details' and library programmes' JSON, plus PLAN_BYTES per plan row, DETAILS_BYTES per
+    details row, TICK_BYTES per tick row and REST_BYTES per rest row (K218); for the programme
+    runs, the bytes of each run's document and parameters, each log entry's change and reason,
+    and each sealed day's JSON, plus RUN_ROW_BYTES for each of those rows and each mark event;
+    and for Ask's history the bytes of each title, question and answer, plus CONVERSATION_BYTES
+    and TURN_BYTES for each row.
 
     The runs' evidence counts like any data, so a full account refuses a start, a change or a
     library save; sealing and marks never check it (P1)."""
     stored = conn.execute(
         "SELECT"
         " (SELECT coalesce(sum(length(CAST(items_json AS BLOB))"
-        "  + coalesce(length(CAST(days_json AS BLOB)), 0)), 0)"
+        "  + coalesce(length(CAST(days_json AS BLOB)), 0) + :plan), 0)"
         "  FROM plans WHERE user_id = :user)"
-        " + (SELECT coalesce(sum(length(CAST(details_json AS BLOB))), 0)"
+        " + (SELECT coalesce(sum(length(CAST(details_json AS BLOB)) + :details), 0)"
         "  FROM item_details WHERE user_id = :user)"
         " + (SELECT coalesce(sum(length(CAST(doc_json AS BLOB))), 0)"
         "  FROM programmes WHERE user_id = :user)",
-        {"user": user_id},
+        {"user": user_id, "plan": PLAN_BYTES, "details": DETAILS_BYTES},
     ).fetchone()[0]
     runs = conn.execute(
         "SELECT"
@@ -972,8 +975,9 @@ def put_plan(
 
 
 def _plan_bytes(items_json: str, days_json: str | None) -> int:
-    """A plan row's share of the quota: its items' JSON and its day values'."""
-    return len(items_json.encode()) + (0 if days_json is None else len(days_json.encode()))
+    """A plan row's share of the quota: its items' JSON, its day values' and PLAN_BYTES."""
+    days = 0 if days_json is None else len(days_json.encode())
+    return PLAN_BYTES + len(items_json.encode()) + days
 
 
 def put_plan_locked(
@@ -1239,8 +1243,9 @@ def _write_details(
     encoded = encode_details(details)
     current = 0 if row is None else int(row["rev"])
     before = usage(conn, user_id)
-    old_size = 0 if row is None else len(row["details_json"].encode())
-    _check_growth(before, before - old_size + len(encoded.encode()), quota)
+    old_size = 0 if row is None else DETAILS_BYTES + len(row["details_json"].encode())
+    size = DETAILS_BYTES + len(encoded.encode())
+    _check_growth(before, before - old_size + size, quota)
     conn.execute(
         "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
         " VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, section, item_id, week)"
@@ -4112,7 +4117,7 @@ class _FileRun:
     def size(self) -> int:
         """The new days' and the weeks' share of the quota, as `usage` counts them."""
         days = sum(len(text.encode()) + RUN_ROW_BYTES for _, text in self.days.values())
-        return days + sum(len(text.encode()) for text in self.weeks.items.values())
+        return days + sum(_plan_bytes(text, None) for text in self.weeks.items.values())
 
 
 def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
