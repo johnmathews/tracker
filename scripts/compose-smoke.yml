@@ -1,0 +1,5 @@
+# Laid over docker-compose.yml by compose-smoke.sh: the script reaches the API through nginx only, so it
+# leaves port 8000 to a local API that may be running.
+services:
+  fitness-api:
+    ports: !reset []

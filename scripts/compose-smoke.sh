@@ -13,7 +13,7 @@ ORIGIN=http://localhost:8083
 JAR=$(mktemp)
 PROJECT=ep-smoke
 
-files=(-f docker-compose.yml)
+files=(-f docker-compose.yml -f scripts/compose-smoke.yml)
 up=(--build)
 if [ -n "${WEB_IMAGE:-}${API_IMAGE:-}" ]; then
   files+=(-f scripts/compose-smoke.images.yml)
