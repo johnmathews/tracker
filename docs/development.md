@@ -248,7 +248,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   over any day, both between the edges of a tracker's week, by tracker. Labs › Today screen puts each
   tracker's name beside its rows or above them, and a reload keeps the pick (K438). A mark made here shows in the tracker and one made
   there shows here, under the same name. It says when nothing is planned. Another week and Edit plan
-  leave it out, H brings it back, and a tracker on show stays put as it comes and goes. A push moves
+  leave it out, H brings it back, from Edit plan by way of another page too, and a tracker on show stays put as it
+  comes and goes. A push moves
   on from it and wraps round over it, and its arrow and a tracker's name go to the tracker. By
   keyboard, Skip to today, then each row's mark and name; closing an activity goes back to the row.
   Tab goes down every row to the first tracker and back up, each stop in sight.
@@ -298,7 +299,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   without Names under the icons; a name drops a size at a time to the section title's, then is
   cut; Edit plan's daily target sits in the grid's empty corner. E keeps the tracker on show both
   ways, resting where it was, on every tracker at 1288×645, 1440×900 and 390×844, and on a laptop
-  on a tall tracker scrolled partway (K115). At 390×844 the band is one line (Menu and the name),
+  on a tall tracker scrolled partway (K115); scrolled down in Edit plan, it is back at its top. At 390×844 the band is one line (Menu and the name),
   Edit plan's is Menu, the name whole and centred in the gap, and Save, the daily target on a short
   line under it, and the sidebar is the window's height; on another week the link follows the
   name, cut, and fills the room between the ends (K358), and the band keeps its height. From 320 to
@@ -734,7 +735,7 @@ listed in [api.md](api.md) §10):
   account's trackers, K123). It fails when the stored format changes under the same key, and when
   an older key isn't moved at sign-in.
 - `src/lib/__tests__/transfer.spec.ts`: every case in `fixtures/transfer/` (parsing an export and
-  merging one), plus building an export, the merge summary and the download. Add a fixture rather
+  merging one), plus building an export, a tracker's colour in it (K434), the merge summary and the download. Add a fixture rather
   than an inline case when the behaviour is part of the export contract: the API's tests
   (`api/tests/test_parity.py`) read the same files.
 - `fixtures/transfer/parse/v6-*.json`: the version 6 cases: an empty file, sections by tracker id
@@ -907,7 +908,8 @@ listed in [api.md](api.md) §10):
   top freeing a tall screen above until the page rests, and the sprint waiting while the page
   eases under the Edit plan bar (`pageEasing`). Edge push (K345): `EdgePush` moving on at the mouse
   wheel's click Labs says, from the first to the sixth (K420), or a trackpad's 0.30 of the window,
-  a swipe's first step never kept as a click, John's mouse (`mouse-wheel.json`) replayed (K421), clicks and pixels never adding up,
+  a swipe's first step never kept as a click, John's mouse (`mouse-wheel.json`) replayed (K421), John's Windows mouse (`mouse-wheel-windows.json`) replayed, a quick spin's
+  clicks all counting, a first step that holds two included, and the rest of a turn held once it has moved on (K437), clicks and pixels never adding up,
   forgetting a push after 650ms, when the wheel turns back or at another screen's edge, holding
   what is left of a gesture that arrived and arming again for a new swipe or a click inside it;
   `SwipeWatch` finding the 13 swipes of John's MacBook recording
@@ -1069,6 +1071,8 @@ listed in [api.md](api.md) §10):
   neither, through a met goal, a goal of 0, a rest day, a day its programme isn't running it, days
   gone by and days left; today's own mark never moving a row; when a row is done for each kind; and
   the words of the count and of how a week stands.
+- `src/lib/__tests__/trackers.spec.ts`: a tracker's colour (K434): one of seven, none of them green or
+  red, each a token.
 - `src/lib/__tests__/screens.spec.ts`: a tracker's Add button (K104, K109, K284): the one on
   show, else the worded one, else none.
 - `src/composables/__tests__/openGroups.spec.ts`: which groups are open, per device, in
@@ -1153,6 +1157,8 @@ listed in [api.md](api.md) §10):
   - a first tick creating the week's plan before the tick, and revisions carried forward;
   - diet, cardio and settings writes, a cardio conflict, a state with no cardio read as none
     (K90), and a toggle made while its write is in flight;
+  - a tracker's colour (K434): sent when it changes and null for none, kept through a rename offline,
+    never sent from a cache older than colours, and the server's taken from a conflict;
   - offline queueing, the backing-off retry timer, gateway errors as offline, and 401s handing
     control back;
   - conflicts (taking the server's copy with a notice, re-creating when the server has none, no
@@ -1227,7 +1233,8 @@ listed in [api.md](api.md) §10):
   reload, and an on in the cache shows while the server is out of reach. Labs' Interface size (K410)
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
   closing Settings applies a press still waiting, unless the account has changed. Labs' Wheel clicks
-  to change tracker (K420) is at 3, saves each press, and stops at 1 and 6. Then Export and Import with Ask's history (the server's conversations in the file, none
+  to change tracker (K420) is at 2 (K436), saves each press, and stops at 1 and 6. Labs' Today screen
+  (K438) has Names beside chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,
@@ -1302,7 +1309,8 @@ listed in [api.md](api.md) §10):
   press: `add`, `back` (Backspace) or `empty` (Delete) (K201); today's heading and the sideways grid's
   copy of the names flagged, and no row's cell, nothing in an empty tracker's row and nothing in a
   group's cells, folded or open (K363).
-- `src/components/__tests__/NameTitle.spec.ts`: the tracker's name as the title (K350), everyone's
+- `src/components/__tests__/NameTitle.spec.ts`: the tracker's name as the title (K350), with its colour's
+  line under it while it has one (K434), everyone's
   header since K373, in the mounted app: the band names the tracker on show after Menu, centred
   between equal ends (each keeping its own least width, K358) with nothing at the right one and
   View current week after the name, the week kept as its h1 for a screen reader, and no Add
@@ -1381,7 +1389,8 @@ listed in [api.md](api.md) §10):
   over the list.
 - `src/components/__tests__/Email.spec.ts`: Forgot your password? (offered only when the planner
   sends email, the same words whatever the answer, a malformed email, one request however often
-  it's pressed) and confirming an email (the banner, Send it again, too soon, already confirmed,
+  it's pressed) and confirming an email (the banner, Send it again, the banner still saying so on another
+  screen, too soon, already confirmed,
   the link while signed in).
 - `src/components/__tests__/PlannerScreen.spec.ts`: the planner's screens in the mounted app
   (K24–K27, K82, K99, K109, K113, K114, K292–K295): the `planner-screens` class, and Edit plan's sticky bar with its

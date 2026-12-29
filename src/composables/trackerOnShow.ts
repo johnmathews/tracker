@@ -10,7 +10,8 @@ import { currentTracker, followCurrent, showTracker } from '@/composables/screen
  * (screenInView, K115), followed as the page scrolls, the window changes size and a tracker comes
  * or goes; a move the script makes names the tracker it goes to as it starts, and a finger's pull
  * the one it would move on to, once it has gone far enough to (K356). Where no screen is
- * laid out yet, the first tracker, or the one already named while it is still in the week. The
+ * laid out yet, the first screen (Today while it shows), or the one already named while it is still
+ * in the week. The
  * week band's name, Add and Work (W2) and Edit plan's bar's Add and Delete tracker (K316) act on
  * it. Every caller shares it.
  *

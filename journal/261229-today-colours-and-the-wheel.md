@@ -55,4 +55,22 @@ John recorded the mouse on a test page: 80px a click, most of a quick spin's cli
   then failed with wrong positions, not only timeouts. All but one passed at normal speed, and that one
   passed 42 repeats.
 - The Menu button's Tooltip doesn't show on keyboard focus unless the page is at its top. It was so
-  before this work, on every tracker but the first. It is not fixed here.
+  before this work, on every tracker but the first. It is not fixed here: it is JOH-68.
+
+## 7. The review before the push
+
+A review of the whole branch found faults that the tests had missed. Each has a test now:
+
+- Leaving Edit plan after scrolling down in it could end on the next tracker. Two rules placed the page,
+  one after the other. Confirmed in a browser.
+- H from another page, opened from Edit plan, went back to Edit plan and not to Today.
+- "Confirm your email" offered to send the link again once the banner had moved to another screen.
+- A quick spin whose first step held two clicks took about four steps to move on, not two.
+
+## 8. What is deliberately not done
+
+- Today's menu has no Edit plan. E opens it there, on the first tracker.
+- A programme's paused activity can be listed on Today until the programme has loaded (JOH-69). That is
+  read from the code, and not tried offline.
+- A colour picked in the minutes between the new web app and the new API going live is lost, since the
+  older API ignores it. Picking it again works.

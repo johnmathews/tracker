@@ -1117,7 +1117,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds eight rows, each but Activity sections with a hint under it (K423), and all saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Wheel clicks to change tracker (K420), a Stepper from 1 to 6; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`); and Recommended days (K416), a RadioCard of None and seven colours, each with a box in the colour (`RadioCardRecommendedSwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds nine rows, each but Activity sections with a hint under it (K423), and all saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Wheel clicks to change tracker (K420), a Stepper from 1 to 6; Today screen (K438), a SegmentedControl of Names beside and Names above; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`); and Recommended days (K416), a RadioCard of None and seven colours, each with a box in the colour (`RadioCardRecommendedSwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1899,10 +1899,12 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
 - **No tracker on show.** `useTrackerOnShow` returns `screen`, the screen on show, and `onShow`, its
   tracker, null on Today. The sidebar's group, A and D read `onShow`; the band reads `screen`.
 - **Coming and going.** As `todayShows` changes, App keeps the tracker on show where it was in the
-  window, or rests on the first tracker when Today was on show and has gone. Edit plan opened from
+  window, or rests on the first tracker when Today was on show and has gone. Going into Edit plan or
+  out of it holds nothing here: that rests on the tracker's own top (K115). Edit plan opened from
   Today rests on the first tracker. Focus that was in Today goes to the first tracker's heading.
 - **The messages** move between Today and the first tracker, so App keeps where the import question
-  stands (`useImportAnswer`, `src/composables/importAnswer.ts`): put off, under way, or just added.
+  stands (`useImportAnswer`, `src/composables/importAnswer.ts`): put off, under way, or just added. The
+  confirm banner's is the session store's `resend`.
 - **The lists.** `src/lib/today.ts` is the rule, over `weekGoal`, `totalFor` and `recommendedLeft`:
   `todayStanding` takes today's mark out of the week before it asks them, so a marked row keeps its
   list. `doneToday` says when a row is done, `plannedText` and `standingText` write the words. The

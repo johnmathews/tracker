@@ -367,8 +367,9 @@ function onNameBlur(): void {
 <!--
   One tracker's screen (PlannerScreen card, K123): its SectionHeader over its WeekGrid, the same
   for every kind, which decides the grid's chips and marks, the daily target and the Add button's
-  words. The week shows one per tracker shown in it, in position order (App.vue). The first screen
-  holds the slot's messages at its top, under the fixed week (K88); each screen after it is set
+  words. The week shows one per tracker shown in it, in position order (App.vue). The first
+  tracker's holds the slot's messages at its top, under the fixed week (K88), while Today isn't shown
+  (K432); each screen after it is set
   apart as Cardio and Food were (56u on screen, a rule elsewhere) and starts a page of its own on
   paper (K97). The arrows go to the trackers before and after it (K42).
 
