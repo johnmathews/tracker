@@ -156,18 +156,39 @@ All headers are set once at server level; `Cache-Control` varies through a `map`
 | `.github/workflows/ci.yml` `check` | pull request, push to `main`      | lint, format, types, tests with coverage, build, no style guide in the build, the design-system gate, "tokens.css is current" (`npm run tokens`, then `git diff --exit-code src/styles/tokens.css`) and "App icon is current" (`python3 scripts/app_icon.py --check`)                                   |
 | `.github/workflows/ci.yml` `e2e`   | pull request, push to `main`      | four shards, each installing Chromium and running a quarter of `npm run test:e2e` (Playwright with axe, §3.3 of [development.md](development.md)): a 15-minute timeout, one retry for a failing test, and `test-results/` uploaded as the `playwright-traces-<shard>` artifact (kept 7 days) on failure |
 | `.github/workflows/ci.yml` `api`   | pull request, push to `main`      | ruff, mypy, pytest with coverage on four workers, `pip-audit`                                                                                                                                                                                                                                           |
-| `.github/workflows/docker.yml`     | pull request, CI passed on `main` | `build` and `compose` on PRs; `publish` only after CI succeeds on a push to `main`; build and publish run once per image                                                                                                                                                                                |
+| `.github/workflows/docker.yml`     | pull request, CI passed on `main` | `build` and `compose` on PRs. After CI succeeds on a push to `main`: `publish` (once per image), `start` (once per architecture), then `latest`                                                                                                                                                         |
 
-`build` and `publish` build `linux/amd64` and `linux/arm64` for each image, so a PR proves the
-multi-arch build before `main` publishes it; `compose` builds for the runner's own architecture. For the API, the PR build also smoke-tests each architecture: the amd64
-image must answer `/api/healthz`, and the arm64 image, run under QEMU, must import its native
-modules. The `build` job builds without pushing and holds only `contents: read`. The `publish` job
-is the only one granted `packages: write`. It logs in to `ghcr.io` with `GITHUB_TOKEN` and pushes
-`ghcr.io/johnmathews/tracker` and `ghcr.io/johnmathews/tracker-api`, each tagged
-`latest` and `sha-<short sha>`. `publish` runs on `workflow_run` after the `CI` workflow succeeds
-on a push to `main`, and checks out, tags and labels exactly the commit CI passed
-(`workflow_run.head_sha`; `github.sha` would be the default branch's newest commit). The home server auto-deploys `latest` (What's Up Docker), so a red
-commit must never publish. Every checkout sets `persist-credentials: false`. Before
+**On a pull request**, `build` builds both images for `linux/amd64` and `linux/arm64` without pushing.
+For the API it also starts the amd64 image, which must answer `/api/healthz`, and has the arm64 image,
+under QEMU, import its native modules. `compose` runs `scripts/compose-smoke.sh` (§4) on images it
+builds for the runner's own architecture.
+
+**The release** (K469) runs on `workflow_run`, after the `CI` workflow succeeds on a push to `main`. The
+home server deploys `latest` by itself (What's Up Docker), so moving that tag is the deploy, and it
+comes last:
+
+1. `publish` builds each image for both architectures and pushes it to
+   `ghcr.io/johnmathews/tracker` or `ghcr.io/johnmathews/tracker-api` as `sha-<short sha>` only.
+2. `start` runs `scripts/compose-smoke.sh` on the two pushed images, on an amd64 runner and on an
+   arm64 one. An image that builds and doesn't start stops the release here.
+3. `latest` runs `scripts/move-latest.sh`, which points both `latest` tags at those same images, the
+   API's first.
+
+- **An older commit never replaces a newer one.** Each image is labelled with its commit. The script
+  reads the commit `latest` has now, and moves nothing when that one is newer. So a slow CI run, or an
+  old run started again, can't take production back. Releases wait for each other in the
+  `move-latest` concurrency group.
+- **When one image fails, neither moves.** If the job stops between the two tags, the API is the newer
+  one, which is the safe order (§3.1). Run the job again to finish.
+- **To go back a version**, revert the commit on `main`, or name an older `sha-` tag in the host's
+  compose file. Starting an old run again does nothing.
+
+Every job checks out, tags and labels exactly the commit CI passed (`workflow_run.head_sha`;
+`github.sha` would be the default branch's newest commit). Only `publish` and `latest` are granted
+`packages: write`, and they log in to `ghcr.io` with `GITHUB_TOKEN`. Every checkout sets
+`persist-credentials: false`.
+
+Before
 2026-10-24 the project was called exercise-planner and published `exercise-planner` and
 `exercise-planner-api`; until 2026-10-26 it was fitness-planner and published `fitness-planner` and
 `fitness-planner-api` (K44). Those images still exist but no longer update, so a host's compose
@@ -176,7 +197,7 @@ file must pull `tracker` and `tracker-api`, or it silently stops getting deploys
 ### 3.1 Item details: the API first (2026-11-01)
 
 The release that adds item details (P26 in [decisions.md](decisions.md)) needs `tracker-api`
-updated before `tracker`. Both images publish from the same CI run, so pull and restart the API
+updated before `tracker`. Both images come from the same release, so pull and restart the API
 first, then the web.
 
 - **Why the API first.** The new app saves notes and fields with `PUT /api/details/…`, which an
@@ -287,8 +308,14 @@ whole path through nginx:
   `docker stop -t 10` stops each container in 7 seconds or less with exit 0 (§1, Stopping);
 - with the API stopped, `/api/` answers 502 or 504 within seconds while nginx still serves the app.
 
-CI runs it on every pull request (the `compose` job in `docker.yml`); locally it takes about a
-minute and leaves nothing running.
+CI runs it on every pull request and in every release (§3). Locally it takes about a minute and leaves
+nothing running. With `WEB_IMAGE` and `API_IMAGE` set it starts those images and builds none, which
+checks what is live:
+
+```bash
+WEB_IMAGE=ghcr.io/johnmathews/tracker:latest API_IMAGE=ghcr.io/johnmathews/tracker-api:latest \
+  scripts/compose-smoke.sh
+```
 
 ## 5. Connecting Claude and ChatGPT (OAuth and Cloudflare)
 

@@ -1,0 +1,9 @@
+# Laid over docker-compose.yml by compose-smoke.sh when it is given images to start: the ones named,
+# as they were pushed, and nothing built.
+services:
+  web:
+    image: ${WEB_IMAGE:?}
+    build: !reset null
+  fitness-api:
+    image: ${API_IMAGE:?}
+    build: !reset null

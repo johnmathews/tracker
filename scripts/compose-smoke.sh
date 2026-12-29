@@ -3,6 +3,8 @@
 # Builds and starts docker-compose.yml, signs a user up through the /api proxy, writes and reads
 # data, checks the write guard, checks each container stops promptly while a client holds a
 # response open, then checks nginx still serves the app with the API stopped.
+# With WEB_IMAGE and API_IMAGE set, it starts those images instead of building any: docker.yml
+# does, for the two it has just pushed, before production may pull them.
 # Used by CI (docker.yml) and runnable locally. Leaves nothing running.
 set -euo pipefail
 
@@ -11,7 +13,13 @@ ORIGIN=http://localhost:8083
 JAR=$(mktemp)
 PROJECT=ep-smoke
 
-compose() { docker compose -p "$PROJECT" "$@"; }
+files=(-f docker-compose.yml)
+up=(--build)
+if [ -n "${WEB_IMAGE:-}${API_IMAGE:-}" ]; then
+  files+=(-f scripts/compose-smoke.images.yml)
+  up=(--pull always)
+fi
+compose() { docker compose -p "$PROJECT" "${files[@]}" "$@"; }
 cleanup() { compose down -v --remove-orphans >/dev/null 2>&1 || true; rm -f "$JAR"; }
 trap cleanup EXIT
 
@@ -24,7 +32,7 @@ expect_status() { # expect_status <want> <curl args...>
 }
 post() { curl -s -b "$JAR" -c "$JAR" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' "$@"; }
 
-compose up -d --build --wait --wait-timeout 120
+compose up -d "${up[@]}" --wait --wait-timeout 120 || fail "the containers did not start"
 echo "stack up"
 
 expect_status 200 "$BASE/"

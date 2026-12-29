@@ -2622,6 +2622,9 @@ Tests sit in `api/tests/`:
   title; the 20-turn and 40,000-character caps; another account's id refused on read, delete and
   ask; listing, deleting one and deleting all; a full account; and a conversation deleted while
   it answers.
+- `test_release.py`: the order of `docker.yml`'s release jobs, and `scripts/move-latest.sh` on a
+  small git history with a stand-in for `docker`: the API's tag first, an older commit moving nothing,
+  a run that stopped half-way, and a commit it can't place failing (K469).
 - `test_db.py`, `test_config.py`, `test_backup.py`, `test_cli.py`: migrations (including racing
   ones, the WAL switch, old ticks reading as `great` after step 2, every row surviving step 6
   from a populated database, step 7 lifting each item's latest note, rerunning and on an empty

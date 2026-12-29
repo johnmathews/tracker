@@ -2164,6 +2164,7 @@ how the data would come back. John asked for these to be fixed too.
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K468 | The API **copies the database before a pending migration**, and doesn't migrate or start without that copy. The copies are apart from the daily ones and are kept for as many days (`BACKUP_KEEP`) | A step that fails rolls back, but one that succeeds and writes wrong data doesn't. The newest daily copy could be a day old, and everyone's marks since would be lost |
+| K469 | A release **starts both images before production can have them**. They are pushed under their commit, started together on amd64 and arm64, and only then does `latest` move, the API's first. `latest` never moves to an older commit | Work lands by direct push, and the images were only started on pull requests, so nothing ran the real app against the real API before a deploy. The two images were also published apart: one could go out alone, and a slow run could put an older version back |
 
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
