@@ -209,7 +209,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-position-dots',
     title: 'PositionDots',
     summary:
-      'Where you are in a list of screens: a ring for each, the one on show filled. Under the week’s title on a laptop, down the margin on a phone.',
+      'Where you are in a list of screens: a ring for each, the one on show filled. Under the tracker’s name on a laptop, down the margin on a phone.',
     component: PositionDotsSection,
   },
   {

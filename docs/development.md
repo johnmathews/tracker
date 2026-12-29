@@ -574,7 +574,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   day or row moves as Edit plan opens and closes; scrolled inside a tall tracker the dots stay clear
   of the stuck day names; the filled dot and the band's name change in the same frame, by a dot, the
   wheel and an arrow; the keyboard; a column that takes no press on a phone and an iPad held
-  upright; none with one screen, on paper or on a phone on its side.
+  upright, and a row that takes none on a wide touch screen; none with one screen, on paper or on a
+  phone on its side; and with forced colours the line fills the dot on show.
 - `current-tracker.spec.ts`: only the current tracker shows (K356, K357), every frame sampled in
   Chromium and WebKit. At rest only the tracker the band names shows, its copies too, and the
   others take no taps; through a pull, the wheel's second click, an arrow and a wrap at no frame are
@@ -1322,7 +1323,8 @@ listed in [api.md](api.md) §10):
   line under it while it has one (K434), everyone's
   header since K373, in the mounted app: the band names the tracker on show after Menu, centred
   between equal ends (each keeping its own least width, K358) with nothing at the right one and
-  View current week after the name, the week kept as its h1 for a screen reader, and no Add
+  View current week after the name, the dots under it in order with its own filled, pressed only
+  with a mouse, down the margin folded, and gone in Edit plan and on a short screen (K443), the week kept as its h1 for a screen reader, and no Add
   exercise in the sidebar on a programme tracker; the screen's title line goes but on a short
   screen, its h2 kept, no title field and no arrow back, Edit plan's daily target in the grid's
   corner on a laptop and on a short line of its own folded; on a short screen (K374) each line

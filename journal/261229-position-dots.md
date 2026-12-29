@@ -27,6 +27,25 @@ was an order: E, then D, then the column (A).
   words, but take the top few pixels of the day name's button under them.
 - Dots are named "Cardio", not "Go to Cardio", which is the arrows' name.
 
-## 4. What is deliberately not done
+## 4. Shipping it
+
+- John was given a local stack to try and said to ship it, with the 900px switch as proposed. Rebased over K441 and K442 (one conflict, in
+  `docs/architecture.md`), the full browser suite ran locally: 814 passed, 2 skipped.
+- CI passed on `d8f9aee`. The commit before it had failed on a `TrackerSection` test that ran past 5 s on
+  GitHub, so that change went live with this one. The live CSS had the dots at 17:41 CET.
+- One earlier full run showed 14 failures, all missing trace files, most likely (strongly supported) because a
+  second Playwright run in the same checkout cleared `test-results/`. One Playwright run at a time per checkout.
+
+## 5. Found after the push
+
+- **Forced colours hid the filled dot** (confirmed in Chromium). The browser replaces every background there, so
+  all the dots looked empty. The line of the dot on show now thickens to fill it, with a browser test that fails
+  without it.
+- An audit of the docs against the shipped code corrected six places: the README (a row only), "the week's title"
+  for the tracker's name in two places, two test descriptions in `docs/development.md`, and the Sidebar card, which
+  gave its head the band's height.
+
+## 6. What is deliberately not done
 
 - The dots take no press on a touch screen, an iPad on its side included: 28u by 24u is too small for a finger.
+- Not tried on a real iPhone. The phone layout was checked in Chromium's phone emulation only.
