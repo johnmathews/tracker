@@ -1,6 +1,7 @@
 # 2026-12-29: limits on what one request can use
 
-> Purpose: what changed in how the API reads a request, and what was measured. The decision is K463.
+> Purpose: what changed in how the API reads a request, and what was measured. The decisions
+> are K463 and K464.
 
 ## 1. What was asked
 
@@ -14,6 +15,9 @@ to be fixed.
 - **Bodies over 32 KiB take turns**, an agent's calls included. An agent's turn starts once its token is checked and its
   whole body has arrived.
 - **An import has a limit on its size once parsed**, estimated from the text before parsing it.
+- **Dates have a last day**: 52 weeks ahead for a start, and 208 for a change, an end or a re-open (K464).
+- **The replay shares the days that are the same.** A preview on a programme of 30 activities over 156 weeks takes 2 s and
+  peaks at 135 MiB, where it took 19 s and 181 MiB. 800 random change logs gave the same days before and after.
 - **The programme check** stops at the format's own counts and gives at most 200 problems.
 
 ## 3. Worth knowing

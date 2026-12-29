@@ -261,7 +261,7 @@ programme on a local stack ([api.md](api.md) §5).
 
 ## 7. Running a programme
 
-**Starting.** A run starts on a date, today or later (today when left out), with a value for any
+**Starting.** A run starts on a date, today or later, up to 52 weeks ahead (K464; today when left out), with a value for any
 parameter (each defaults to the programme's) and a name (the programme's when left out). The
 start makes a new tracker of the programme's kind, after the account's others:
 
@@ -347,7 +347,8 @@ the work its marks say was done. The server computes it and sends it as the run'
 
 ## 8. Changes
 
-A change takes effect from a **from** day: today or any later day, within the run. It has an
+A change takes effect from a **from** day: today or a later day within the run, up to 208 weeks ahead. An
+end and a re-open have the same last day (K464). A change has an
 optional reason (up to 500 characters) and records its source: `app`, or an agent's connection by
 the name Settings › Connections shows. Changes go into the log in order and are never removed:
 an undo is a change of its own, and marks the change it reverses.
