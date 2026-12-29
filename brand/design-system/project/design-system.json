@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-29T16:04:28Z",
+    "at": "2026-12-29T16:31:45Z",
     "via": "Claude Code",
-    "note": "K441 and K442: Manage trackers is at one height in the sidebar on every screen, with a Today group over it on Today, and Arrange trackers is Customise trackers, with a palette (Sidebar, CustomiseTrackersPage in place of ArrangeTrackersPage, PlannerScreen, ShortcutsDialog and the cards that name the page)."
+    "note": "K443 and K444: dots that show which of Today and the trackers is on screen, under the name or down the left margin (PositionDots, new; Header and PlannerScreen)."
   },
   "layout": "files",
   "libraries": [],
