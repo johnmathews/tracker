@@ -17,6 +17,8 @@ const props = defineProps<
     /** Only when the setting cannot change or does not apply (a run's Sides, K239). The control
      * and its label fade to 40% (K241). */
     disabled?: boolean
+    /** The id of a hint the caller draws under it: the group's description. */
+    describedby?: string
     /** Classes for the wrapper, for layout. */
     class?: HTMLAttributes['class']
   }
@@ -84,6 +86,7 @@ function onValue(value: unknown): void {
         :aria-labelledby="label ? labelId : undefined"
         :aria-label="label ? undefined : ariaLabel"
         :aria-disabled="disabled ? 'true' : undefined"
+        :aria-describedby="describedby"
         :class="segmentedControlVariants()"
         @update:model-value="onValue"
       >

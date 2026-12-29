@@ -65,6 +65,7 @@ const WEEK_TITLE_OPTIONS = [
   { value: 'dates', label: 'Date' },
   { value: 'number', label: 'Week number' },
 ]
+const weekTitleHint = useId()
 const weekTitle = computed({
   get: () => store.weekTitle,
   set: (value: string) => {
@@ -139,12 +140,23 @@ const theme = computed({
 -->
 <template>
   <div class="flex min-w-0 flex-col gap-(--set-gap)">
-    <SegmentedControl
-      v-model="weekTitle"
-      label="Week title"
-      :options="WEEK_TITLE_OPTIONS"
-      data-testid="week-title-control"
-    />
+    <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+      <SegmentedControl
+        v-model="weekTitle"
+        label="Week title"
+        :options="WEEK_TITLE_OPTIONS"
+        :describedby="weekTitleHint"
+        data-testid="week-title-control"
+      />
+      <!-- The band names the tracker, so the week's title shows on these two alone (K482). -->
+      <p
+        :id="weekTitleHint"
+        class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+        data-testid="week-title-hint"
+      >
+        On paper, and on a phone held sideways.
+      </p>
+    </div>
     <SegmentedControl
       v-model="weekView"
       label="Week view"

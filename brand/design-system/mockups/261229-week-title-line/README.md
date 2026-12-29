@@ -3,7 +3,7 @@
 **Question:** how Settings › Appearance › Week title says that the title shows on paper and on a phone held
 sideways only. The setting stays on every device and works as before.
 
-**Status:** open
+**Status:** decided, 2026-12-29: A (K482)
 
 **Link:** https://claude.ai/artifact/6ePS91quLDYw2nZdwnFe1r (private)
 
@@ -15,7 +15,7 @@ sideways only. The setting stays on every device and works as before.
 
 ## Decision
 
-Pending.
+**A.** John (2026-12-29): "A". Built in Settings › Appearance as K482.
 
 ## Rounds
 

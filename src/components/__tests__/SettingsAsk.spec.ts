@@ -1133,6 +1133,15 @@ describe('Week title in Settings (K131, K132)', () => {
     expect(puts()).toEqual([])
   })
 
+  it('says where the title shows, as the choice’s description (K482)', async () => {
+    await openSettings({ tab: 'appearance' })
+    const hint = doc().get('[data-testid="week-title-hint"]')
+    expect(hint.text()).toBe('On paper, and on a phone held sideways.')
+    expect(control().get('[role="group"]').attributes('aria-describedby')).toBe(
+      hint.attributes('id'),
+    )
+  })
+
   it('picked, saves with the account and titles the week’s h1 by the number', async () => {
     await openSettings({ tab: 'appearance' })
     await segment('Week number').trigger('click')

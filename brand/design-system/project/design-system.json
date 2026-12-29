@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-29T22:08:29Z",
+    "at": "2026-12-29T22:43:08Z",
     "via": "Claude Code",
-    "note": "K478 to K480: a message when a link can't be used (FormatBar), no line about weeks before there are any (ProgrammeBuilder), and which activities Today lists under Any day (TodayScreen)."
+    "note": "K478 to K482: a message when a link can't be used (FormatBar), no line about weeks before there are any (ProgrammeBuilder), where the week title shows (SettingsPage), and which activities Today lists under Any day (TodayScreen)."
   },
   "layout": "files",
   "libraries": [],

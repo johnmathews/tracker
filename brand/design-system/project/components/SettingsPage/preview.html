@@ -135,7 +135,7 @@
   /* Shade even weeks (K301): a Switch under Week view, off by default, its hint under it. */
   .shade { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
   .shade .switch { margin-left: -8px; }
-  .shade .hint { margin: 0; font-size: 16px; line-height: 22px; color: var(--ink-secondary); }
+  .shade .hint, .group > .hint { margin: 0; font-size: 16px; line-height: 22px; color: var(--ink-secondary); }
   /* A control beside its words (K53), wrapping under them when the row is too narrow. */
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
   .row .lede { max-width: 34ch; }
@@ -230,10 +230,11 @@
       <div class="body-col">
     <div class="group">
       <span class="label" id="g-week">Week title</span>
-      <div class="seg" role="group" aria-labelledby="g-week">
+      <div class="seg" role="group" aria-labelledby="g-week" aria-describedby="g-week-hint">
         <button type="button" tabindex="0" aria-pressed="true">Date</button>
         <button type="button" tabindex="-1" aria-pressed="false">Week number</button>
       </div>
+      <p class="lede caption hint" id="g-week-hint">On paper, and on a phone held sideways.</p>
     </div>
     <div class="group">
       <span class="label" id="g-view">Week view</span>

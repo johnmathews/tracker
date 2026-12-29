@@ -26,4 +26,5 @@ A row of two to five toggle buttons, exactly one chosen, for a setting whose opt
 ## You provide
 
 - `label` (required; an `aria-label` only under the exception above), the options as `{ value, label }`, and the chosen value (`v-model`).
+- A hint under it, when it needs one: its id goes in `describedby`, which makes it the group's description (Week title, K482).
 - Option labels in sentence case. Keep them short enough to sit side by side on a phone: the reps count reads "Per set" and "Each side", not "Each side, per set".
