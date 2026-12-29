@@ -19,6 +19,9 @@ to be fixed.
 - **The replay shares the days that are the same.** A preview on a programme of 30 activities over 156 weeks takes 2 s and
   peaks at 135 MiB, where it took 19 s and 181 MiB. 800 random change logs gave the same days before and after.
 - **The programme check** stops at the format's own counts and gives at most 200 problems.
+- **An activity and the whole programme paused together**: resumed in the same week, the activity comes back at the week
+  its pause showed. It came back a week earlier. A pause of the programme wiped the note that the activity had already
+  sat out that programme week.
 
 ## 3. Worth knowing
 

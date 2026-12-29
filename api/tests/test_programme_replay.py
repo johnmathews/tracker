@@ -1133,6 +1133,32 @@ def test_a_change_starts_at_most_208_weeks_ahead(monkeypatch: pytest.MonkeyPatch
         assert check_change(run, paused, body, from_date=day, today=TODAY) == late
 
 
+@pytest.mark.parametrize("at", ["paused", "next"])
+@pytest.mark.parametrize("back", ["2027-01-04", "2027-01-05", "2027-01-10", "2027-01-11"])
+def test_an_activity_resumed_in_the_week_the_programme_resumes_comes_back_after_its_last_week(
+    at: str, back: str
+) -> None:
+    """The squat ran its week 3 and shows week 4 through both pauses, so it resumes there on any
+    day of the week, as on the Monday after (K151)."""
+    squat = {"activity": "squat"}
+    log = [
+        change(1, d("2026-12-09"), {"type": "pause-activity", **squat}),
+        change(2, d("2026-12-16"), {"type": "pause-programme"}),
+        change(3, d("2027-01-04"), {"type": "resume-programme", "at": at}),
+        change(4, d(back), {"type": "resume-activity", **squat}),
+    ]
+    rp = replay(plain_run(), log)
+    assert rp.day(d("2027-01-03")).activities["squat"].activity_week == 4
+    first = rp.day(d(back))
+    assert (first.activities["squat"].state, first.activities["squat"].activity_week) == (
+        "running",
+        4,
+    )
+    # The next Monday is its next week, unless it only just came back.
+    monday = rp.day(d("2027-01-18")).activities["squat"].activity_week
+    assert monday == (5 if back == "2027-01-11" else 6)
+
+
 def test_a_replay_stops_at_twenty_years() -> None:
     """A log the checks never saw, such as a file's, can't make it work out more."""
     log = [

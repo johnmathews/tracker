@@ -411,7 +411,8 @@ class _Act:
     status: Literal["running", "paused", "ended"] = "running"
     until: date | None = None
     reason: str | None = None
-    #: This week's Monday grew the offset while the activity was paused.
+    #: The programme week it is in grew the offset while the activity was paused. A pause of the
+    #: whole programme keeps this: its Mondays start no programme week.
     bumped: bool = False
     appeared: bool = False
     last_week: int | None = None
@@ -548,15 +549,14 @@ class _Sim:
         if self.status == "before":
             if day == self.run.start:
                 self.status, self.pw = "running", 1
-        elif day.weekday() == 0:
+        elif day.weekday() == 0 and self.status == "running":
             for act in self.acts.values():
                 act.bumped = False
-            if self.status == "running":
-                if self.pw >= self.programme.weeks:
-                    self.status, self.end = "ended", day - timedelta(days=1)
-                    return
-                self.pw += 1
-                advanced = True
+            if self.pw >= self.programme.weeks:
+                self.status, self.end = "ended", day - timedelta(days=1)
+                return
+            self.pw += 1
+            advanced = True
         if self.status == "paused" and self.pause is not None and self.pause.until == day:
             self._resume_programme("paused")
         for act in self.acts.values():
@@ -589,11 +589,12 @@ class _Sim:
             for act in self.acts.values():
                 if act.status == "paused":
                     act.offset += 1
+                    act.bumped = True
         self.status, self.pause = "running", None
 
     def _resume_activity(self, act: _Act, day: date) -> None:
         act.status, act.until, act.reason = "running", None, None
-        if day.weekday() != 0 and act.bumped:
+        if act.bumped:
             act.offset -= 1
             act.bumped = False
 
