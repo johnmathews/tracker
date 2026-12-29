@@ -422,7 +422,7 @@ the settings.
 | `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
 | `uiSize`, `uiSizeKnown` | the sync store: server and per-user cache | The whole interface's size on a laptop or desktop (Settings › Labs, K410): a whole percent, 70 to 110, `100` by default and until the account's is read; sent only once known. App sets it on the root as `--ui-share`, and main.css multiplies `--u` by it |
 | `wheelClicks`, `wheelClicksKnown` | the sync store: server and per-user cache | How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs, K420): a whole number, 1 to 6, `2` by default (K436) and until the account's is read; sent only once known. App passes it to `useScreenSprint` |
-| `todayWidth`, `todayWidthKnown` | the sync store: server and per-user cache | The most of the page Today's tiles take, in percent (Settings › Labs › Width of Today, K440): 100 by default and until the account's is read, or 50 or 75; sent only once known. TodayScreen reads it, and folded it changes nothing. `composables/hugTiles.ts` makes the block as wide as its longest line of tiles (K439) |
+| `todayWidth`, `todayWidthKnown` | the sync store: server and per-user cache | The most of the page Today's tiles take, in percent (Settings › Labs › Width of Today, K440): 75 by default and until the account's is read, or 50 or 100; sent only once known. TodayScreen reads it, and folded it changes nothing. `composables/hugTiles.ts` makes the block as wide as its longest line of tiles (K439) |
 | `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
@@ -1005,7 +1005,7 @@ leaves it unset, which reads as None, and any other value is left out. `nameSize
 (K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
 `uiSize` (Interface size, K410) is kept the same way; left out, it reads as 100. `wheelClicks` (K420)
 is kept only as a whole number from 1 to 6; left out, it reads as 2 (K436). `todayWidth` (Width
-of Today, K440) is kept only when it is 50, 75 or 100; left out, it reads as 100.
+of Today, K440) is kept only when it is 50, 75 or 100; left out, it reads as 75.
 `groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
 leaves it unset, which reads as the name line. `recommendedColour` (Recommended days, K416) is kept
 only when it is `none` or one of the seven colours; a file without it leaves it unset, which reads

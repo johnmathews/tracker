@@ -720,7 +720,7 @@ a laptop or desktop. It follows the same rules; left out, the app reads 100.
 `wheelClicks` is the Labs tab's Wheel clicks to change tracker (K420), a whole number from 1 to 6. It
 follows the same rules; left out, the app reads 2 (K436).
 `todayWidth` is the Labs tab's Width of Today (K440): 50, 75 or 100, the most of the page Today's tiles
-take, in percent. It follows the same rules; left out, the app reads 100. A `todayLayout`, which it
+take, in percent. It follows the same rules; left out, the app reads 75. A `todayLayout`, which it
 replaced, is ignored.
 `groupLayout` is the Labs tab's Activity group (K407, K408): `"name"` puts an activity's group in
 brackets after its name on the activity page, and `"section"` gives it a Group section of its own.

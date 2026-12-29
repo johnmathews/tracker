@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-29T13:52:38Z",
+    "at": "2026-12-29T15:13:56Z",
     "via": "Claude Code",
-    "note": "K432 to K438: the Today screen, a colour for each tracker, two wheel clicks to change tracker, and Today's names beside or above (TodayScreen, ColourSwatches, ArrangeTrackersPage, Header, PageHead, PlannerScreen, SectionHeader, SettingsPage, ShortcutsDialog, Sidebar, seven tracker tokens)."
+    "note": "K439 and K440: Today has a tile for each tracker, as wide as its longest row, and Settings › Labs has Width of Today, 75% to start with, in place of Names beside and Names above (TodayScreen, SettingsPage)."
   },
   "layout": "files",
   "libraries": [],

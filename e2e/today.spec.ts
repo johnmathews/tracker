@@ -134,9 +134,13 @@ test.describe('a laptop, 1280×800', () => {
     await expect(row(page, 'Cycling').getByTestId('today-standing')).toHaveText(
       '1 of 2, planned for Tue',
     )
+    expectHugged(await layout(page))
+    await expectNoSidewaysScroll(page)
+    // Side by side on a wide window, the plan's over any day's.
+    await page.setViewportSize({ width: 2000, height: 800 })
+    await settle(page)
     const at = await layout(page)
     expectHugged(at)
-    // Side by side, the plan's over any day's.
     const [strength, cardio] = at.planned
     expect(at.planned).toHaveLength(2)
     expect(cardio!.top).toBeCloseTo(strength!.top, 0)

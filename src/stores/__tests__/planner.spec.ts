@@ -366,9 +366,9 @@ describe('planner store', () => {
     ])
   })
 
-  it('has Today at its full width until the account’s is known, and sends only a known one (K440)', () => {
+  it('has Today at 75% of the page until the account’s is known, and sends only a known one (K440)', () => {
     const s = usePlannerStore()
-    expect([s.todayWidth, s.todayWidthKnown]).toEqual([100, false])
+    expect([s.todayWidth, s.todayWidthKnown]).toEqual([75, false])
     expect('todayWidth' in s.portableSettings()).toBe(false)
     s.setTodayWidth(50)
     expect(s.savedSettings()).toMatchObject({ todayWidth: 50 })
@@ -379,7 +379,7 @@ describe('planner store', () => {
     expect(s.todayWidth).toBe(100)
     s.setTodayWidth(50)
     s.clear()
-    expect([s.todayWidth, s.todayWidthKnown]).toEqual([100, false])
+    expect([s.todayWidth, s.todayWidthKnown]).toEqual([75, false])
   })
 
   it('has two wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420, K436)', () => {

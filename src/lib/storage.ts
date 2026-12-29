@@ -298,8 +298,8 @@ export type TodayWidth = (typeof TODAY_WIDTHS)[number]
 export function isTodayWidth(v: unknown): v is TodayWidth {
   return (TODAY_WIDTHS as readonly unknown[]).includes(v)
 }
-/** All of it until the account's width is known, as the API reads one never set. */
-export const DEFAULT_TODAY_WIDTH: TodayWidth = 100
+/** Until the account's width is known, as for one never set. */
+export const DEFAULT_TODAY_WIDTH: TodayWidth = 75
 
 /**
  * Today's highlight (Settings › Labs, K363; named Today's border at first, K352, hence the key):

@@ -49,7 +49,7 @@ export type Settings = {
   uiSize?: number
   /** Settings › Labs › Wheel clicks to change tracker (K420); left out while unpicked (2, K436). */
   wheelClicks?: number
-  /** Settings › Labs › Width of Today (K440); left out while unpicked (100). */
+  /** Settings › Labs › Width of Today (K440); left out while unpicked (75). */
   todayWidth?: 50 | 75 | 100
 }
 

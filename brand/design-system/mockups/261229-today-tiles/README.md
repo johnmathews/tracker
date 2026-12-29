@@ -27,8 +27,8 @@ together in the screenshot - its organic and more like how something might be wr
 widths and heights are not evened out.
 
 The names are always above their rows, so Names beside | Names above leaves Labs. In its place John asked for
-"the max combined width of the today tiles (50%, 75% or 100% of the webapp total width)". It starts at 100%,
-as in the picture John picked.
+"the max combined width of the today tiles (50%, 75% or 100% of the webapp total width)". It starts at 75%,
+John's choice once it was built.
 
 ## Rounds
 

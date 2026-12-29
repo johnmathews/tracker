@@ -496,9 +496,9 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
   })
 
-  it('keeps todayWidth only as 50, 75 or 100, 100 by default (K440)', () => {
+  it('keeps todayWidth only as 50, 75 or 100, 75 by default (K440)', () => {
     expect(TODAY_WIDTHS).toEqual([50, 75, 100])
-    expect(DEFAULT_TODAY_WIDTH).toBe(100)
+    expect(DEFAULT_TODAY_WIDTH).toBe(75)
     for (const width of TODAY_WIDTHS) {
       expect(normalisePortableSettings({ ...base, todayWidth: width })).toEqual({
         ...base,

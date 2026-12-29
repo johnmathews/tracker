@@ -19,7 +19,8 @@ how something might be written onto a whiteboard".
 
 - Each tracker has a tile in both lists, its name always above its rows. Names beside and Names above left
   Labs the day they arrived.
-- Labs has Width of Today instead: 50%, 75% or 100% of the page. It starts at 100%, the picture John picked.
+- Labs has Width of Today instead: 50%, 75% or 100% of the page. It started at 100%, the picture John picked;
+  John set it to 75% the same day.
 - The setting is a new column (migration 39). `today_layout` stays, unused, so the API can be rolled back.
 
 ## 4. Worth knowing

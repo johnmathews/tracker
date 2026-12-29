@@ -735,9 +735,9 @@ describe('Width of Today in Labs (K440)', () => {
   const picked = () =>
     ['50%', '75%', '100%'].filter((n) => button(n).attributes('aria-pressed') === 'true')
 
-  it('has 100% chosen, with its hint, and sends nothing until a press', async () => {
+  it('has 75% chosen, with its hint, and sends nothing until a press', async () => {
     await openSettings({ tab: 'labs' })
-    expect(picked()).toEqual(['100%'])
+    expect(picked()).toEqual(['75%'])
     expect(doc().get('[data-testid="today-width-hint"]').text()).toBe(
       'The most of the page its tiles take. All of it on an upright phone.',
     )

@@ -697,7 +697,7 @@ MIGRATIONS = [
     ALTER TABLE settings ADD COLUMN today_layout TEXT;
     """,
     # How much of the page Today's tiles may take, saved with the account (the Labs tab, K440): 50,
-    # 75 or 100 percent. NULL is not set, as every account already here reads: the app uses 100. No
+    # 75 or 100 percent. NULL is not set, as every account already here reads: the app uses 75. No
     # CHECK, as the text sizes (step 32). Nothing reads step 38's `today_layout` any more; it stays,
     # so the code before this one can run again on the same database.
     """

@@ -1236,7 +1236,7 @@ listed in [api.md](api.md) §10):
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
   closing Settings applies a press still waiting, unless the account has changed. Labs' Wheel clicks
   to change tracker (K420) is at 2 (K436), saves each press, and stops at 1 and 6. Labs' Width of Today
-  (K440) has 100% chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
+  (K440) has 75% chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,
