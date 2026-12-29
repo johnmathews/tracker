@@ -19,6 +19,7 @@ from .config import DEFAULT_TIMEZONE
 from .db import need_transaction, reading, transaction
 from .item_sections import normalise_item_sections, with_old_keys
 from .programme import (
+    MAX_ACTIVITIES,
     MAX_SPAN,
     Activity,
     Programme,
@@ -44,6 +45,7 @@ from .programme_replay import (
     day_from_json,
     day_to_json,
     latest_day,
+    most_at_once,
     preview_change,
     replay,
     rev_of,
@@ -4165,6 +4167,8 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
         days = _unsealed(loaded, when)
         loaded = _with_days(loaded, days)
         rp = loaded.replay(until=when.today)
+        if most_at_once(rp) > MAX_ACTIVITIES:
+            return None
         weeks = _run_weeks(rp, when.today, ended_after=loaded.ended_after)
         return _FileRun(run, loaded.status(rp, when.today), days, weeks)
     except Exception as e:  # whatever a file holds, a run that doesn't read costs only itself

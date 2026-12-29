@@ -341,11 +341,11 @@ def test_a_chunked_body_over_the_limit_is_cut_off(agent: TestClient, token: str)
     assert r.status_code == 413
 
 
-def test_large_calls_are_handled_one_at_a_time(
+def test_calls_are_handled_one_at_a_time(
     agent: TestClient, writer: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """As REST's large bodies are, so the memory they take doesn't add up. A small call doesn't
-    wait for them."""
+    """As REST's large bodies and programmes are, so the memory they take doesn't add up. A small
+    call can ask for a long programme, so it waits as well."""
     running = 0
     most = {"large": 0, "small": 0}
 
@@ -385,7 +385,7 @@ def test_large_calls_are_handled_one_at_a_time(
             assert list(pool.map(send, [size] * 4)) == [200] * 4
     assert taken == 4
     assert most["large"] == 1
-    assert most["small"] > 1
+    assert most["small"] == 1
 
 
 @pytest.mark.parametrize("method", ["GET", "DELETE", "PUT", "HEAD"])

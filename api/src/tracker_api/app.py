@@ -8,7 +8,7 @@ import re
 import sqlite3
 from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
-from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager, suppress
 from functools import partial
 from typing import Annotated, Any
 from weakref import WeakValueDictionary
@@ -30,7 +30,7 @@ from .db import connect, transaction
 from .edits import new_id
 from .item_sections import item_sections_valid
 from .mail import Mailer, Message, ResendMailer, send_quietly
-from .mcp_server import MCP_PATH, build_mcp
+from .mcp_server import MCP_PATH, TrackerAccess, build_mcp
 from .programme import SCHEMA_PATH, ProgrammeError, ProgrammeInvalid
 from .validate import (
     ExportError,
@@ -105,15 +105,21 @@ def parsed_size(text: str, most: int) -> int:
     return size
 
 
-class LargeCalls:
-    """Takes a turn for an agent's large call. The SDK calls it once the token is checked and the
-    whole body has been read, so nobody holds the turn while sending one."""
+class AgentCalls:
+    """Takes the turns an agent's call needs: `turn` for a large body, then `working_out` for its
+    account. The SDK calls it once the token is checked and the whole body has been read, so nobody
+    holds a turn while sending one. An answer is one JSON message, made before any of it is sent,
+    and the turns go back then."""
 
     def __init__(
-        self, app: ASGIApp, turn: Callable[[int], AbstractAsyncContextManager[None]]
+        self,
+        app: ASGIApp,
+        turn: Callable[[int], AbstractAsyncContextManager[None]],
+        working_out: Callable[[int], AbstractAsyncContextManager[None]],
     ) -> None:
         self.app = app
         self.turn = turn
+        self.working_out = working_out
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         first: AsgiMessage | None = await receive()
@@ -125,9 +131,17 @@ class LargeCalls:
             message, first = first, None
             return message
 
+        async def answer(message: AsgiMessage) -> None:
+            await turns.aclose()
+            await send(message)
+
         assert first is not None
-        async with self.turn(len(first.get("body", b""))):
-            await self.app(scope, replay, send)
+        size, access = len(first.get("body", b"")), scope["user"].access_token
+        assert isinstance(access, TrackerAccess)
+        async with AsyncExitStack() as turns:
+            await turns.enter_async_context(self.turn(size))
+            await turns.enter_async_context(self.working_out(access.user.user_id))
+            await self.app(scope, replay, answer)
 
 
 def body_limit(path: str) -> int:
@@ -234,8 +248,8 @@ def create_app(
 
     one_large = asyncio.Semaphore(1)
     imports = asyncio.Semaphore(1)
-    charts = asyncio.Semaphore(1)
-    own_charts: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
+    one_sum = asyncio.Semaphore(1)
+    own_sums: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
     #: Each account's charts that wait or are being made.
     asked_charts: Counter[int] = Counter()
 
@@ -251,9 +265,18 @@ def create_app(
             gc.collect()
             yield
 
+    @asynccontextmanager
+    async def working_out(user_id: int) -> AsyncIterator[None]:
+        """Held while an answer is worked out that can take much memory: a programme's weeks, a
+        Work chart, an import. One at a time, and each account has one place in the queue. It is
+        always the last turn taken: a body has its own (`turn`), and is read before it."""
+        own = own_sums.setdefault(user_id, asyncio.Semaphore(1))
+        async with own, one_sum:
+            yield
+
     mcp = build_mcp(config, MAX_BODY)
     limiter = mcp.server.session_manager.asgi_app
-    limiter.app = LargeCalls(limiter.app, turn)
+    limiter.app = AgentCalls(limiter.app, turn, working_out)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
@@ -496,6 +519,14 @@ def create_app(
                 raise ApiError(413, "too-large")
             async with turn(len(text)):
                 yield text
+
+    async def sum_turn(user: User) -> AsyncIterator[None]:
+        async with working_out(user.id):
+            yield
+
+    # `working_out` for a whole route, given back once its answer is made and before it is sent.
+    # It comes after the route's body, so nobody holds it while sending one.
+    SumTurn = Annotated[None, Depends(sum_turn, scope="function")]
 
     # A write's body. `Body` needs a session, checked before any of the body is read. `OpenBody`
     # is for the writes anybody may send. "function" gives the turn back once the route returns,
@@ -814,8 +845,7 @@ def create_app(
             raise ApiError(503, "busy", {"Retry-After": "5"}, retryAfter=5)
         asked_charts[user.id] += 1
         try:
-            own = own_charts.setdefault(user.id, asyncio.Semaphore(1))
-            async with own, charts:
+            async with working_out(user.id):
                 return Response(await run_in_threadpool(make), media_type="application/json")
         finally:
             asked_charts[user.id] -= 1
@@ -949,7 +979,10 @@ def create_app(
 
     @app.post("/api/import")
     def import_(
-        text: Annotated[str, Depends(import_text, scope="function")], user: User, conn: Conn
+        text: Annotated[str, Depends(import_text, scope="function")],
+        user: User,
+        conn: Conn,
+        _: SumTurn,
     ) -> dict[str, Any]:
         try:
             # A file from before details had weeks puts a tracker's documents at this week when
@@ -1003,7 +1036,7 @@ def create_app(
         return {"errors": problems_json(data.programme_problems(body.get("doc")))}
 
     @app.post("/api/programmes/draft")
-    def draft_programme(body: Body, user: User) -> dict[str, Any]:
+    def draft_programme(body: Body, user: User, _: SumTurn) -> dict[str, Any]:
         """`{doc}` → `{errors, plan}`: validate's errors, and the weeks a start today would write
         at the document's own values, as the shared preview's `plan`. A cell over a week limit
         carries `limits`; any other problem makes `plan` null. Stores nothing (builder spec S1,
@@ -1058,7 +1091,9 @@ def create_app(
         return flag
 
     @app.post("/api/programmes/{programme_id}/preview")
-    def preview_programme(programme_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def preview_programme(
+        programme_id: str, body: Body, user: User, conn: Conn, _: SumTurn
+    ) -> dict[str, Any]:
         """`{params?, start?}` → what starting it would write, writing nothing: `{start, end,
         weeks, params, endsShort, grid}`. Problems as a start's."""
         found = data.preview_programme(
@@ -1074,7 +1109,9 @@ def create_app(
         return found
 
     @app.post("/api/programmes/{programme_id}/start", status_code=201)
-    def start_programme(programme_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def start_programme(
+        programme_id: str, body: Body, user: User, conn: Conn, _: SumTurn
+    ) -> dict[str, Any]:
         """`{params?, start?, name?}` → 201 `{tracker, run}`: a new tracker of the programme's
         kind, its run and every week written. The start is today or later (today without it),
         the name the programme's without one. Problems get 400 `invalid` with every one in
@@ -1095,7 +1132,7 @@ def create_app(
         return {"tracker": started.tracker, "run": started.run}
 
     @app.get("/api/runs/{tracker_id}")
-    def read_run(tracker_id: str, user: User, conn: Conn) -> dict[str, Any]:
+    def read_run(tracker_id: str, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """The run: its state, clocks, log, what ends short, and the grid. 404 for a tracker
         that isn't a programme tracker of the account."""
         found = data.read_run(conn, user.id, tracker_id, now())
@@ -1104,7 +1141,9 @@ def create_app(
         return found
 
     @app.post("/api/runs/{tracker_id}/changes")
-    def change_run(tracker_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def change_run(
+        tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn
+    ) -> dict[str, Any]:
         """`{change, from, reason?, preview?, rev?}` (§7.3). A preview (the default) writes
         nothing and returns `{preview: true, rev, change, cells, blocking, endsShort, undoes,
         deletes, grid}`. `preview: false` with the preview's `rev` applies it and returns
@@ -1132,7 +1171,7 @@ def create_app(
         return result
 
     @app.post("/api/runs/{tracker_id}/end")
-    def end_run(tracker_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def end_run(tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """End programme: `{from?, reason?}` → `{tracker, run}`. From today (the default) or a
         later day; the run's history stays. A second end gets 409 `ended`."""
         ended = data.end_run(
@@ -1143,7 +1182,9 @@ def create_app(
         return {"tracker": ended.tracker, "run": ended.run}
 
     @app.post("/api/runs/{tracker_id}/restart")
-    def restart_run(tracker_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def restart_run(
+        tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn
+    ) -> dict[str, Any]:
         """`{start?, name?, preview?, rev?}` (K164, K167). A preview (the default) writes nothing
         and returns `{preview: true, rev, restart}`. `preview: false` with the preview's `rev`
         starts the run again from week 1 as a new tracker, ends the old run from the new start
@@ -1179,7 +1220,9 @@ def create_app(
         return {"preview": False, "tracker": out.new.tracker, "run": out.new.run, "old": out.old}
 
     @app.post("/api/runs/{tracker_id}/reopen")
-    def reopen_run(tracker_id: str, body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def reopen_run(
+        tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn
+    ) -> dict[str, Any]:
         """`{from?, reason?, preview?, rev?}` (K165, K167). A preview (the default) writes nothing
         and returns `{preview: true, rev, reopen}`. `preview: false` with the preview's `rev`
         carries the run on from the day and returns `{preview: false, tracker, run}`. A run End
@@ -1233,7 +1276,7 @@ def create_app(
         return {"programme": found}
 
     @app.get("/api/shared-programmes/{shared_id}/preview")
-    def shared_preview(shared_id: str, user: User, conn: Conn) -> dict[str, Any]:
+    def shared_preview(shared_id: str, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """`{programme, plan}`: the shared programme with its document, and its plan as a
         start's preview at its own values from today (K173). Writes nothing; no owner (S2)."""
         found = data.preview_shared(conn, shared_id, when=now())

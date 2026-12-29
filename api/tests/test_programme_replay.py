@@ -31,6 +31,7 @@ from tracker_api.programme_replay import (
     confirm_token,
     day_from_json,
     day_to_json,
+    most_at_once,
     preview_change,
     replay,
     rev_of,
@@ -1296,6 +1297,15 @@ def test_a_run_already_over_30_activities_takes_every_other_change() -> None:
         assert check_change(run, [*log, pause, ended], body, from_date=on, today=on) == []
     for body in (new_activity(99), {"type": "undo", "change": 73}):
         assert len(check_change(run, [*log, ended], body, from_date=on, today=on)) == 1
+
+
+def test_most_at_once_counts_the_fullest_day() -> None:
+    run, on = plain_run(), d("2026-12-16")
+    have = len(run.programme.activities)
+    log = [change(1, on, new_activity(1)), change(2, d("2026-12-30"), new_activity(2))]
+    assert most_at_once(replay(run, log)) == have + 2
+    log.append(change(3, d("2026-12-23"), {"type": "end-activity", "activity": "x1"}))
+    assert most_at_once(replay(run, log)) == have + 1
 
 
 def test_a_run_has_at_most_200_activities_in_all() -> None:

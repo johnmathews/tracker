@@ -1450,6 +1450,11 @@ def _live(activities: Mapping[str, ActivityDay]) -> int:
     return sum(1 for act in activities.values() if act.state != "ended")
 
 
+def most_at_once(replay: Replay) -> int:
+    """The most activities a run holds that haven't ended, on any one of its days."""
+    return max((_live(day.activities) for week in replay.weeks for day in week.days), default=0)
+
+
 def _is_multiple(value: Decimal, step: Decimal) -> bool:
     return (value / step) == (value / step).to_integral_value()
 

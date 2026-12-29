@@ -6,7 +6,10 @@ import copy
 import gc
 import json
 import sqlite3
+import time
 import weakref
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -2233,6 +2236,15 @@ def log_row(seq: int, body: dict[str, Any], on: str, **extra: Any) -> dict[str, 
     return {**row, "reason": None, "undoneBy": None, **extra}
 
 
+def added(n: int) -> list[dict[str, Any]]:
+    """A log that adds `n` activities to the programme's own 5."""
+    new = {"name": "New", "sets": 3, "reps": 10, "target": 2}
+    return [
+        log_row(i, {"type": "add-activity", "activity": {**new, "key": f"x{i}"}}, NEXT_MONDAY)
+        for i in range(1, n + 1)
+    ]
+
+
 END = {"type": "end-programme"}
 REOPEN = {"type": "reopen-programme"}
 
@@ -2291,6 +2303,7 @@ REOPEN = {"type": "reopen-programme"}
             },
             id="an undo of a re-open",
         ),
+        pytest.param({"changes": added(26)}, id="31 activities on one day"),
     ],
 )
 def test_a_run_no_app_could_have_made_is_passed_over(
@@ -2338,6 +2351,7 @@ def test_a_run_no_app_could_have_made_is_passed_over(
             log_row(1, SQUAT_50, NEXT_MONDAY, undoneBy=2),
             log_row(2, {"type": "undo", "change": 1}, NEXT_MONDAY),
         ],
+        added(25),
     ],
 )
 def test_a_run_at_the_limits_of_the_app_comes_in(
@@ -2635,3 +2649,41 @@ def test_two_first_reads_of_the_day_seal_each_day_once(
     assert [day[0] for day in sealed(config)] == [
         (date.fromisoformat(THIS_WEEK) + timedelta(days=n)).isoformat() for n in range(9)
     ]
+
+
+def test_programmes_are_worked_out_one_request_at_a_time(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A long programme's answer takes much memory while it is made, so opening, changing and
+    previewing one, an import and a Work chart share one turn. Other requests don't wait."""
+    sign_up(client, config)
+    making: list[str] = []
+    most: list[int] = []
+
+    def slow(name: str) -> Callable[..., Any]:
+        def work(*_: Any, **__: Any) -> dict[str, Any]:
+            making.append(name)
+            most.append(len(making))
+            time.sleep(0.03)
+            making.remove(name)
+            return {}
+
+        return work
+
+    routes = {
+        "read_run": ("GET", "/api/runs/p1", None),
+        "change_run": ("POST", "/api/runs/p1/changes", {"change": {}, "from": "2026-12-16"}),
+        "tracker_work": ("GET", "/api/trackers/exercise/work", None),
+        "import_data": ("POST", "/api/import", {"format": "tracker-export", "version": 7}),
+    }
+    for name in routes:
+        monkeypatch.setattr(data, name, slow(name))
+    with ThreadPoolExecutor(12) as pool:
+        sent = [
+            pool.submit(client.request, method, path, json=body)
+            for method, path, body in list(routes.values()) * 3
+        ]
+        assert client.get("/api/trackers").status_code != 503
+        assert {f.result().status_code for f in sent} == {200}
+    assert len(most) == 12
+    assert max(most) == 1
