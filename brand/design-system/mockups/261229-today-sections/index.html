@@ -1,0 +1,46 @@
+<title>Today: the plan first, at full width</title>
+<meta name="claude:search" content="A design mockup for the Today screen of a weekly tracker app. Three ways to stack two full-width sections: what is planned for today, then what can be done any day this week. Live windows for a desktop, a laptop and a phone, in light and dark: press a box to mark it. Paper-like look with serif titles.">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="candidates.css"><link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1200px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  
+  .panes.wide { grid-template-columns: minmax(0, 1fr); }
+  .q { display: grid; gap: 8px; max-width: 70ch; border-top: 1px solid var(--ink); padding-top: 24px; } .q h2, .q p, .option h3 { margin: 0; }
+  .pane { padding: 12px; }
+</style>
+<main class="mockup-page">
+<header class="mockup-head"><p class="caption mockup-meta">Mockup, 29 December 2026. The activities are sample data.</p>
+<h1 class="title-1">Today: the plan first, at full width</h1>
+<p class="body">What is planned for today gets the full width. Any day this week is a full-width section below it. Both start and end on the same lines as a tracker’s week.</p>
+<p class="body">Every window is live: press a box to count a set, or a tracker’s name to go to it.</p>
+<p class="body"><a href="try.html">Try all three at full size</a>, with a switch between them and the two columns of now.</p></header>
+<section class="option" id="a" aria-labelledby="a-h"><div class="option-head"><h2 class="title-2" id="a-h">Two sections, the same rows</h2><span class="label option-tag">A</span></div><p class="body">Your layout, with every row as it is now.</p><p class="body">The two sections look equally important, and only the order says which comes first. It is also the longest of the three, so there is more to scroll past on the way to the first tracker.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide desktop window, tall enough to show it all</p><div data-win data-layout="A" data-w="1600" data-h="1290"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop window, 1280 × 800: scroll inside it</p><div data-win data-layout="A"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="A" data-shape="phone"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A phone</p><div data-win data-layout="A" data-shape="phone"></div></div></div></section>
+<section class="option" id="b" aria-labelledby="b-h"><div class="option-head"><h2 class="title-2" id="b-h">The plan leads, the rest is quieter</h2><span class="label option-tag">B</span></div><p class="body">The same two sections, with lower rows, smaller boxes and smaller names under Any day this week. Today’s plan is what you see first.</p><p class="body">It is shorter than A, and a box is still 44px to press.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide desktop window, tall enough to show it all</p><div data-win data-layout="B" data-w="1600" data-h="1160"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop window, 1280 × 800: scroll inside it</p><div data-win data-layout="B"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="B" data-shape="phone"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A phone</p><div data-win data-layout="B" data-shape="phone"></div></div></div></section>
+<section class="option" id="c" data-recommended aria-labelledby="c-h"><div class="option-head"><h2 class="title-2" id="c-h">Tracker names at the side</h2><span class="label option-tag">C</span></div><p class="body">Each tracker’s name stands to the left of its activities, in the same column as the names on a tracker’s week. The activities start nearer the middle, so “1 of 3 this week” is closer to its name.</p><p class="body">It is the shortest on a desktop. On a phone there is no room at the side, so C looks the same as A there.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide desktop window, tall enough to show it all</p><div data-win data-layout="C" data-w="1600" data-h="1010"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A laptop window, 1280 × 800: scroll inside it</p><div data-win data-layout="C"></div></div></div><div class="panes"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A phone</p><div data-win data-layout="C" data-shape="phone"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. A phone</p><div data-win data-layout="C" data-shape="phone"></div></div></div></section>
+</main>
+<script src="proto.js"></script>

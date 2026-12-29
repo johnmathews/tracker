@@ -1,0 +1,169 @@
+/* Every window is drawn at its real size and scaled to its column (proto.js). Sizes are the app's at
+   u = 1 on a laptop and n = 1 on a phone, measured from the running app. */
+.fit { position: relative; width: 100%; overflow: hidden; }
+.win { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.win * { box-sizing: border-box; }
+.win button { font: inherit; color: inherit; border: 0; background: transparent; padding: 0; cursor: pointer; }
+.win ul { list-style: none; margin: 0; padding: 0; }
+.win h3, .win h4, .win p { margin: 0; }
+.win svg { display: block; flex: none; }
+.win :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The band: Menu, the name, and the end */
+.band { position: absolute; inset: 0 0 auto 0; z-index: 2; display: grid; grid-template-columns: minmax(48px, 1fr) auto minmax(48px, 1fr); align-items: center; padding: 22px 15px 12px; background: var(--canvas); }
+.phone .band { padding: 14px 8px 8px 7px; grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr); }
+.win .ic { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-md); color: var(--ink-secondary); }
+.phone .ic { width: 44px; height: 44px; }
+.win .ic:hover { background: var(--tile); color: var(--ink); }
+.ic svg { width: 30px; height: 30px; }
+.phone .ic svg { width: 26px; height: 26px; }
+.win .nm { font: 600 40px/48px var(--font-serif); white-space: nowrap; }
+.win.phone .nm { font-size: 30px; line-height: 40px; }
+.end { justify-self: end; padding-right: 9px; }
+.roll { position: absolute; inset: 85px 0 44px 0; overflow: hidden; }
+.phone .roll { top: 70px; }
+.td-C .roll { top: 137px; }
+.phone.td-C .roll { top: 118px; }
+.track { height: 100%; transition: transform 260ms cubic-bezier(.2, .7, .2, 1); }
+.full .roll { overflow-y: auto; scroll-snap-type: y mandatory; }
+.scr { height: 100%; overflow-y: auto; padding: 0 24px 12px; scroll-snap-align: start; scroll-snap-stop: always; scrollbar-width: none; }
+.phone .scr { padding: 0 16px 12px; }
+@media (prefers-reduced-motion: reduce) { .track { transition: none; } }
+
+/* The accent on the name */
+.ttl { position: relative; display: inline-block; isolation: isolate; }
+.ac-line .ttl::after, .ac-tabs .ttl::after { content: ""; position: absolute; left: 0; right: 0; bottom: var(--candidate-line-drop); height: var(--candidate-line); border-radius: 2px; background: var(--accent); }
+.ac-marker .ttl::after { content: ""; position: absolute; z-index: -1; left: -8px; right: -10px; bottom: 5px; height: 15px; background: var(--accent); opacity: var(--candidate-marker-opacity); border-radius: 9px 4px 11px 3px / 6px 9px 5px 10px; transform: rotate(-.6deg); }
+.phone .ttl::after { bottom: -3px; }
+.phone.ac-marker .ttl::after { bottom: 4px; height: 12px; }
+
+/* The week */
+.gd, .gr { display: grid; grid-template-columns: 362px repeat(7, 1fr); align-items: center; }
+.gd { height: 101px; border-bottom: 1px solid var(--ink); padding-bottom: 12px; margin-bottom: 11px; }
+.dn { text-align: center; font-size: 27px; font-weight: 600; }
+.gr { height: 74px; border-bottom: 1px solid var(--line); }
+.gr .mk { justify-self: center; }
+.tn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.tn b { font-size: 24px; line-height: 29px; font-weight: 600; }
+.pl { font-size: 17px; line-height: 23px; color: var(--ink-secondary); word-spacing: .06em; }
+.phone .gd, .phone .gr { grid-template-columns: repeat(7, 1fr); }
+.phone .gd > :first-child { display: none; }
+.phone .gd { height: 74px; margin-bottom: 4px; }
+.phone .dn { font-size: 20px; }
+.phone .gr { height: 106px; align-content: center; row-gap: 4px; }
+.phone .gr .tn { grid-column: 1 / -1; }
+.phone .tn b { font-size: 20px; line-height: 26px; }
+.phone .pl { font-size: 18px; }
+.win .mk { display: grid; place-items: center; width: 62px; height: 62px; border-radius: var(--radius-md); touch-action: manipulation; }
+.phone .mk { width: 44px; height: 44px; }
+.mk svg { width: 66px; height: 66px; overflow: visible; }
+.phone .mk svg { width: 43px; height: 43px; }
+.mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75; }
+.mk .bx.rec { stroke: var(--recommended-violet); }
+.mk:hover .bx { stroke: var(--ink); }
+.mk .full { fill: var(--pen); }
+.mk .part { fill: var(--pen-partial); }
+.mk text { font: 700 14px var(--font-serif); fill: var(--canvas); text-anchor: middle; }
+
+/* Today: what is planned, and what any day will do */
+.lists { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 0 56px; padding-top: 16px; }
+.phone .lists, .panel .lists { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+.col { min-width: 0; }
+.ch { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ink); font-size: 18px; line-height: 24px; color: var(--ink-secondary); white-space: nowrap; }
+.tg { margin-top: 24px; }
+.win .tg h4 { font: 600 26px/34px var(--font-serif); margin-bottom: 4px; }
+.win.phone .tg h4 { font-size: 24px; line-height: 32px; }
+.tg h4 button { min-height: 34px; border-bottom: var(--candidate-line-small) solid var(--accent) !important; }
+.ac-marker .tg h4 button { border-bottom-color: transparent !important; background: linear-gradient(var(--accent), var(--accent)) 0 85% / 100% 9px no-repeat; }
+.tr { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; align-items: center; gap: 0 14px; min-height: 74px; border-bottom: 1px solid var(--line); }
+.phone .tr { grid-template-columns: 44px minmax(0, 1fr); min-height: 72px; padding: 6px 0; }
+.wk { font-size: 17px; line-height: 23px; color: var(--ink-secondary); white-space: nowrap; }
+.phone .wk { grid-column: 2; font-size: 16px; }
+.phone .tr .mk { grid-row: 1 / span 2; }
+.panel .tr { grid-template-columns: 54px minmax(0, 1fr); padding: 6px 0; }
+.panel .wk { grid-column: 2; }
+.panel .tr .mk { grid-row: 1 / span 2; width: 54px; height: 54px; }
+.panel .tr .mk svg { width: 54px; height: 54px; }
+.phone .panel .tr .mk svg { width: 43px; height: 43px; }
+
+/* B: the button and its panel */
+.win .tbtn { min-height: 48px; padding: 0 14px; border-radius: var(--radius-md); border: 1px solid var(--control-border); font: 600 18px/24px var(--font-sans); white-space: nowrap; }
+.win.phone .tbtn { min-height: 44px; padding: 0 9px; font-size: 16px; }
+.tbtn:hover { background: var(--tile) !important; }
+.panel { position: absolute; z-index: 6; inset: 0 0 0 auto; width: 480px; display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: var(--shadow-overlay); padding: 20px 12px 0 28px; }
+.phone .panel { width: 100%; padding: 12px 6px 0 16px; border: 0; }
+.win .p-body { overflow-y: auto; margin: 0; padding: 12px 16px 32px 0; align-content: start; flex: 1; min-height: 0; }
+.win.phone .p-body { padding-right: 10px; }
+
+/* C: the line under the name */
+.tl { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 4px 8px; margin-top: 8px; height: 44px; white-space: nowrap; }
+.tl-w { font-size: 18px; color: var(--ink-secondary); margin-right: 4px; }
+.win .tl button { min-height: 44px; padding: 0 12px; border-radius: var(--radius-md); font-size: 18px; font-weight: 600; }
+.win .tl button:hover, .win .tl button[aria-current] { background: var(--tile); }
+.tl u { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: var(--candidate-line-small); text-underline-offset: 5px; }
+.phone .tl { margin-top: 4px; gap: 2px; }
+.phone .tl-w, .win.phone .tl button { font-size: 16px; }
+.win.phone .tl button { padding: 0 8px; }
+
+/* C of the colours: tabs down the page's edge */
+.tabs-at { position: absolute; z-index: 3; right: 0; top: 50%; transform: translateY(-50%); }
+.tabs { display: grid; }
+.win .tabs button { display: flex; justify-content: flex-end; align-items: center; width: 28px; height: 76px; }
+.phone .tabs button { width: 24px !important; height: 60px !important; }
+.tabs i { width: 9px; height: 68px; border-radius: 5px 0 0 5px; background: var(--accent); }
+.phone .tabs i { width: 5px; height: 52px; }
+.tabs [aria-current] i { width: 20px; }
+.phone .tabs [aria-current] i { width: 11px; }
+
+/* The arrows between the screens */
+.cues { position: absolute; z-index: 3; left: 50%; bottom: 0; transform: translateX(-50%); display: flex; }
+.win .cue { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--radius-md); color: var(--ink-secondary); background: var(--canvas); }
+.win .cue:hover { background: var(--tile); color: var(--ink); }
+.cue svg { width: 24px; height: 24px; }
+
+/* Arrange trackers, with the colours */
+.scrim { position: absolute; z-index: 5; inset: 0; background: var(--scrim); opacity: .4; }
+.modal { position: absolute; z-index: 6; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 720px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-overlay); padding: 20px 20px 24px 32px; }
+.m-head { display: flex; align-items: center; justify-content: space-between; flex: none; }
+.win .m-head h3 { font: 600 27px/34px var(--font-sans); }
+.win .say { margin: 4px 0 16px; font-size: 18px; line-height: 26px; color: var(--ink-secondary); }
+.arr li { display: flex; align-items: center; gap: 8px; min-height: 80px; padding-right: 12px; border-bottom: 1px solid var(--line); }
+.arr li:last-child { border-bottom: 0; }
+.grip { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-left: -10px; color: var(--ink-secondary); }
+.grip svg { width: 24px; height: 24px; }
+.arr .t { flex: 1; min-width: 0; }
+.arr .n, .arr .c { display: block; font-size: 19px; line-height: 28px; font-weight: 600; }
+.arr .c { font-size: 16px; line-height: 22px; font-weight: 400; color: var(--ink-secondary); }
+.ttl2 { border-bottom: var(--candidate-line-small) solid var(--accent); }
+.ac-marker .ttl2 { border-color: transparent; background: linear-gradient(var(--accent), var(--accent)) 0 85% / 100% 8px no-repeat; }
+.sw { display: flex; }
+.win .sw button { display: grid; place-items: center; width: 40px; height: 44px; border-radius: var(--radius-md); }
+.sw i { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); }
+.sw i.none { border: 1.5px solid var(--control-border); background: linear-gradient(135deg, transparent 47%, var(--control-border) 47% 53%, transparent 53%); }
+.sw button:hover i { outline: 1.5px solid var(--control-border); outline-offset: 2px; }
+.sw [aria-checked="true"] i { outline: 2px solid var(--ink) !important; outline-offset: 3px; }
+.page { position: absolute; z-index: 6; inset: 0; background: var(--canvas); padding: 14px 16px; overflow: auto; }
+.win .p-back { display: inline-flex; align-items: center; gap: 8px; height: 44px; color: var(--ink-secondary); font: 600 16px/22px var(--font-sans); }
+.p-back svg { width: 20px; height: 20px; }
+.win .page h3 { font: 600 30px/38px var(--font-serif); text-align: center; margin: 8px 0; }
+.win .page .say { text-align: center; }
+.phone .arr li { flex-wrap: wrap; padding: 10px 0; gap: 0 8px; }
+.phone .sw { width: 100%; justify-content: space-between; }
+
+/* Now: two columns, as built. */
+.ly-now .lists { max-width: 1232px; margin: 0 auto; }
+/* A, B and C: one section over the other, each as wide as a tracker's week. */
+.laptop:not(.ly-now) .lists { grid-template-columns: minmax(0, 1fr); gap: var(--candidate-section-gap); }
+/* B: the second section is quieter: lower rows, smaller boxes and names. */
+.ly-B .rest .tr { min-height: var(--candidate-rest-row); }
+.laptop.ly-B .rest .tr { grid-template-columns: 62px minmax(0, 1fr) auto; }
+.win.ly-B .rest .mk { width: 44px; height: 44px; justify-self: center; }
+.ly-B .rest .mk svg { width: 43px; height: 43px; }
+.ly-B .rest .tn b { font-size: var(--candidate-rest-name); line-height: 26px; }
+.ly-B .rest .tg { margin-top: 16px; }
+.win.ly-B .rest .tg h4 { font-size: 20px; line-height: 28px; }
+.phone.ly-B .rest .tr { grid-template-columns: 44px minmax(0, 1fr); padding: 4px 0; }
+/* C: the tracker's name beside its activities, in the week's own name column. */
+.laptop.ly-C .tg { display: grid; grid-template-columns: 362px minmax(0, 1fr); margin-top: 0; border-bottom: 1px solid var(--line); }
+.win.laptop.ly-C .tg h4 { margin: 0; padding-top: 19px; }
+.laptop.ly-C .tr:last-child { border-bottom: 0; }
