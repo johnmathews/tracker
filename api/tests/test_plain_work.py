@@ -532,6 +532,7 @@ def test_a_waiting_chart_holds_no_worker_thread(
 
     monkeypatch.setattr(data, "tracker_work", stuck)
     monkeypatch.setattr(app, "MAX_PLACES", 50)
+    monkeypatch.setattr(app, "MAX_SUMS", 50)
     with ThreadPoolExecutor(60) as pool:
         charts = [pool.submit(client.get, "/api/trackers/exercise/work") for _ in range(50)]
         try:

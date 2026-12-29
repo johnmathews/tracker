@@ -10,7 +10,7 @@ import threading
 import time
 import weakref
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
@@ -2821,3 +2821,44 @@ def test_a_page_reads_its_data_while_somebody_elses_programme_is_worked_out(
             go.set()
         assert run.result().status_code == 200
     assert most == 1
+
+
+def test_waiting_answers_leave_room_for_other_requests(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """All accounts together wait for at most MAX_SUMS large answers and MAX_READS page loads,
+    fewer than the server takes, and neither uses up the other's places."""
+    assert app.MAX_SUMS + app.MAX_READS < 40  # api/Dockerfile's --limit-concurrency
+    accounts = []
+    for name in ("alice", "bob", "carol"):
+        client.cookies.clear()
+        sign_up(client, config, f"{name}@example.com")
+        accounts.append({"Cookie": f"{config.cookie_name}={client.cookies[config.cookie_name]}"})
+    client.cookies.clear()
+    alice, bob, carol = accounts
+    go = threading.Event()
+
+    def stuck(*_: Any, **__: Any) -> dict[str, Any]:
+        assert go.wait(20)
+        return {}
+
+    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(data, "state", stuck)
+    monkeypatch.setattr(app, "MAX_SUMS", 3)
+    monkeypatch.setattr(app, "MAX_READS", 2)
+
+    def refused(sent: list[Future[Any]], n: int) -> None:
+        got = [f.result() for f in islice(as_completed(sent, timeout=10), n)]
+        assert [r.status_code for r in got] == [503] * n
+
+    with ThreadPoolExecutor(12) as pool:
+        try:
+            runs = [pool.submit(client.get, "/api/runs/p1", headers=a) for a in (alice, bob) * 2]
+            refused(runs, 1)
+            pages = [pool.submit(client.get, "/api/state", headers=carol) for _ in range(3)]
+            refused(pages, 1)
+            assert client.get("/api/auth/me", headers=carol).status_code == 200
+        finally:
+            go.set()
+        assert sorted(f.result().status_code for f in runs) == [200] * 3 + [503]
+        assert sorted(f.result().status_code for f in pages) == [200] * 2 + [503]

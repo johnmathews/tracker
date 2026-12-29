@@ -197,11 +197,17 @@ AUTH_ANSWER: dict[auth.AuthCode, str] = {
 
 #: The most large answers one account waits for at once, the one being made included.
 MAX_PLACES = 5
+#: The most all accounts wait for together. The server takes 40 requests at once (api/Dockerfile),
+#: so the rest is for requests that take little. Page loads are counted apart: programmes that
+#: wait never keep a page from loading.
+MAX_SUMS = 20
+MAX_READS = 15
 
 
 class Busy(Exception):
-    """The account waits for MAX_PLACES large answers already. The 503 has no error code, which
-    the app reads as offline: it tries again by itself."""
+    """The account waits for MAX_PLACES large answers already, or everybody for MAX_SUMS or
+    MAX_READS. The 503 has no error code, which the app reads as offline: it tries again by
+    itself."""
 
 
 def busy_response() -> Response:
@@ -266,6 +272,8 @@ def create_app(
     own_places: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
     #: How many of its MAX_PLACES each account has taken.
     places: Counter[int] = Counter()
+    #: How many page loads (True) and other large answers (False) everybody has waiting.
+    waiting: Counter[bool] = Counter()
 
     @asynccontextmanager
     async def turn(size: int) -> AsyncIterator[None]:
@@ -280,20 +288,24 @@ def create_app(
             yield
 
     @asynccontextmanager
-    async def place(user_id: int) -> AsyncIterator[None]:
+    async def place(user_id: int, *, reads: bool = False) -> AsyncIterator[None]:
         """An account's place in the queue for an answer that can take much memory: a programme's
         weeks, a Work chart, an import, an account's whole data. Held until the answer is sent, so
-        an account has one such answer in memory at a time. Raises Busy past MAX_PLACES.
+        an account has one such answer in memory at a time. Raises Busy past MAX_PLACES, or past
+        everybody's MAX_SUMS, or MAX_READS for a page load (`reads`).
 
         The order is always `turn`, `place`, then `one_sum` or `one_read`, so no two requests wait
         for each other."""
-        if places[user_id] >= MAX_PLACES:
+        most = MAX_READS if reads else MAX_SUMS
+        if places[user_id] >= MAX_PLACES or waiting[reads] >= most:
             raise Busy
         places[user_id] += 1
+        waiting[reads] += 1
         try:
             async with own_places.setdefault(user_id, asyncio.Semaphore(1)):
                 yield
         finally:
+            waiting[reads] -= 1
             places[user_id] -= 1
             if not places[user_id]:
                 del places[user_id]
@@ -561,7 +573,11 @@ def create_app(
     # either while sending one. nginx reads an answer whole, so a slow reader holds neither.
     SumTurn = Annotated[None, Depends(sum_turn, scope="function")]
 
-    async def read_turn(_: Annotated[None, Depends(own_place)]) -> AsyncIterator[None]:
+    async def read_place(user: User) -> AsyncIterator[None]:
+        async with place(user.id, reads=True):
+            yield
+
+    async def read_turn(_: Annotated[None, Depends(read_place)]) -> AsyncIterator[None]:
         async with one_read:
             yield
 
