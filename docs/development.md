@@ -569,6 +569,12 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   it, on Labs; its edges stay put on every tab; Profile is a narrow dialog with focus in Your goals,
   Sign out's question opens over it, and Ask's "Add your goals" opens it over Ask; Settings opens
   offline before the account has loaded (F17); on a phone both stay pages with the way back by the tracker's name.
+- `position-dots.spec.ts`: the dots that show where you are (K443, K444). At six window sizes the row
+  has 24px targets clear of the name and the day names, with 24u of its own from 900px tall, and no
+  day or row moves as Edit plan opens and closes; scrolled inside a tall tracker the dots stay clear
+  of the stuck day names; the filled dot and the band's name change in the same frame, by a dot, the
+  wheel and an arrow; the keyboard; a column that takes no press on a phone and an iPad held
+  upright; none with one screen, on paper or on a phone on its side.
 - `current-tracker.spec.ts`: only the current tracker shows (K356, K357), every frame sampled in
   Chromium and WebKit. At rest only the tracker the band names shows, its copies too, and the
   others take no taps; through a pull, the wheel's second click, an arrow and a wrap at no frame are
@@ -954,7 +960,7 @@ listed in [api.md](api.md) §10):
   cell's other controls and Escape back to the link).
 - `src/components/ui/__tests__/`: one spec per primitive (AnswerProgress, BarAction, Banner,
   BrandMark, Button, ChangeSheet, Checkbox, Chip, ColourSwatches, ConfirmDialog, DayMark, DaysField, Dialog, FormatBar, FromDay, HistoryList, IconButton,
-  InlineMessage, Menu, NotesEditor, PageDialog, PageHead, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, ShortcutsDialog, SidePanel, Sidebar, Stepper, Switch,
+  InlineMessage, Menu, NotesEditor, PageDialog, PageHead, Popover, PositionDots, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, ShortcutsDialog, SidePanel, Sidebar, Stepper, Switch,
   Tabs, TextArea, TextField, TextLink, TitleField, Tooltip, Transcript, WorkChart), each checking its
   roles, accessible names, sizes, states and the role colours its card names. Examples: an
   IconButton renders nothing without a label, draws a toggle the same with `aria-pressed` true

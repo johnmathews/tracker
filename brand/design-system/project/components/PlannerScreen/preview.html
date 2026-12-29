@@ -504,8 +504,52 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .fs[data-bar='docked'] .head.band-line {
+      .fs[data-bar='docked'] :is(.head.band-line, .dots) {
         display: none;
+      }
+      /* Where you are (PositionDots card, K443): in the gap under the name. */
+      .fs .dots {
+        position: absolute;
+        z-index: 2;
+        top: calc(var(--u) * 90);
+        left: 50%;
+        display: flex;
+        transform: translate(-50%, -50%);
+      }
+      .fs .dots button {
+        display: grid;
+        place-items: center;
+        width: max(24px, calc(var(--u) * 28));
+        height: max(24px, calc(var(--u) * 24));
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+      }
+      .fs .dots i {
+        width: max(8px, calc(var(--u) * 10));
+        height: max(8px, calc(var(--u) * 10));
+        border: max(1.5px, calc(var(--u) * 1.5)) solid var(--ink);
+        border-radius: 50%;
+        background: var(--canvas);
+      }
+      .fs .dots [aria-current='true'] i {
+        background: var(--ink);
+      }
+      .fs[data-layout='narrow'] .dots {
+        top: 50%;
+        left: 0;
+        flex-direction: column;
+        transform: translateY(-50%);
+        pointer-events: none;
+      }
+      .fs[data-layout='narrow'] .dots button {
+        width: 16px;
+        height: 16px;
+      }
+      .fs[data-layout='narrow'] .dots i {
+        width: 8px;
+        height: 8px;
       }
       /* No line along the screen's top in Edit plan (K314): the bar says it is on. */
       .fs .bar .wordmark {
@@ -1491,9 +1535,18 @@
                 ? todayScreen
                 : narrowWeek
               : wideScreen
-          // No dots between the screens: the band names the tracker on show (K373), and the arrow at
-          // each screen's foot goes to the next.
-          state.el.innerHTML = `${bar(state)}<div class="scroller">${ORDER.map((s) => screen(state, s, state.rows[s])).join('')}</div><div class="side-wrap"></div>`
+          // The dots (PositionDots card, K443): under the name, or down the margin when folded. None
+          // on a short screen or in Edit plan. The arrow at each screen's foot goes to the next.
+          const dots = state.short
+            ? ''
+            : `<nav class="dots" aria-label="Trackers">${ORDER.map((s) => `<button type="button" data-dot="${s}" aria-label="${TITLES[s]}" title="${TITLES[s]}"><i></i></button>`).join('')}</nav>`
+          state.el.innerHTML = `${bar(state)}<div class="scroller">${ORDER.map((s) => screen(state, s, state.rows[s])).join('')}</div>${dots}<div class="side-wrap"></div>`
+          state.el.querySelectorAll('.dots button').forEach((b) =>
+            b.addEventListener('click', () => {
+              const sc = state.el.querySelector('.scroller')
+              sc.scrollTo({ top: ORDER.indexOf(b.dataset.dot) * sc.clientHeight, behavior: 'smooth' })
+            }),
+          )
           syncDots(state)
         }
 
@@ -1514,7 +1567,7 @@
           }
           state.el
             .querySelectorAll('.dots button')
-            .forEach((b) => b.setAttribute('aria-current', String(b.dataset.go === at)))
+            .forEach((b) => b.setAttribute('aria-current', String(b.dataset.dot === at)))
         }
 
         function mount(el, opts = {}) {

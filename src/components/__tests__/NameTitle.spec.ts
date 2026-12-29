@@ -98,6 +98,52 @@ afterEach(() => {
   history.replaceState(null, '', '/')
 })
 
+describe('The dots under the name (K443)', () => {
+  const MOUSE = '(hover: hover) and (pointer: fine)'
+  const dots = () => wrapper.findAll('[data-slot="position-dot"]')
+  const place = () => wrapper.get('[data-slot="position-dots"]').attributes('data-direction')
+
+  it('has Today and each tracker in order, and fills the one the band names', async () => {
+    screenIs(MOUSE)
+    await mountApp()
+    expect(dots().map((d) => d.attributes('aria-label'))).toEqual([
+      'Today',
+      'Strength',
+      'Cardio',
+      'Food',
+    ])
+    expect(place()).toBe('row')
+    const on = () => band().get('[data-slot="position-dot"][aria-current]').attributes('aria-label')
+    expect(on()).toBe('Strength')
+    showScreen('cardio')
+    await flushPromises()
+    expect(on()).toBe('Cardio')
+  })
+
+  it('only shows the position without a mouse, and down the margin when folded', async () => {
+    screenIs()
+    await mountApp()
+    expect(place()).toBe('row')
+    expect(dots().some((d) => d.element.tagName === 'BUTTON')).toBe(false)
+    wrapper.unmount()
+    screenIs(MOUSE, FOLDED)
+    await mountApp()
+    expect(place()).toBe('column')
+    expect(dots().some((d) => d.element.tagName === 'BUTTON')).toBe(false)
+  })
+
+  it('goes in Edit plan and on a short screen', async () => {
+    screenIs(MOUSE)
+    await mountApp()
+    await editPlan()
+    expect(dots()).toHaveLength(0)
+    wrapper.unmount()
+    screenIs(MOUSE, SHORT)
+    await mountApp()
+    expect(dots()).toHaveLength(0)
+  })
+})
+
 describe('The band names the tracker on show (K350, K373)', () => {
   it('names the tracker on show, after Menu in the markup, and keeps the week as its h1 for a screen reader', async () => {
     await mountApp()

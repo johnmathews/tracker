@@ -302,7 +302,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       on show's name,
 │                       centred on the page (`band-name`, `aria-hidden`, fitted by barReveal's
 │                       fitBandName), View current week after it, and nothing at its end
-│                       (K365, K368); Menu opens AppSidebar, the ui/sidebar drawer of the
+│                       (K365, K368); PositionDots under the name, or down the left margin
+│                       folded (K443, K444); Menu opens AppSidebar, the ui/sidebar drawer of the
 │                       tracker's actions, Manage trackers and the person's (K369, K372, K375, K376, K383; M or Q toggles it). Manage trackers is at one height on every screen (K441):
 │                       SidebarGroup's `rows` holds the first group's place at four items, and SidebarRest
 │                       makes up the items a screen leaves out further down. Its open state is shared in
@@ -1506,7 +1507,7 @@ component's own.
 | Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, ColourSwatches (`colour-swatches`, a row of measured colours with None first, K435), FromDay (`from-day`, the day a plan change counts from, K286), DaysField (`days-field`, an activity's recommended days, K417) |
 | Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319; wide for Settings and narrow for Profile, K339), ConfirmDialog with ConfirmHost, ShortcutsDialog (every keyboard shortcut, opened by ?, K383), Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312; `disabled` while the control shows its name, and TooltipGroup, one timer for the bar's or the band's icons, K336) |
 | Pages      | PageHead (`page-head`, the top line of every page but the week: Menu, the way back by name, the title, K397), Sidebar (`sidebar`, K369; `current`, the page on screen, K398) |
-| Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
+| Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), PositionDots (`position-dots`, a ring for each screen, the one on show filled, K443), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
 | Ask        | Transcript (the turns in rows, answers through `answer()` in `src/lib/markdown.ts`), AnswerProgress (main.css's `pen-write` keyframe), QuotaChip, SidePanel (S1), HistoryList                                                        |
@@ -1592,7 +1593,8 @@ turns on the `edit:` variant (K99): each section is at least the window less the
 height AppNavbar publishes as `--bar-height` from a ResizeObserver, with Edit plan's fixed rows
 from the top. Settings and an item's page are ordinary pages that scroll, so neither has either
 class. With it, each section is a screen (`SCREEN` in
-`src/lib/screens.ts`: the window's height less the fixed week's `--week-band`, a column that
+`src/lib/screens.ts`: the window's height less the fixed week's `--week-band`, which has 24u for
+the dots (`--week-dots-room`) in an unfolded window 900px tall or more, K444; a column that
 starts at the top with the arrow to the next screen at its foot (K114),
 and `data-planner-screen`) and its grid takes the height left (`SCREEN_GRID`). WeekHeader, before
 the sections, is the fixed week: `sticky` at the top on the canvas, so the screens move under it

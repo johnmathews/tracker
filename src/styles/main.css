@@ -90,8 +90,24 @@
   /* The week fixed above the planner's screens (K88): its line, the space above it and below it.
      Each screen fills the height the band leaves, starting --screen-gap-top under it. */
   --week-pad-bottom: calc(var(--u) * 12);
-  --week-band: calc(var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--week-pad-bottom) + 1px);
+  --week-band: calc(
+    var(--screen-pad-top) + var(--fs-title) * 1.1 + var(--week-pad-bottom) + 1px +
+      var(--week-dots-room)
+  );
   --screen-gap-top: calc(var(--u) * 12);
+  /* Where you are in the trackers (K443, mockup 261229-position-dots): a row of dots under the
+     band's name, its middle 10u under the band's hairline, in the gap over the day names (D), and
+     less on a small window, whose targets are 24px still and stop where the day names' start. In a
+     window 900px tall or more the band has 24u of its own for them (E, below). It is part of the
+     band's height, which Edit plan's bar takes too, so the days stay put as Edit plan opens though
+     it has no dots. */
+  --week-dots-room: 0px;
+  --week-dots-under: min(calc(var(--u) * 10), calc(var(--u) * 24 - 12px));
+  /* A dot, its line, the room each has along the row or column, and how deep a row's target is. */
+  --position-dot: max(8px, calc(var(--u) * 10));
+  --position-dot-line: max(1.5px, calc(var(--u) * 1.5));
+  --position-dot-step: max(24px, calc(var(--u) * 28));
+  --position-dot-target: max(24px, calc(var(--u) * 24));
   /* Edit plan's screens (W7, Q2 A): unfolded, the title line where the view has it, under a bar
      the band's height, the arrow back on it as in the view, so the grid stays put as Edit plan
      opens. Folded (below), 48px, the arrow back above the line, where the daily target can't
@@ -277,6 +293,16 @@
     --side-caption: max(14px, calc(var(--set-caption) * var(--side-share, 0.75)));
     --side-icon: max(20px, calc(max(22px, var(--u) * 26) * var(--side-share, 0.75)));
     --side-w: max(280px, calc(var(--u) * 300));
+  }
+}
+
+/* A tall window, unfolded (K443, E): the dots have a line of the band to themselves, midway
+   between the name and the hairline. 24u is a third of a row there. */
+@media screen and (orientation: landscape) and (width >= 760px) and (height >= 900px),
+  screen and (orientation: portrait) and (width >= 1000px) and (height >= 900px) {
+  :root {
+    --week-dots-room: calc(var(--u) * 24);
+    --week-dots-under: calc(var(--u) * -18);
   }
 }
 
@@ -515,6 +541,10 @@
     --screen-pad-bottom: 12px;
     --week-pad-bottom: 8px;
     --screen-gap-top: 10px;
+    /* The dots, down the margin (K443, A). */
+    --position-dot: 8px;
+    --position-dot-line: 1.5px;
+    --position-dot-step: 16px;
     --edit-screen-top: 48px;
     --edit-arrow-top: 2px;
     --fs-title: calc(var(--n) * 30);

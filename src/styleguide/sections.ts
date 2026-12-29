@@ -16,6 +16,7 @@ import SegmentedControlSection from './sections/SegmentedControlSection.vue'
 import DaysFieldSection from './sections/DaysFieldSection.vue'
 import RadioCardSection from './sections/RadioCardSection.vue'
 import ColourSwatchesSection from './sections/ColourSwatchesSection.vue'
+import PositionDotsSection from './sections/PositionDotsSection.vue'
 import SwitchSection from './sections/SwitchSection.vue'
 import CheckboxSection from './sections/CheckboxSection.vue'
 import StepperSection from './sections/StepperSection.vue'
@@ -203,6 +204,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A row of the system’s measured colours, None first and exactly one chosen, picked at once: each tracker’s on Customise trackers.',
     component: ColourSwatchesSection,
+  },
+  {
+    id: 'sg-position-dots',
+    title: 'PositionDots',
+    summary:
+      'Where you are in a list of screens: a ring for each, the one on show filled. Under the week’s title on a laptop, down the margin on a phone.',
+    component: PositionDotsSection,
   },
   {
     id: 'sg-switch',

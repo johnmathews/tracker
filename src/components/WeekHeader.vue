@@ -4,11 +4,14 @@ import { useEventListener, useWindowScroll } from '@vueuse/core'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekTitle } from '@/lib/dates'
+import { screenHeadingId } from '@/lib/screens'
 import { trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
+import { PositionDots } from '@/components/ui/position-dots'
 import { TooltipGroup } from '@/components/ui/tooltip'
 import { fitBandName } from '@/composables/barReveal'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { sprintToScreen } from '@/composables/screenSprint'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
 import AppSidebar from '@/components/AppSidebar.vue'
 import SidebarToggle from '@/components/SidebarToggle.vue'
@@ -45,6 +48,22 @@ const bandTint = computed(() => {
   const tracker = trackers.shown.find((t) => t.id === screen.value)
   return tracker && trackerTint(tracker)
 })
+
+/* ---- Where you are in the trackers (K443). ---- */
+
+/** A phone, a tablet held upright or a narrow window: the dots go down the margin. */
+const folded = useMediaQuery(
+  'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
+)
+/** A mouse or trackpad: a dot can be pressed. A finger's target would be too small. */
+const mouse = useMediaQuery('(hover: hover) and (pointer: fine)')
+/** Today while it shows, then each tracker. */
+const places = computed(() =>
+  trackers.screenIds.map((id) => ({ id, label: trackers.screenName(id) ?? '' })),
+)
+/** None with one screen, where there is no list to be lost in, nor in Edit plan or on a short screen. */
+const showDots = computed(() => nameBand.value && !store.configMode && places.value.length > 1)
+
 /** The band's own: one line, sticky at the top on the planner's screens, the week's h1 in it. */
 const BAND =
   'pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:h-(--week-band) full:border-b full:border-transparent full:bg-canvas full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:data-under:border-line motion-safe:full:transition-colors short:sr-only'
@@ -232,6 +251,21 @@ defineExpose({
              column keeps Menu's width, so the name stays centred (main.css, --band-side). -->
       </TooltipGroup>
     </template>
+    <!-- After the name, so the next Tab from it: under the name, or down the left margin folded. -->
+    <PositionDots
+      v-if="showDots"
+      label="Trackers"
+      :items="places"
+      :current="screen"
+      :direction="folded ? 'column' : 'row'"
+      :pressable="mouse && !folded"
+      :class="
+        folded
+          ? 'fixed top-1/2 left-0 w-(--screen-pad-x) -translate-y-1/2'
+          : 'absolute top-[calc(100%+var(--week-dots-under))] left-1/2 -translate-1/2'
+      "
+      @go="sprintToScreen(screenHeadingId($event))"
+    />
     <!-- The sidebar Menu opens, here, on Edit plan's line (K369) and on a short screen's title
          lines (K374). -->
     <AppSidebar />

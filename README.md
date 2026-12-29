@@ -17,6 +17,7 @@
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
   Cardio, Food, Mobility or Habits. The kind decides what an item records and how a day is marked.
+  A row of dots under the name shows which one you are on. On a laptop, a press on a dot goes there.
   **New tracker** in the sidebar makes another, which starts empty in the week on screen and shows
   last. In Edit plan a click on a tracker's name renames it. **Delete tracker** in the sidebar
   takes the tracker on screen off this week and every week after, after a confirmation; earlier
