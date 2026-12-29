@@ -1,7 +1,7 @@
 # 2026-12-29: Ask keeps its questions, and the tools say what is true
 
 > Purpose: what a review found in Ask and in the Claude connections, and what changed. The decisions are
-> K473 and K474.
+> K473 to K476.
 
 ## 1. What was wrong
 
@@ -21,6 +21,9 @@
 - One date, the person's, goes through the whole answer. A read tool over MCP takes the date once.
 - A week past the calendar's end is a refusal with a reason, and a full account says what frees space.
 - `docs/api.md`, `docs/mcp.md`, `docs/deployment.md` and the README say what the code does.
+
+- John chose three things: `save_programme` warns that it can replace a programme, the note about an unsaved
+  answer no longer claims the account is full, and the docs promise `before` and `after` only where they exist.
 
 ## 3. Tests for code that was already right
 

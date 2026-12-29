@@ -2208,3 +2208,5 @@ lose a question or an answer, and that long notes could stop a question being an
 | ---- | -------- | --- |
 | K473 | Ask's **Try again** puts the failed question back where it stood if the new try can't start, and a conversation deleted elsewhere sends it on to a new one. A lost connection to Claude reads as busy, and any other failure as an error, never as silence | A question the person typed is theirs until it is answered |
 | K474 | A tool result over 20 KB has its **notes** cut to the longest length that fits, and says so, before Claude is told to ask for less | "Ask for fewer weeks" can't help when one week's notes are too long |
+| K475 | `save_programme` has `destructiveHint` true, as `remove_item` has; `update_item` stays without it | Replacing a programme loses its old document. John chose it knowing an app may then ask before every save |
+| K476 | An answer that couldn't be saved says "This answer wasn’t saved. Your account may be full." | A save also fails for a conversation deleted elsewhere or a database fault, so "Your account is full" could be untrue |
