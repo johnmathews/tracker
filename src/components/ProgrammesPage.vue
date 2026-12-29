@@ -1,15 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  useId,
-  useTemplateRef,
-  watch,
-} from 'vue'
+import { computed, onMounted, ref, useId, useTemplateRef } from 'vue'
 import {
   Check,
   ChevronRight,
@@ -23,28 +13,11 @@ import {
   RefreshCw,
   Share,
   Trash2,
-  Upload,
 } from '@lucide/vue'
 import { useConfirm } from '@/composables/useConfirm'
-import { pickedText } from '@/lib/pickedFile'
-import { editProgrammeHref, NEW_PROGRAMME_HREF, programmeHref } from '@/lib/routes'
-import {
-  START_PREVIEW_DELAY,
-  dayText,
-  numberOf,
-  problemsLine,
-  runLine,
-  sentenceCase,
-  startLine,
-  type Problem,
-  type ProgrammeRecord,
-  type ProgrammeSummary,
-  type PublishPreview,
-  type SharedPreview,
-  type SharedSummary,
-  type StartPreview,
-} from '@/lib/programmes'
-import { COPIED_LABEL, SHARED_LEAD, copyQuestion, factsLine } from '@/lib/sharedLibrary'
+import { editProgrammeHref, programmeHref } from '@/lib/routes'
+import { runLine, type ProgrammeSummary, type PublishPreview } from '@/lib/programmes'
+import { COPIED_LABEL, SHARED_LEAD, factsLine } from '@/lib/sharedLibrary'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSessionStore } from '@/stores/session'
 import PublishDialog from '@/components/PublishDialog.vue'
@@ -55,9 +28,14 @@ import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Menu, MenuItem } from '@/components/ui/menu'
-import { ProgrammeGrid } from '@/components/ui/programme-grid'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { TextField } from '@/components/ui/text-field'
+import AddProgramme from '@/components/programmes/AddProgramme.vue'
+import StartProgramme from '@/components/programmes/StartProgramme.vue'
+import { META, NAME } from '@/components/programmes/styles'
+import { useProgrammeAdd } from '@/composables/programmeAdd'
+import { useProgrammeLanding } from '@/composables/programmeLanding'
+import { useProgrammeStart } from '@/composables/programmeStart'
+import { useReferenceLibrary } from '@/composables/referenceLibrary'
 
 const TABS = [
   ['running', 'Started'],
@@ -75,7 +53,7 @@ const session = useSessionStore()
 const { confirm } = useConfirm()
 const root = useTemplateRef<HTMLElement>('root')
 const heading = useTemplateRef<InstanceType<typeof AppPageHead>>('heading')
-const ids = { heading: useId(), json: useId(), jsonHint: useId(), errors: useId() }
+const headingId = useId()
 
 const tab = ref<Tab>('running')
 const openTab = computed({
@@ -100,104 +78,37 @@ const live = computed(() =>
 /** A line over the library: an action that failed, or a programme just added. */
 const libraryNote = ref<{ tone: 'error' | 'success'; text: string } | null>(null)
 
-// -- Preview and start, opened in place (K147) --
+const programmeStart = useProgrammeStart({
+  root,
+  failed: (message) =>
+    (libraryNote.value = message === null ? null : { tone: 'error', text: message }),
+})
+const { opened, open: openStart } = programmeStart
 
-const opened = ref<ProgrammeRecord | null>(null)
-const startForm = reactive({ name: '', start: '', params: {} as Record<string, string> })
-const startErrors = reactive<Record<string, string>>({})
-const startGeneral = ref<string[]>([])
-const startPreview = ref<StartPreview | null>(null)
-const starting = ref(false)
-let timer: ReturnType<typeof setTimeout> | undefined
-/** Each preview asked for; an answer to an older one is dropped. */
-let asked = 0
+const add = useProgrammeAdd({
+  added: (name) => {
+    tab.value = 'library'
+    libraryNote.value = { tone: 'success', text: `${name} is in the library.` }
+  },
+})
 
-const params = computed(() => Object.entries(opened.value?.doc.params ?? {}))
-
-function showStartProblems(problems: Problem[], message: string | null): void {
-  for (const key of Object.keys(startErrors)) delete startErrors[key]
-  startGeneral.value = message ? [message] : []
-  for (const p of problems) {
-    const at = p.path === 'name' || p.path === 'start' ? p.path : /^params\.(.+)$/.exec(p.path)?.[1]
-    if (at && !startErrors[at]) startErrors[at] = sentenceCase(p.message)
-    else startGeneral.value.push(sentenceCase(p.message))
-  }
-}
-
-function startBody() {
-  return {
-    start: startForm.start,
-    params: Object.fromEntries(Object.entries(startForm.params).map(([k, v]) => [k, numberOf(v)])),
-  }
-}
-
-/** The plan as the start would write it, from the server (P4), a moment after the fields change. */
-function schedulePreview(): void {
-  clearTimeout(timer)
-  timer = setTimeout(() => void previewNow(), START_PREVIEW_DELAY)
-}
-async function previewNow(): Promise<void> {
-  const programme = opened.value!
-  const mine = ++asked
-  const res = await store.previewStart(programme.id, startBody())
-  if (mine !== asked) return
-  if (res.ok) {
-    startPreview.value = res.data
-    showStartProblems([], null)
-  } else {
-    startPreview.value = null
-    showStartProblems(res.problems, res.message)
-  }
-}
-watch(startForm, schedulePreview)
-onBeforeUnmount(() => clearTimeout(timer))
-
-async function openStart(p: ProgrammeSummary): Promise<void> {
-  libraryNote.value = null
-  const read = await store.readProgramme(p.id)
-  if (!read.ok) {
-    libraryNote.value = { tone: 'error', text: read.message! }
-    return
-  }
-  opened.value = read.data
-  startForm.name = read.data.doc.name
-  startForm.start = store.today ?? ''
-  startForm.params = Object.fromEntries(
-    Object.entries(read.data.doc.params ?? {}).map(([k, param]) => [k, String(param.default)]),
-  )
-  startPreview.value = null
-  showStartProblems([], null)
-  schedulePreview()
-  await nextTick()
-  root.value!.querySelector<HTMLElement>('[data-testid="start-name"]')!.focus()
-}
-
-async function closeStart(): Promise<void> {
-  const id = opened.value!.id
-  clearTimeout(timer)
-  asked++
-  opened.value = null
-  await nextTick()
-  root
-    .value!.querySelector<HTMLElement>(
-      `[data-programme="${CSS.escape(id)}"] [data-testid="library-start"]`,
-    )!
-    .focus()
-}
-
-/** Start programme: the run starts, and its overview opens. */
-async function startProgramme(): Promise<void> {
-  if (starting.value) return
-  starting.value = true
-  const res = await store.start(opened.value!.id, { name: startForm.name, ...startBody() })
-  starting.value = false
-  if (!res.ok) {
-    showStartProblems(res.problems, res.message)
-    return
-  }
-  clearTimeout(timer)
-  location.hash = programmeHref(res.data.tracker.id)
-}
+const { landing, landOn } = useProgrammeLanding({
+  root,
+  // The copy lands in Library, so that tab opens (K177).
+  openLibrary: () => (tab.value = 'library'),
+})
+const {
+  referenceNote,
+  copied,
+  copyShared,
+  previewing,
+  previewOpen,
+  previewError,
+  previewBusy,
+  previewWarning,
+  openPreview,
+  copyFromPreview,
+} = useReferenceLibrary({ landOn })
 
 async function duplicate(p: ProgrammeSummary): Promise<void> {
   libraryNote.value = null
@@ -231,130 +142,6 @@ async function remove(p: ProgrammeSummary): Promise<void> {
         : '[data-testid="programmes-tab-library"]',
     )
     ?.focus()
-}
-
-// -- The shared library (K171, docs/specs/2026-11-19-shared-library.md §7) --
-
-/** Why a copy or a Preview on the Reference tab failed, said on that tab (K177). */
-const referenceNote = ref<string | null>(null)
-
-/** The shared programmes copied on this visit: each one's button reads Added to library (K172). */
-const copied = ref<ReadonlySet<string>>(new Set())
-
-/**
- * Copy to library: asks first, then makes a plain copy of the user's own (S4), listed first above
- * (K172). The row's button then reads Added to library. It still copies, after the question, which
- * now says the library already has one.
- */
-async function copyShared(p: SharedSummary): Promise<void> {
-  referenceNote.value = null
-  if (!(await confirm(copyQuestion(p.name, store.library ?? [])))) return
-  const res = await store.copyShared(p.id)
-  if (!res.ok) {
-    referenceNote.value = res.message!
-    return
-  }
-  await copiedNow(p.id, res.data.id)
-}
-
-/** The copy just made, landing in the library (K174): its row holds a tile, then lets it fade. */
-const landing = ref<{ id: string; settled: boolean } | null>(null)
-let landingTimers: ReturnType<typeof setTimeout>[] = []
-/** How long the tile holds, then how long it fades (K174, option A). */
-const LAND_HOLD = 1500
-const LAND_FADE = 600
-
-/**
- * A copy made: the row's button reads Added to library, and the page scrolls to the copy, first in
- * the library, with focus on its name (K174). A dialog that asked has already closed, and gives
- * focus back without scrolling, so the scroll isn't cut short.
- */
-async function copiedNow(sharedId: string, copyId: string): Promise<void> {
-  copied.value = new Set(copied.value).add(sharedId)
-  await landOn(copyId)
-}
-
-/**
- * Library opens and the row `copyId` lands there, first in the list (K174): a copy made here, or
- * a programme the builder just saved (the store's `landing`, W5 to W7).
- */
-async function landOn(copyId: string): Promise<void> {
-  // The copy lands in Library, so that tab opens (K177).
-  tab.value = 'library'
-  for (const t of landingTimers) clearTimeout(t)
-  landing.value = { id: copyId, settled: false }
-  await nextTick()
-  // After the dialog's own focus return, which waits a task.
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  const row = root.value?.querySelector<HTMLElement>(`[data-programme="${copyId}"]`)
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-  row?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-  row?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
-  landingTimers = [
-    setTimeout(() => {
-      if (landing.value?.id === copyId) landing.value = { id: copyId, settled: true }
-    }, LAND_HOLD),
-    setTimeout(() => {
-      if (landing.value?.id === copyId) landing.value = null
-    }, LAND_HOLD + LAND_FADE),
-  ]
-}
-
-// A save in the builder leaves the programme's id in the store; once the library has it, the row
-// lands, and the id is spent so a later visit doesn't land again.
-watch(
-  () => [store.landing, store.library] as const,
-  ([id, library]) => {
-    if (!id || !library) return
-    store.landing = null
-    void landOn(id)
-  },
-  { immediate: true },
-)
-onBeforeUnmount(() => {
-  for (const t of landingTimers) clearTimeout(t)
-})
-
-// -- Preview on a shared row (K173): a Dialog with the plan and the activities --
-
-/** The shared programme Preview opened, with the server's preview; shown while `previewOpen`. */
-const previewing = ref<SharedPreview | null>(null)
-const previewOpen = ref(false)
-const previewError = ref<string | null>(null)
-const previewBusy = ref(false)
-/** Said in the Dialog when the library already has a programme of that name (K172). */
-const previewWarning = computed(() => {
-  const p = previewing.value?.programme
-  if (!p) return null
-  const asked = copyQuestion(p.name, store.library ?? [])
-  return asked.message.startsWith('Your library') ? asked.message : null
-})
-
-async function openPreview(p: SharedSummary): Promise<void> {
-  referenceNote.value = null
-  const res = await store.previewShared(p.id)
-  if (!res.ok) {
-    referenceNote.value = res.message!
-    return
-  }
-  previewing.value = res.data
-  previewError.value = null
-  previewOpen.value = true
-}
-
-/** Copy to library from the Dialog: the Dialog was the look, so it copies without asking again. */
-async function copyFromPreview(): Promise<void> {
-  const p = previewing.value?.programme
-  if (!p || previewBusy.value) return
-  previewBusy.value = true
-  const res = await store.copyShared(p.id)
-  previewBusy.value = false
-  if (!res.ok) {
-    previewError.value = res.message!
-    return
-  }
-  previewOpen.value = false
-  await copiedNow(p.id, res.data.id)
 }
 
 /** The programme Publish opened, with the server's preview; the dialog shows while `publishOpen`. */
@@ -397,48 +184,6 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
   const res = await store.unpublish(p.shared!.id)
   if (!res.ok) libraryNote.value = { tone: 'error', text: res.message! }
 }
-
-// -- Add --
-
-const json = ref('')
-const addProblems = ref<Problem[]>([])
-const addMessage = ref<string | null>(null)
-const checking = ref(false)
-const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
-const hasProblems = computed(() => addProblems.value.length > 0 || addMessage.value !== null)
-
-/** Check and add (spec §3.4): every problem at once, with its path; the text stays as it was. */
-async function check(): Promise<void> {
-  if (checking.value) return
-  checking.value = true
-  const res = await store.addProgramme(json.value)
-  checking.value = false
-  if (!res.ok) {
-    addProblems.value = res.problems
-    addMessage.value = res.message
-    return
-  }
-  addProblems.value = []
-  addMessage.value = null
-  json.value = ''
-  tab.value = 'library'
-  libraryNote.value = { tone: 'success', text: `${res.data.name} is in the library.` }
-}
-
-async function onFile(ev: Event): Promise<void> {
-  const picked = await pickedText(ev)
-  if (picked === null) return
-  addProblems.value = []
-  addMessage.value = picked === 'failed' ? 'That file couldn’t be read.' : null
-  if (picked !== 'failed') json.value = picked.text
-}
-
-const LABEL = 'label text-(length:--set-label) leading-[1.3] text-ink'
-const HINT = 'caption text-(length:--set-caption) leading-[1.35] text-ink-secondary'
-const META = 'body text-(length:--set-text) leading-[1.45] text-ink-secondary'
-const NAME = 'text-(length:--page-name) leading-[1.3] font-semibold'
-const TWO =
-  'grid max-w-[820px] grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--u)*260)),1fr))] items-start gap-x-6 gap-y-5'
 </script>
 
 <!--
@@ -464,14 +209,14 @@ const TWO =
     data-testid="programmes-page"
     data-noprint
   >
-    <AppPageHead ref="heading" title="Programmes" :heading-id="ids.heading" />
+    <AppPageHead ref="heading" title="Programmes" :heading-id="headingId" />
 
     <InlineMessage v-if="store.loadFailure" tone="error" class="mt-4">{{
       store.loadFailure
     }}</InlineMessage>
 
     <Tabs v-model="openTab">
-      <TabsList :aria-labelledby="ids.heading" class="gap-x-[calc(var(--u)*32)]">
+      <TabsList :aria-labelledby="headingId" class="gap-x-[calc(var(--u)*32)]">
         <TabsTrigger
           v-for="[key, label] in TABS"
           :key="key"
@@ -558,7 +303,7 @@ const TWO =
               <div>
                 <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <h2
-                    :id="`${ids.heading}-${p.id}`"
+                    :id="`${headingId}-${p.id}`"
                     :class="NAME"
                     class="focus:outline-none"
                     tabindex="-1"
@@ -637,78 +382,7 @@ const TWO =
                   >
                 </Menu>
               </div>
-              <div
-                v-else
-                role="group"
-                :aria-labelledby="`${ids.heading}-${p.id}`"
-                class="-mx-4 flex min-w-0 flex-col gap-5 rounded-lg border-2 border-ink p-4 folded:-mx-2 folded:px-2 folded:py-3"
-                data-testid="programme-start"
-              >
-                <div :class="TWO">
-                  <TextField
-                    v-model="startForm.name"
-                    label="Name"
-                    hint="You can change it later."
-                    :error="startErrors.name"
-                    autocomplete="off"
-                    data-testid="start-name"
-                  />
-                  <TextField
-                    v-model="startForm.start"
-                    type="date"
-                    label="Start"
-                    :min="store.today ?? undefined"
-                    :hint="
-                      store.today
-                        ? `Today, ${dayText(store.today)}, or any later day. Week 1 starts on its Monday.`
-                        : 'Week 1 starts on its Monday.'
-                    "
-                    :error="startErrors.start"
-                    data-testid="start-date"
-                  />
-                  <TextField
-                    v-for="[key, param] in params"
-                    :key="key"
-                    v-model="startForm.params[key]"
-                    :label="`${param.label} in ${param.unit}`"
-                    :hint="`Default: ${param.default}.`"
-                    :error="startErrors[key]"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    data-testid="start-param"
-                    :data-param="key"
-                  />
-                </div>
-                <div class="flex min-w-0 flex-col gap-1" data-testid="start-preview">
-                  <h3 :class="LABEL">Preview</h3>
-                  <template v-if="startPreview">
-                    <p :class="META">{{ startLine(startPreview) }}</p>
-                    <ProgrammeGrid
-                      class="mt-2"
-                      :grid="startPreview.grid"
-                      :kind="opened.kind"
-                      mode="start"
-                      label="Preview"
-                    />
-                  </template>
-                </div>
-                <div v-if="startGeneral.length" class="flex flex-col gap-1">
-                  <InlineMessage v-for="line in startGeneral" :key="line" tone="error">{{
-                    line
-                  }}</InlineMessage>
-                </div>
-                <div class="flex flex-wrap justify-end gap-3 folded:[&>*]:flex-1">
-                  <Button data-testid="start-cancel" @click="closeStart">Cancel</Button>
-                  <Button
-                    variant="primary"
-                    :busy="starting"
-                    :disabled="store.offline"
-                    data-testid="start-confirm"
-                    @click="startProgramme"
-                    >Start programme</Button
-                  >
-                </div>
-              </div>
+              <StartProgramme v-else :start="programmeStart" :labelledby="`${headingId}-${p.id}`" />
             </li>
           </ul>
         </div>
@@ -767,78 +441,7 @@ const TWO =
       </TabsContent>
 
       <TabsContent value="add">
-        <div class="flex max-w-[820px] flex-col gap-5 pt-4" data-testid="programme-add">
-          <a
-            :href="NEW_PROGRAMME_HREF"
-            :class="buttonVariants({ variant: 'primary' })"
-            class="self-start folded:w-full"
-            data-slot="button"
-            data-testid="add-build"
-            >Build a programme</a
-          >
-          <hr class="border-line" />
-          <div class="flex flex-col gap-1">
-            <label :for="ids.json" :class="LABEL">Programme JSON</label>
-            <textarea
-              :id="ids.json"
-              v-model="json"
-              rows="7"
-              spellcheck="false"
-              class="block w-full min-w-0 resize-y overflow-x-auto rounded-sm border border-control-border bg-panel px-3.5 py-2.5 font-sans text-[max(16px,calc(var(--u)*17))] leading-[1.45] whitespace-pre text-ink hover:not-aria-invalid:border-ink aria-invalid:border-error-ink"
-              :aria-invalid="hasProblems ? 'true' : undefined"
-              :aria-describedby="hasProblems ? `${ids.jsonHint} ${ids.errors}` : ids.jsonHint"
-              data-testid="add-json"
-            />
-            <p :id="ids.jsonHint" :class="HINT">
-              Paste a programme in the tracker-programme/1 format, or choose a file.
-            </p>
-          </div>
-          <div
-            v-if="hasProblems"
-            :id="ids.errors"
-            class="flex flex-col gap-2"
-            data-testid="add-errors"
-          >
-            <InlineMessage tone="error">{{
-              addMessage ?? problemsLine(addProblems.length)
-            }}</InlineMessage>
-            <ul
-              v-if="addProblems.length"
-              class="flex flex-col gap-1.5 pl-6 text-(length:--set-caption) leading-[1.35] text-ink"
-            >
-              <li
-                v-for="p in addProblems"
-                :key="`${p.path}: ${p.message}`"
-                data-testid="add-error"
-                :data-path="p.path"
-              >
-                <span class="font-semibold wrap-anywhere">{{ p.path }}:</span> {{ p.message }}
-              </li>
-            </ul>
-          </div>
-          <div class="flex flex-wrap gap-3">
-            <Button data-testid="add-choose-file" @click="fileInput?.click()"
-              ><Upload :stroke-width="1.5" />Choose file</Button
-            >
-            <input
-              ref="fileInput"
-              type="file"
-              accept=".json,application/json"
-              class="hidden"
-              aria-label="Programme file"
-              data-testid="add-file"
-              @change="onFile"
-            />
-            <Button
-              variant="primary"
-              :busy="checking"
-              :disabled="store.offline"
-              data-testid="add-check"
-              @click="check"
-              >Check and add</Button
-            >
-          </div>
-        </div>
+        <AddProgramme :add="add" />
       </TabsContent>
     </Tabs>
     <PublishDialog
