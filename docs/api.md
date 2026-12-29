@@ -1197,8 +1197,8 @@ endpoints and limits are unchanged.
 | `set_rest_day`      | `rest`, `tracker` (`exercise`), `date` (today)                                                         | `idempotentHint`  |
 | `set_daily_targets` | `tracker` with `daily_target`; or `exercises_a_day`, `foods_a_day` (each left as it is when not given) | `idempotentHint`  |
 
-Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remove_item` has
-`destructiveHint` true.
+Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remove_item` and
+`save_programme`, which can replace a programme (K475), have `destructiveHint` true.
 
 - **The tracker is the user's own**, by id or name (`edits.find`), and its kind decides the item's
   fields and marks. A week the tracker doesn't show in is refused, naming `week` (`date` for
@@ -1367,7 +1367,7 @@ and browse and copy the shared library (§3.5).
 | `list_programmes`        | read  | none                                                                                       | `readOnlyHint`   |
 | `get_programme`          | read  | `programme` (a library id) or `tracker` (a programme tracker's id or name), one of the two | `readOnlyHint`   |
 | `list_shared_programmes` | read  | `programme` (a shared id, for one with its document; all of them without it)               | `readOnlyHint`   |
-| `save_programme`         | write | `doc`; `programme` and `rev` to replace one                                                | not idempotent   |
+| `save_programme`         | write | `doc`; `programme` and `rev` to replace one                                                | `destructiveHint` |
 | `copy_programme`         | write | `programme` (a shared id)                                                                  | not idempotent   |
 | `start_programme`        | write | `programme`, `start` (today), `params` (the defaults), `name` (the programme's)            | not idempotent   |
 | `change_programme`       | write | `tracker`, `change`, `from_date` (today), `reason`, `confirm` (false), `rev`               | `idempotentHint` |

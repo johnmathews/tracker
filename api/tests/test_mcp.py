@@ -761,7 +761,8 @@ WRITE_HINTS = {
     # Sets or clears one day: the same call again changes nothing more.
     "set_rest_day": {"destructiveHint": False, "idempotentHint": True},
     "set_daily_targets": {"destructiveHint": False, "idempotentHint": True},
-    "save_programme": {"destructiveHint": False, "idempotentHint": False},
+    # Adds a programme, or replaces one, whose old document is then gone.
+    "save_programme": {"destructiveHint": True, "idempotentHint": False},
     # Adds a library programme, as save_programme does: a second call adds a second copy.
     "copy_programme": {"destructiveHint": False, "idempotentHint": False},
     "start_programme": {"destructiveHint": False, "idempotentHint": False},

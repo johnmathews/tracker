@@ -588,9 +588,12 @@ With a write token or a Read and change connection, ask for a change:
 - "Start Beginner 5×5 next Monday with the squat at 50 kg."
 - "Pause the deadlift for two weeks: my back is sore." (The agent shows the preview first.)
 
-Every write tool returns what it changed as it was (`before`) and as it is now (`after`): a week's
-items with their notes in the current week, a day's mark, or each daily target it set. To undo a change, ask the agent
-to restore the `before` values, or edit the plan in the app. An `update_item` change is undone
+The item, mark, rest-day and daily-target tools return what they changed as it was (`before`) and as it
+is now (`after`): a week's items with their notes in the current week, a day's mark, whether a day was a
+rest day, or each daily target. To undo such a change, ask the agent to restore the `before` values, or
+edit the plan in the app. The programme tools return no `before`: `change_programme` and
+`end_programme` show a preview first, and an agent reads a programme with `get_programme` before
+`save_programme` replaces it. An `update_item` change is undone
 from the same day, its result's `from` (§1).
 
 ## 6. Troubleshooting

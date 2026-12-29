@@ -56,6 +56,10 @@ ADDING = ToolAnnotations(
 SETTING = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
 )
+#: Adds a programme, or replaces one, whose old document is then gone.
+REPLACING = ToolAnnotations(
+    read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
+)
 #: Removes an item. A second call is refused, since the item is gone.
 REMOVING = ToolAnnotations(
     read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False
@@ -1525,7 +1529,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         "sentence, so fix them all and send the whole document again. The result is the stored "
         "programme with its `id` and `rev`; `start_programme` starts it. Runs already started "
         "keep their own copy. Needs a write token.",
-        annotations=ADDING,
+        annotations=REPLACING,
     )
     def save_programme(
         doc: Annotated[
