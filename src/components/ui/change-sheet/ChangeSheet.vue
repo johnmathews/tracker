@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useId, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
 import { ChevronDown, ChevronLeft, Pencil, X } from '@lucide/vue'
 import {
   DialogClose,
@@ -18,7 +18,9 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { TextField } from '@/components/ui/text-field'
 import { TextLink } from '@/components/ui/text-link'
+import { usePreviewConfirm } from '@/composables/previewConfirm'
 import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
+import { HINT, LABEL, TWO } from './styles'
 import {
   FIELD_WORDS,
   barSentence,
@@ -33,7 +35,6 @@ import {
   madeOnText,
   optionLabel,
   programmeWeekOn,
-  sentenceCase,
   summarySentence,
   valueText,
   weekDates,
@@ -45,7 +46,6 @@ import {
   type ConfirmOutcome,
   type Field,
   type Outcome,
-  type Problem,
   type Run,
   type SheetStart,
 } from '@/lib/programmes'
@@ -79,19 +79,28 @@ const form = reactive({
   scope: props.start.scope,
   undo: props.start.undo,
 })
-const step = ref<1 | 2>(1)
-/** The server's preview, shown on step 2. */
-const shown = ref<ChangePreview | null>(null)
 /** The hand-edits this change drops too (spec §7.2): Drop it too, and Keep it. */
 const dropped = ref<Blocking[]>([])
-/** The plan changed since the preview: the fresh one shows, with a line saying so. */
-const stale = ref(false)
-const busy = ref<'preview' | 'confirm' | null>(null)
-/** The server's problems by field, and the rest, or why a request failed, as lines. */
-const errors = reactive<Record<string, string>>({})
-const general = ref<string[]>([])
-/** The request the shown preview is of: Confirm sends it again, with the preview's rev. */
-let previewed: ChangeRequest | null = null
+
+const root = useTemplateRef<HTMLElement>('root')
+const {
+  step,
+  shown,
+  stale,
+  busy,
+  errors,
+  general,
+  focus,
+  ask,
+  toPreview,
+  apply,
+  back: toChange,
+} = usePreviewConfirm<ChangeRequest, ChangePreview, Run>({
+  root,
+  preview: (request) => props.preview(request),
+  confirm: (request, rev) => props.confirm(request, rev),
+  field,
+})
 
 const names = computed(() =>
   Object.fromEntries(props.run.grid.activities.map((a) => [a.key, a.name])),
@@ -158,16 +167,6 @@ function field(path: string): string | null {
   return added ? `add-${added}` : null
 }
 
-function show(problems: Problem[], message: string | null): void {
-  for (const key of Object.keys(errors)) delete errors[key]
-  general.value = message ? [message] : []
-  for (const p of problems) {
-    const where = field(p.path)
-    if (where && !errors[where]) errors[where] = sentenceCase(p.message)
-    else general.value.push(sentenceCase(p.message))
-  }
-}
-
 function request(): ChangeRequest {
   return changeBody(form, {
     grid: props.run.grid,
@@ -178,89 +177,46 @@ function request(): ChangeRequest {
   })
 }
 
-const root = useTemplateRef<HTMLElement>('root')
-
 // With the keyboard up (K355), the card stays in the part of the screen that shows.
 const shows = useKeyboardViewport(
   () => open.value,
   () => root.value?.parentElement,
 )
-/** Focus the first of `selectors` the sheet has. */
-async function focus(...selectors: string[]): Promise<void> {
-  await nextTick()
-  for (const selector of selectors) {
-    const el = root.value?.querySelector<HTMLElement>(selector)
-    if (el) return el.focus()
-  }
-}
-
 /** Preview change: the server says what it does; nothing is written (spec P2). */
-async function previewChange(): Promise<void> {
-  if (busy.value) return
-  busy.value = 'preview'
-  const sent = request()
-  const res = await props.preview(sent)
-  busy.value = null
-  if (!res.ok) {
-    show(res.problems, res.message)
-    return
-  }
-  show([], null)
-  previewed = sent
-  shown.value = res.data
-  stale.value = false
-  step.value = 2
-  await focus('[data-testid="change-summary"]')
+function previewChange(): Promise<void> {
+  return toPreview(request(), '[data-testid="change-summary"]')
 }
 
 /** Drop it too, or Keep it: a fresh preview each time, focus staying on the hand-edit's button. */
 async function setDropped(blocking: Blocking, drop: boolean): Promise<void> {
   // Confirm waits too: it would send the preview from before this choice.
   if (busy.value) return
-  busy.value = 'preview'
   const before = dropped.value
   dropped.value = drop ? [...before, blocking] : before.filter((b) => b.change !== blocking.change)
-  const sent = request()
-  const res = await props.preview(sent)
-  busy.value = null
-  if (!res.ok) {
+  if (!(await ask(request()))) {
     dropped.value = before
-    show(res.problems, res.message)
     return
   }
-  show([], null)
-  previewed = sent
-  shown.value = res.data
   await focus(
     `[data-testid="${drop ? 'change-keep-hand-edit' : 'change-drop-hand-edit'}"][data-change="${blocking.change}"]`,
   )
 }
 
-/** Confirm change, from step 2 or from the plan's preview bar. */
+/** Confirm change, from step 2 or from the plan's preview bar, which the sheet comes back over. */
 async function confirmChange(): Promise<void> {
-  if (busy.value || !shown.value || !previewed) return
-  busy.value = 'confirm'
-  const res = await props.confirm(previewed, shown.value.rev)
-  busy.value = null
-  if (res.ok) {
+  const res = await apply()
+  if (!res) return
+  if (res.is === 'done') {
     emit('done', res.data)
     open.value = false
     return
   }
   step.value = 2
   open.value = true
-  if ('stale' in res) {
-    show([], null)
-    shown.value = res.stale
-    stale.value = true
-    return
-  }
-  show(res.problems, res.message)
 }
 
-async function back(): Promise<void> {
-  step.value = 1
-  await focus('[data-testid="change-value"]', '[data-testid="change-kind"]')
+function back(): Promise<void> {
+  return toChange('[data-testid="change-value"]', '[data-testid="change-kind"]')
 }
 
 function showInPlan(): void {
@@ -311,10 +267,6 @@ function onOpenAutoFocus(event: Event): void {
 }
 
 const ADD_FIELDS = computed<Field[]>(() => fieldsOf(props.run.kind))
-const LABEL = 'label text-(length:--set-label) leading-[1.3] text-ink'
-const HINT = 'caption text-(length:--set-caption) leading-[1.35] text-ink-secondary'
-const TWO =
-  'grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--u)*260)),1fr))] items-start gap-x-6 gap-y-5'
 </script>
 
 <!--

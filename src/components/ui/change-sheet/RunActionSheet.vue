@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, useId, useTemplateRef } from 'vue'
+import { computed, onMounted, reactive, useId, useTemplateRef } from 'vue'
 import { ChevronLeft, X } from '@lucide/vue'
 import {
   DialogClose,
@@ -15,8 +15,10 @@ import { cardInView, dialogPanelVariants, scrimVariants } from '@/components/ui/
 import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { TextField } from '@/components/ui/text-field'
+import { usePreviewConfirm } from '@/composables/previewConfirm'
 import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
-import { dayText, sentenceCase, type Outcome, type Problem, type Run } from '@/lib/programmes'
+import { HINT, LABEL, TWO } from './styles'
+import { dayText, type Outcome, type Run } from '@/lib/programmes'
 import {
   previewWords,
   type Confirmed,
@@ -47,6 +49,8 @@ const open = defineModel<boolean>('open', { required: true })
 
 const ids = { list: useId() }
 
+/** The fields the server can name in a problem; anything else goes over the actions. */
+const FIELDS = ['from', 'reason', 'name', 'start']
 /** Cancel the end has one step: its day can only be the end's own (K168). */
 const oneStep = props.action === 'cancel-end'
 const form = reactive({
@@ -55,17 +59,26 @@ const form = reactive({
   name: props.name,
   start: props.run.today,
 })
-const step = ref<1 | 2>(oneStep ? 2 : 1)
-/** The server's preview, shown on step 2. */
-const shown = ref<RunActionPreview | null>(null)
-/** The run changed since the preview: the fresh one shows, with a line saying so. */
-const stale = ref(false)
-const busy = ref<'preview' | 'confirm' | null>(null)
-/** The server's problems by field, and the rest, or why a request failed, as lines. */
-const errors = reactive<Record<string, string>>({})
-const general = ref<string[]>([])
-/** The body the shown preview is of: the confirm sends it again, with the preview's rev. */
-let previewed: RunActionBody | null = null
+
+const root = useTemplateRef<HTMLElement>('root')
+const {
+  step,
+  shown,
+  stale,
+  busy,
+  errors,
+  general,
+  focus,
+  toPreview,
+  apply,
+  back: toFields,
+} = usePreviewConfirm<RunActionBody, RunActionPreview, unknown>({
+  root,
+  preview: (body) => props.preview(body),
+  confirm: (body, rev) => props.confirm(body, rev),
+  field: (path) => (FIELDS.includes(path) && !oneStep ? path : null),
+  step: oneStep ? 2 : 1,
+})
 
 const title = computed(
   () =>
@@ -96,78 +109,29 @@ function body(): RunActionBody {
   return reason ? { from: form.from, reason } : { from: form.from }
 }
 
-/** The fields the server can name in a problem; anything else goes over the actions. */
-const FIELDS = ['from', 'reason', 'name', 'start']
-
-function show(problems: Problem[], message: string | null): void {
-  for (const key of Object.keys(errors)) delete errors[key]
-  general.value = message ? [message] : []
-  for (const p of problems) {
-    if (FIELDS.includes(p.path) && !errors[p.path] && !oneStep)
-      errors[p.path] = sentenceCase(p.message)
-    else general.value.push(sentenceCase(p.message))
-  }
-}
-
-const root = useTemplateRef<HTMLElement>('root')
-
 // With the keyboard up (K355), the card stays in the part of the screen that shows.
 const shows = useKeyboardViewport(
   () => open.value,
   () => root.value?.parentElement,
 )
-/** Focus the first of `selectors` the sheet has. */
-async function focus(...selectors: string[]): Promise<void> {
-  await nextTick()
-  for (const selector of selectors) {
-    const el = root.value?.querySelector<HTMLElement>(selector)
-    if (el) return el.focus()
-  }
-}
+const SUMMARY = '[data-testid="run-summary"]'
 
 /** Preview: the server says what the action does; nothing is written (P2). */
-async function previewAction(): Promise<void> {
-  if (busy.value) return
-  busy.value = 'preview'
-  const sent = body()
-  const res = await props.preview(sent)
-  busy.value = null
-  if (!res.ok) {
-    show(res.problems, res.message)
-    return
-  }
-  show([], null)
-  previewed = sent
-  shown.value = res.data
-  stale.value = false
-  step.value = 2
-  await focus('[data-testid="run-summary"]')
+function previewAction(): Promise<void> {
+  return toPreview(body(), SUMMARY)
 }
 
 /** The confirm: the action with the preview's rev. A stale rev shows the fresh preview. */
 async function confirmAction(): Promise<void> {
-  if (busy.value || !shown.value || !previewed) return
-  busy.value = 'confirm'
-  const res = await props.confirm(previewed, shown.value.rev)
-  busy.value = null
-  if (res.ok) {
+  const res = await apply()
+  if (res?.is === 'done') {
     emit('done', res.data)
     open.value = false
-    return
-  }
-  if ('stale' in res) {
-    show([], null)
-    shown.value = res.stale
-    stale.value = true
-    await focus('[data-testid="run-summary"]')
-    return
-  }
-  show(res.problems, res.message)
+  } else if (res?.is === 'stale') await focus(SUMMARY)
 }
 
-async function back(): Promise<void> {
-  step.value = 1
-  await focus('[data-testid="run-from"]', '[data-testid="run-name"]')
+function back(): Promise<void> {
+  return toFields('[data-testid="run-from"]', '[data-testid="run-name"]')
 }
 
 // Cancel the end asks for its preview as it opens: there is nothing to fill in first.
@@ -185,11 +149,6 @@ function onOpenAutoFocus(event: Event): void {
     '[data-testid="run-keep"]',
   )
 }
-
-const LABEL = 'label text-(length:--set-label) leading-[1.3] text-ink'
-const HINT = 'caption text-(length:--set-caption) leading-[1.35] text-ink-secondary'
-const TWO =
-  'grid grid-cols-[repeat(auto-fill,minmax(min(100%,calc(var(--u)*260)),1fr))] items-start gap-x-6 gap-y-5'
 </script>
 
 <!--
