@@ -468,9 +468,16 @@ export async function openApp(
         json: unconfirmed ? { username: 'alice', confirmed: false } : { username: 'alice' },
       })
     if (req.method() === 'GET' && path === '/state') return route.fulfill({ json: stateReply(s) })
-    // Settings are kept, as the API keeps them, so a reload reads them back.
+    // Settings are kept, as the API keeps them, so a reload reads them back. The app sends no daily
+    // target with them: each stays as its tracker has it.
     if (req.method() === 'PUT' && path === '/settings') {
-      s.settings = req.postDataJSON() as Settings
+      const target = (id: string, unset: number) =>
+        s.trackers.find((t) => t.id === id)?.dailyTarget ?? unset
+      s.settings = {
+        dailyPick: target('exercise', 3),
+        foodPick: target('diet', 2),
+        ...(req.postDataJSON() as Omit<Settings, 'dailyPick' | 'foodPick'>),
+      }
       return route.fulfill({ json: s.settings })
     }
     if (req.method() === 'GET' && path === '/auth/options')

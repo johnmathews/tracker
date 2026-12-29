@@ -21,7 +21,7 @@ function doc(): DOMWrapper<Element> {
 const NOW = new Date(2026, 10, 1, 9, 0)
 const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 /** A settings write: the arrangement always goes, `{}` for the default (K66). */
-const SENT = { ...PICKS, itemSections: {} }
+const SENT = { accent: PICKS.accent, itemSections: {} }
 const SAVED = { ...PICKS, goals: 'Ten pull-ups by March.', limits: 'Left knee: no jumping.' }
 
 let wrapper: VueWrapper

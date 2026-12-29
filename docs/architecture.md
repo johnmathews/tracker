@@ -2203,9 +2203,9 @@ in the outbox:
   patch that replaces a queued one keeps the flag;
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
   screen. The server keeps an earlier end, and so does the device;
-- `settings`: every setting at once, `PUT /api/settings`. `sendSettings` holds the list. The accent,
-  both daily picks (the `exercise` and `diet` trackers' targets, which the API keeps in step with
-  them) and the item pages' arrangement always go. Every other choice goes only once this device
+- `settings`: every setting at once, `PUT /api/settings`. `sendSettings` holds the list. The accent
+  and the item pages' arrangement always go. The two daily picks never do: a target goes as a
+  `tracker-patch`, with its revision, and the API keeps the setting in step. Every other choice goes only once this device
   knows it: it has read it from the server, or the person has set it here. A new setting follows
   that rule too. A body without a key keeps the saved value on the server, so an older tab can't reset a setting
   it doesn't have. After a read whose settings have no press animation, a pick this

@@ -995,8 +995,9 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /**
-   * The daily picks the settings carry, from the `exercise` and `diet` trackers (K123). Each has a
-   * target whatever is loaded: the kind's default stands in until the trackers are.
+   * The daily picks the cached and exported settings carry, from the `exercise` and `diet`
+   * trackers (K123). Each has a target whatever is loaded: the kind's default stands in until the
+   * trackers are.
    */
   function picks(): Pick<KnownSettings, 'dailyPick' | 'foodPick'> {
     return { dailyPick: trackers.dailyTarget('exercise')!, foodPick: trackers.dailyTarget('diet')! }
@@ -1477,12 +1478,12 @@ export const useSyncStore = defineStore('sync', () => {
     // key is missing (an older tab), so leaving it out could never reset it. Goals go only once
     // this tab has read them or the person set them: an absent key keeps the saved ones (F1).
     // Your limits (K107), Daily goal (K85), the week title (K132), the press animation (K206),
-    // the rest look and colour (K218) and the week view the same way. The daily picks are the `exercise`
-    // and `diet` trackers' targets, which the API keeps in step with them (K123): a missing
-    // `dailyPick` would reset the target.
+    // the rest look and colour (K218) and the week view the same way. The daily picks never go:
+    // they are the `exercise` and `diet` trackers' targets, a change to one is a tracker write of
+    // its own, and the API keeps the setting in step (K123). This tab's copy may be older than a
+    // target set on another device or by Claude, and sent here it would replace that one.
     const res = await call('PUT', '/settings', {
       accent: planner.accent,
-      ...picks(),
       itemSections: planner.itemSections,
       ...(planner.dailyGoalKnown ? { dailyGoal: planner.dailyGoal } : {}),
       ...(planner.weekTitleKnown ? { weekTitle: planner.weekTitle } : {}),

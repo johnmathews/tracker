@@ -7,8 +7,10 @@
 - **Two devices:** the app's read of the account, and the export, see the database at one moment. Before, a save from
   another device could land between a note and its revision, and the next edit here replaced that device's note
   with no conflict.
-- **Daily targets:** a settings change that leaves out a daily target no longer resets it to 3. The web app
-  still sends its own copy of the targets with every settings change. That half comes next, once this is live.
+- **Daily targets:** a settings change that leaves out a daily target no longer resets it to 3, and
+  the web app no longer sends them with one. Its copy could be older than a target set on another device or by
+  Claude, and changing any setting would put the old target back. The server's half went live first, because
+  the app relies on it.
 - **Programmes:** Undo after End activity brings back the notes, link and recommended days, also when the activity had no
   day yet. An activity added again after an undone add shows its new notes.
 - **Import:** a programme run in a file is checked the way the app checks its own, and its stored days count towards

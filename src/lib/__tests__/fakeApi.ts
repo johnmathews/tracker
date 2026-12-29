@@ -800,7 +800,8 @@ export class FakeApi {
     }
     if (path === '/ask' || path.startsWith('/ask/')) return this.routeAsk(a, method, path, body)
     if (method === 'PUT' && path === '/settings') {
-      // As the API: a client that sends no foodPick (K57), Daily goal (K85) or itemSections (K66) keeps the saved
+      const targetOf = (id: string) => a.trackers.find((t) => t.id === id)?.dailyTarget
+      // As the API: a client that sends no Daily goal (K85) or itemSections (K66) keeps the saved
       // one; an arrangement is normalised, and left out when every page has the default.
       // As the API: the account's todayFill (K353) is kept, stored and returned, when a body
       // leaves it out, though the app reads it nowhere since K363 (normalisePortableSettings
@@ -811,8 +812,9 @@ export class FakeApi {
       const nameTitle = typeof body.nameTitle === 'boolean' ? body.nameTitle : saved?.nameTitle
       a.settings = normalisePortableSettings({
         accent: String(body.accent),
-        dailyPick: Number(body.dailyPick),
-        foodPick: Number(body.foodPick ?? a.settings?.foodPick ?? 2),
+        // A daily target left out stays as its tracker has it, with or without settings saved.
+        dailyPick: Number(body.dailyPick ?? targetOf('exercise')),
+        foodPick: Number(body.foodPick ?? targetOf('diet')),
         // As the API: a client that sends no Daily goal keeps the saved one (K85).
         dailyGoal: typeof body.dailyGoal === 'boolean' ? body.dailyGoal : a.settings?.dailyGoal,
         // The week title the same way (K132).

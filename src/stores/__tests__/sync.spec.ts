@@ -255,14 +255,14 @@ describe('sync', () => {
     expect(cached().settings).toBeNull()
   })
 
-  it('sends the daily picks with the settings, from the first trackers (K123)', async () => {
+  it('leaves the daily targets out of a settings change, and caches them with it (K123)', async () => {
     const { planner, trackers } = await start(emptyState())
     trackers.setDailyTarget('exercise', 5)
     trackers.setDailyTarget('diet', 6)
     planner.setGoals('Run 5 km.')
     await settle()
     const put = api.calls.find((c) => c.path === '/settings')!
-    expect(put.body).toMatchObject({ dailyPick: 5, foodPick: 6, goals: 'Run 5 km.' })
+    expect(put.body).toEqual({ accent: '#30d158', goals: 'Run 5 km.', itemSections: {} })
     expect(api.accounts.get(USER)!.settings).toMatchObject({ dailyPick: 5, foodPick: 6 })
     expect(cached().settings).toEqual({
       accent: '#30d158',
@@ -270,6 +270,18 @@ describe('sync', () => {
       foodPick: 6,
       goals: 'Run 5 km.',
     })
+  })
+
+  it('keeps a daily target another device set when this one changes a setting', async () => {
+    const { planner, trackers, sync } = await start(emptyState())
+    // The phone, or Claude, sets it after this page's last read.
+    Object.assign(api.tracker(USER, 'exercise')!, { dailyTarget: 6, rev: 2 })
+    planner.setWeekTitle('number')
+    await settle()
+    expect(api.tracker(USER, 'exercise')).toMatchObject({ dailyTarget: 6, rev: 2 })
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ dailyPick: 6, weekTitle: 'number' })
+    await sync.refresh()
+    expect(trackers.dailyTarget('exercise')).toBe(6)
   })
 
   it('sends an item-page arrangement with the settings, and caches it (K66)', async () => {
@@ -284,7 +296,7 @@ describe('sync', () => {
     expect(api.calls.at(-1)).toMatchObject({
       method: 'PUT',
       path: '/settings',
-      body: { ...settings, itemSections: { strength: arranged } },
+      body: { accent: '#30d158', itemSections: { strength: arranged } },
     })
     expect(api.accounts.get(USER)!.settings).toEqual({
       ...settings,
@@ -299,7 +311,7 @@ describe('sync', () => {
       hidden: [],
     })
     await settle()
-    expect(api.calls.at(-1)).toMatchObject({ body: { ...settings, itemSections: {} } })
+    expect(api.calls.at(-1)).toMatchObject({ body: { accent: settings.accent, itemSections: {} } })
     expect(api.accounts.get(USER)!.settings).toEqual({ ...settings, goals: '', limits: '' })
     expect(cached().settings).toEqual(settings)
   })
@@ -710,7 +722,7 @@ describe('sync', () => {
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
       expect(api.calls.at(-1)!.body).toEqual({
-        ...PICKS,
+        accent: PICKS.accent,
         goals: 'Run 5 km by March.',
         itemSections: {},
       })
@@ -743,9 +755,10 @@ describe('sync', () => {
       // The next settings write still carries them.
       planner.setDailyGoal(false)
       await settle()
-      const sent = { ...PICKS, dailyPick: 5, dailyGoal: false, goals: 'Lose 3 kg.', limits: '' }
+      const sent = { accent: PICKS.accent, dailyGoal: false, goals: 'Lose 3 kg.', limits: '' }
       expect(api.calls.at(-1)!.body).toEqual({ ...sent, itemSections: {} })
-      expect(api.accounts.get(USER)!.settings).toEqual(sent)
+      // The target in the older tab's cache is that tab's to send.
+      expect(api.accounts.get(USER)!.settings).toEqual({ ...PICKS, ...sent })
     })
 
     it('never sends goals it has not read, when it starts from an older tab’s cache', async () => {
@@ -762,7 +775,7 @@ describe('sync', () => {
       api.offline = false
       await sync.refresh()
       const put = api.calls.find((c) => c.method === 'PUT' && c.path === '/settings')!
-      expect(put.body).toEqual({ ...PICKS, dailyGoal: false, itemSections: {} })
+      expect(put.body).toEqual({ accent: PICKS.accent, dailyGoal: false, itemSections: {} })
       const saved = { ...PICKS, dailyGoal: false, goals: 'Lose 3 kg.', limits: '' }
       expect(api.accounts.get(USER)!.settings).toEqual(saved)
       expect(planner.goals).toBe('Lose 3 kg.')
@@ -779,7 +792,7 @@ describe('sync', () => {
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
       expect(api.calls.at(-1)!.body).toEqual({
-        ...PICKS,
+        accent: PICKS.accent,
         limits: 'Left knee: no jumping.',
         itemSections: {},
       })
@@ -835,7 +848,7 @@ describe('sync', () => {
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
       expect(api.calls.at(-1)!.body).toEqual({
-        ...PICKS,
+        accent: PICKS.accent,
         pressAnimation: 'ripple',
         itemSections: {},
       })
@@ -849,7 +862,13 @@ describe('sync', () => {
       const { sync, planner } = await start()
       await settle()
       expect(api.calls.filter(PUT).map((c) => c.body)).toEqual([
-        { ...PICKS, pressAnimation: 'fireworks', goals: 'Run 5 km.', limits: '', itemSections: {} },
+        {
+          accent: PICKS.accent,
+          pressAnimation: 'fireworks',
+          goals: 'Run 5 km.',
+          limits: '',
+          itemSections: {},
+        },
       ])
       expect(api.accounts.get(USER)!.settings).toMatchObject({ pressAnimation: 'fireworks' })
       expect(planner.pressAnimation).toBe('fireworks')
@@ -914,12 +933,16 @@ describe('sync', () => {
       planner.setRestColour('blue')
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, restColour: 'blue', itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        restColour: 'blue',
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, restColour: 'blue' })
       planner.setRestLook('name')
       await settle()
       expect(api.calls.at(-1)!.body).toEqual({
-        ...PICKS,
+        accent: PICKS.accent,
         restLook: 'name',
         restColour: 'blue',
         itemSections: {},
@@ -1018,7 +1041,11 @@ describe('sync', () => {
       planner.setShadeWeeks(true)
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, shadeWeeks: true, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        shadeWeeks: true,
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, shadeWeeks: true })
       expect(api.accounts.get(USER)!.settings).toMatchObject({ shadeWeeks: true })
 
@@ -1058,7 +1085,11 @@ describe('sync', () => {
       planner.setIconNames(true)
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, iconNames: true, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        iconNames: true,
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, iconNames: true })
       expect(api.accounts.get(USER)!.settings).toMatchObject({ iconNames: true })
 
@@ -1096,10 +1127,14 @@ describe('sync', () => {
       const { sync, planner } = await start(emptyState())
       planner.setNameSize(80)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, nameSize: 80, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        nameSize: 80,
+        itemSections: {},
+      })
       planner.setSidebarSize(100)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, ...SIZES, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({ accent: PICKS.accent, ...SIZES, itemSections: {} })
       expect(cached().settings).toEqual({ ...PICKS, ...SIZES })
       sync.stop()
       localStorage.clear()
@@ -1131,7 +1166,11 @@ describe('sync', () => {
       const { sync, planner } = await start(emptyState())
       planner.setTodayWidth(50)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, todayWidth: 50, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        todayWidth: 50,
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, todayWidth: 50 })
       sync.stop()
       localStorage.clear()
@@ -1148,7 +1187,11 @@ describe('sync', () => {
       const { sync, planner } = await start(emptyState())
       planner.setWheelClicks(2)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, wheelClicks: 2, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        wheelClicks: 2,
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, wheelClicks: 2 })
       sync.stop()
       localStorage.clear()
@@ -1165,7 +1208,7 @@ describe('sync', () => {
       const { sync, planner } = await start(emptyState())
       planner.setUiSize(75)
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, uiSize: 75, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({ accent: PICKS.accent, uiSize: 75, itemSections: {} })
       expect(cached().settings).toEqual({ ...PICKS, uiSize: 75 })
       sync.stop()
       localStorage.clear()
@@ -1197,7 +1240,11 @@ describe('sync', () => {
       const { sync, planner } = await start(emptyState())
       planner.setGroupLayout('section')
       await settle()
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, groupLayout: 'section', itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        groupLayout: 'section',
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, groupLayout: 'section' })
       expect(api.accounts.get(USER)!.settings).toMatchObject({ groupLayout: 'section' })
       sync.stop()
@@ -1234,7 +1281,7 @@ describe('sync', () => {
       planner.setTodayBorder('pale-red')
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, ...HEADER, itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({ accent: PICKS.accent, ...HEADER, itemSections: {} })
       expect(cached().settings).toEqual({ ...PICKS, ...HEADER })
       expect(api.accounts.get(USER)!.settings).toMatchObject(HEADER)
 
@@ -1311,7 +1358,11 @@ describe('sync', () => {
       planner.setWeekView('last14')
       await settle()
       expect(api.paths('PUT')).toEqual(['PUT /settings'])
-      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, weekView: 'last14', itemSections: {} })
+      expect(api.calls.at(-1)!.body).toEqual({
+        accent: PICKS.accent,
+        weekView: 'last14',
+        itemSections: {},
+      })
       expect(cached().settings).toEqual({ ...PICKS, weekView: 'last14' })
       expect(api.accounts.get(USER)!.settings).toMatchObject({ weekView: 'last14' })
 
