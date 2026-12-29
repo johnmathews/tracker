@@ -1230,6 +1230,17 @@ def test_consistency(conn: sqlite3.Connection) -> None:
     assert insights.consistency(conn, uid, "exercise", 3, TODAY)["met_day_streak"] == 3
 
 
+def test_consistency_finishes_a_week_the_day_after_its_sunday(conn: sqlite3.Connection) -> None:
+    """On Sunday there is still a day to meet the goal on, so the week isn't counted yet."""
+    uid = add_user(conn)
+    plan = [{"id": "a", "name": "A", "reps": 1, "target": 2}]
+    load(conn, uid, exercise={"plans": {"2026-10-19": plan}, "log": {}})
+    on_sunday = insights.consistency(conn, uid, "exercise", 1, date(2026, 10, 25))
+    assert (on_sunday["finished_weeks"], on_sunday["goals"]) == (0, 0)
+    on_monday = insights.consistency(conn, uid, "exercise", 2, date(2026, 10, 26))
+    assert (on_monday["finished_weeks"], on_monday["goals"], on_monday["goals_met"]) == (1, 1, 0)
+
+
 def test_consistency_streaks_run_back_across_weeks(conn: sqlite3.Connection) -> None:
     uid = add_user(conn)
     plan = [{"id": "a", "name": "A", "reps": 1, "target": 1}]

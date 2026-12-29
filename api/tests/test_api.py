@@ -632,6 +632,9 @@ def test_ticks_keep_each_marks_drawing(client: TestClient, config: Config) -> No
         conn.close()
     # Day 0 ended on missed-hatch too.
     assert tuple(row) == (0b1000001, 0, 0b1000001, 0, 0b1000001)
+    # A plain mark over a hatched one of the same kind leaves no hatch behind.
+    for mark in ("great-hatch", "great"):
+        assert client.put(f"{url}/0", json={"mark": mark}).json()["days"][0] == mark
     for bad in ("great-zigzag", "solid", "Great-solid", "great-solid "):
         assert client.put(f"{url}/0", json={"mark": bad}).status_code == 400
 
@@ -2148,6 +2151,56 @@ def test_users_cannot_see_or_change_each_others_data(client: TestClient, config:
     }
 
 
+def test_one_accounts_writes_never_reach_another_with_the_same_ids(
+    client: TestClient, config: Config
+) -> None:
+    """Every first tracker and the sample items have the same ids in each account, so a write
+    that forgot whose row it changes would land in the other account's."""
+    before, after = "2026-10-12", "2026-10-26"
+    sign_up(client, config, "alice@example.com")
+    client.put("/api/settings", json={"accent": "#0a84ff", "dailyPick": 5, "foodPick": 4})
+    counted = {**PUSHUPS, "sets": 3}
+    client.put(f"/api/plans/exercise/{WEEK}", json={"items": [counted], "rev": 0})
+    client.put(f"/api/ticks/exercise/{WEEK}/pu/0", json={"mark": "partial-solid", "sets": 2})
+    for week in (before, WEEK, after):
+        r = client.put(
+            f"/api/details/exercise/pu/{week}",
+            json={"details": {"notes": f"Alice's {week}"}, "rev": 0},
+        )
+        assert r.status_code == 200, r.text
+    for day in (0, 1):
+        client.put(f"/api/rest/exercise/{WEEK}/{day}", json={"rest": True})
+    trackers, state = client.get("/api/trackers").json(), client.get("/api/state").json()
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        # Nothing planned here, so a count has nothing to count, in a week with a plan of Alice's
+        # and in one before it.
+        for week in (WEEK, before):
+            tick = bob.put(
+                f"/api/ticks/exercise/{week}/pu/1", json={"mark": "partial-solid", "sets": 2}
+            ).json()
+            assert tick["counts"] == [0] * 7, week
+        # A first note pins the week before it empty, not with Alice's.
+        r = bob.put(
+            f"/api/details/exercise/pu/{WEEK}",
+            json={"details": {"notes": "Bob's"}, "rev": 0, "pin": True},
+        )
+        assert {w: p["details"] for w, p in r.json()["pins"].items()} == {before: {}}
+        mine = bob.get("/api/trackers").json()["trackers"][0]
+        r = bob.patch(
+            "/api/trackers/exercise",
+            json={"rev": mine["rev"], "name": "Bob's", "dailyTarget": 2, "colour": "teal"},
+        )
+        assert r.status_code == 200, r.text
+        bob.put("/api/settings", json={"accent": "#bf5af2", "dailyPick": 3, "foodPick": 1})
+        # Two set, then one cleared, then the row gone: an insert, two updates and a delete.
+        for day, rest in ((0, True), (2, True), (0, False), (2, False)):
+            r = bob.put(f"/api/rest/exercise/{WEEK}/{day}", json={"rest": rest})
+            assert r.status_code == 200
+    assert client.get("/api/trackers").json() == trackers
+    assert client.get("/api/state").json() == state
+
+
 # --- import and export --------------------------------------------------------------------------
 
 
@@ -2508,6 +2561,20 @@ def test_import_keeps_a_marked_days_count_and_fills_empty_days(
     # The same file again changes nothing.
     assert post_import(client, counted_file(log, counts)).json()["ticks"] == 0
     assert client.get("/api/state").json()["sections"]["exercise"] == section
+
+
+def test_import_keeps_a_marked_days_drawing(client: TestClient, config: Config) -> None:
+    """The file's drawing goes with the file's mark, so it never lands on a day marked here."""
+    sign_up(client, config)
+    url = f"/api/ticks/exercise/{WEEK}/pu"
+    _ = None
+    for day, mark in enumerate(("great", "great-hatch", "great-solid")):
+        client.put(f"{url}/{day}", json={"mark": mark})
+    log = {WEEK: {"pu": ["great-hatch", "great-solid", "great-hatch", "great-hatch", _, _, _]}}
+    post_import(client, counted_file(log, {}))
+    assert client.get("/api/state").json()["exercise"]["log"][WEEK]["pu"] == [
+        "great", "great-hatch", "great-solid", "great-hatch", _, _, _
+    ]  # fmt: skip
 
 
 def test_import_keeps_a_count_only_on_an_item_that_counts_sets(

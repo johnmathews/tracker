@@ -387,6 +387,22 @@ def test_resume_at_the_paused_week_or_the_next(at: str, week: int) -> None:
     assert rp.day(d("2027-01-04")).activities["squat"].activity_week == week
 
 
+@pytest.mark.parametrize(("at", "week"), [("paused", 4), ("next", 5)])
+def test_a_paused_activity_keeps_its_week_when_the_programme_resumes(at: str, week: int) -> None:
+    """Resuming at the next week moves the programme on, and a paused activity with it, so a week
+    later the activity still comes back at the week after the last it ran."""
+    log = [
+        change(1, d("2026-12-14"), {"type": "pause-activity", "activity": "squat"}),
+        change(2, d("2026-12-16"), {"type": "pause-programme"}),
+        change(3, d("2027-01-04"), {"type": "resume-programme", "at": at}),
+        change(4, d("2027-01-11"), {"type": "resume-activity", "activity": "squat"}),
+    ]
+    day = replay(plain_run(), log).day(d("2027-01-11"))
+    assert day.programme_week == week + 1
+    assert (day.activities["squat"].state, day.activities["squat"].activity_week) == ("running", 4)
+    assert day.activities["bench"].activity_week == week + 1
+
+
 def test_resume_defaults_to_the_paused_week() -> None:
     log = [
         change(1, d("2026-12-16"), {"type": "pause-programme"}),
@@ -1120,6 +1136,58 @@ def test_undo_of_an_undo_or_an_undone_change_is_refused() -> None:
         str(e)
         for e in check_change(run, log, {"type": "undo", "change": 5}, from_date=TODAY, today=TODAY)
     ] == ["change: change 5 is already undone."]
+
+
+def test_undo_is_for_a_change_that_starts_today_or_later() -> None:
+    log = [change(1, TODAY, {"type": "pause-programme"})]
+    undo = {"type": "undo", "change": 1}
+    tomorrow = TODAY + timedelta(days=1)
+    assert check_change(plain_run(), log, undo, from_date=TODAY, today=TODAY) == []
+    assert [
+        str(e) for e in check_change(plain_run(), log, undo, from_date=tomorrow, today=tomorrow)
+    ] == ["change: change 1 started on Wed 16 Dec, before today, so it can't be undone."]
+
+
+def test_a_hand_edit_is_dropped_only_once() -> None:
+    """A change that dropped a hand-edit settles it: the next one neither names it again nor is
+    stopped by it."""
+    drop = ROW | {"value": 45, "dropHandEdits": [3]}
+    log = [*mockup_log(), change(5, d("2026-12-21"), drop)]
+    again = ROW | {"value": 50, "dropHandEdits": [3]}
+    day = d("2026-12-21")
+    assert [str(e) for e in check_change(mockup_run(), log, again, from_date=day, today=TODAY)] == [
+        "dropHandEdits[0]: change 3 isn't a hand-edit that still applies."
+    ]
+    preview = preview_change(
+        mockup_run(),
+        log,
+        ROW | {"value": 50},
+        from_date=day,
+        today=TODAY,
+        made_at=datetime(2026, 12, 16),
+    )
+    assert list(preview.blocking) == []
+    # A newer hand-edit of the same week stops it; the dropped one is still settled.
+    edit = {"type": "edit-week", "activity": "row", "week": 6, "field": "weight", "value": 35}
+    preview = preview_change(
+        mockup_run(),
+        [*log, change(6, day, edit)],
+        ROW | {"value": 50},
+        from_date=day,
+        today=TODAY,
+        made_at=datetime(2026, 12, 16),
+    )
+    assert [b.seq for b in preview.blocking] == [6]
+
+
+def test_a_change_during_an_open_pause_is_checked_for_the_weeks_after_it() -> None:
+    """With no day to resume on, the weeks still to come have no dates, and a value past the most
+    allowed there is refused all the same."""
+    log = [change(1, TODAY, {"type": "pause-programme"})]
+    body = {"type": "set-increase", "activity": "squat", "field": "weight", "add": 200}
+    errors = check_change(plain_run(), log, body, from_date=TODAY, today=TODAY)
+    assert [e.path for e in errors] == ["add"]
+    assert "The most is 500." in errors[0].message
 
 
 def test_go_to_week_while_paused_is_refused() -> None:
