@@ -4024,8 +4024,6 @@ def _import_programmes(
 
 #: No run is older than this: the app had no programmes before November 2026.
 FIRST_RUN = date(2026, 1, 1)
-#: How far ahead of today a file's run may start or change.
-RUN_AHEAD = timedelta(weeks=208)
 #: The changes a file's run may have, each hand-edit a change drops counted as one more.
 MAX_RUN_LOG = 2000
 
@@ -4080,7 +4078,7 @@ def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
     kind, its parameters fit, its changes are ones the app could have made, every sealed day
     reads, and its log replays. The replay comes last, on a run the checks before it keep to a few
     years."""
-    first, last = FIRST_RUN.isoformat(), (when.today + RUN_AHEAD).isoformat()
+    first, last = FIRST_RUN.isoformat(), latest_day(when.today).isoformat()
     log_rows = run["changes"]
     dates = [run["start"], *(c["from"] for c in log_rows), *(d["date"] for d in run["days"])]
     if not all(first <= day <= last for day in dates):

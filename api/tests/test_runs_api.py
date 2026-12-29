@@ -30,6 +30,11 @@ TODAY = "2026-10-23"
 THIS_WEEK = "2026-10-19"
 NEXT_MONDAY = "2026-10-26"
 SQUAT_50 = {"type": "set-value", "activity": "squat", "field": "weight", "value": 50}
+#: The day the import tests run on (`alices_run`), the last day a file's run may name then, and
+#: the day after that.
+IMPORT_DAY = "2026-10-28"
+LAST_DAY = programme_replay.latest_day(date.fromisoformat(IMPORT_DAY)).isoformat()
+TOO_FAR = (date.fromisoformat(LAST_DAY) + timedelta(days=1)).isoformat()
 #: The beginner programme's name, which the tracker takes.
 NAME = doc()["name"]
 
@@ -1938,8 +1943,8 @@ def alices_run(client: TestClient, config: Config, clock: Clock) -> dict[str, An
     """Alice's run, two days in, with a change, a late mark and two sealed days."""
     made = started(client, config)
     tracker = made["tracker"]["id"]
-    go_to(clock, "2026-10-28")
-    apply(client, tracker, SQUAT_50, "2026-10-28", reason="Felt easy")
+    go_to(clock, IMPORT_DAY)
+    apply(client, tracker, SQUAT_50, IMPORT_DAY, reason="Felt easy")
     tick(client, tracker, NEXT_MONDAY, "squat", 1, "great")
     client.get("/api/state")
     return made
@@ -2259,10 +2264,8 @@ REOPEN = {"type": "reopen-programme"}
             id="too many hand-edits dropped",
         ),
         pytest.param({"start": "2025-12-29"}, id="starts before any run could"),
-        pytest.param({"start": "2030-10-25"}, id="starts too far ahead"),
-        pytest.param(
-            {"changes": [log_row(1, SQUAT_50, "2030-10-25")]}, id="a change too far ahead"
-        ),
+        pytest.param({"start": TOO_FAR}, id="starts too far ahead"),
+        pytest.param({"changes": [log_row(1, SQUAT_50, TOO_FAR)]}, id="a change too far ahead"),
         pytest.param(
             {"changes": [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-10-28")]},
             id="re-opened before its end",
@@ -2326,6 +2329,7 @@ def test_a_run_no_app_could_have_made_is_passed_over(
         [log_row(1, {"type": "pause-programme", "weeks": 52}, NEXT_MONDAY)],
         [log_row(1, {"type": "pause-programme"}, NEXT_MONDAY)],
         [log_row(1, {"type": "go-to-week", "week": 8}, NEXT_MONDAY)],
+        [log_row(1, SQUAT_50, LAST_DAY)],
         [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-11-02")],
         [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-11-09")],
         [
