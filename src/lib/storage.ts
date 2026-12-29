@@ -346,11 +346,11 @@ export function isTextSize(v: unknown): v is number {
 /**
  * How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs,
  * K420): the edge push's size for a mouse (K345). The range is the API's MIN_WHEEL_CLICKS and
- * MAX_WHEEL_CLICKS. Three until the account's is known; it was four for everyone before K420.
+ * MAX_WHEEL_CLICKS. Two until the account's is known (K436); it was three from K420, four before.
  */
 export const MIN_WHEEL_CLICKS = 1
 export const MAX_WHEEL_CLICKS = 6
-export const DEFAULT_WHEEL_CLICKS = 3
+export const DEFAULT_WHEEL_CLICKS = 2
 export function isWheelClicks(v: unknown): v is number {
   return (
     Number.isInteger(v) && (v as number) >= MIN_WHEEL_CLICKS && (v as number) <= MAX_WHEEL_CLICKS

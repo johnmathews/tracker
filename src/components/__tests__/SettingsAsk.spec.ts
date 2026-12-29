@@ -727,19 +727,19 @@ describe('Wheel clicks to change tracker in Labs (K420)', () => {
   const shown = () => (clicks().get('input').element as HTMLInputElement).value
   const button = (name: string) => clicks().get(`button[aria-label="${name}"]`)
 
-  it('is at 3, with its hint, and sends nothing until a press', async () => {
+  it('is at 2 (K436), with its hint, and sends nothing until a press', async () => {
     await openSettings({ tab: 'labs' })
-    expect(shown()).toBe('3')
+    expect(shown()).toBe('2')
     expect(doc().get('[data-testid="wheel-clicks-hint"]').text()).toBe('For a mouse wheel only.')
     expect(puts()).toEqual([])
   })
 
   it('takes one click a press, saved with the account, and stops at 1 and 6', async () => {
     await openSettings({ tab: 'labs' })
-    await button('Fewer wheel clicks').trigger('click')
+    await button('More wheel clicks').trigger('click')
     await settle()
-    expect(shown()).toBe('2')
-    expect(puts().at(-1)).toMatchObject({ wheelClicks: 2 })
+    expect(shown()).toBe('3')
+    expect(puts().at(-1)).toMatchObject({ wheelClicks: 3 })
     for (let i = 0; i < 3; i++) await button('Fewer wheel clicks').trigger('click')
     expect(usePlannerStore().wheelClicks).toBe(1)
     for (let i = 0; i < 8; i++) await button('More wheel clicks').trigger('click')

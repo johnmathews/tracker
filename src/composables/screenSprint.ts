@@ -85,7 +85,7 @@ export function slideEase(k: number): number {
  * (K345, K421), as is any step in lines. John's mouse on a Mac sends one step a click, of 12px
  * or 13px unless it is turned hard, 33ms apart at the closest (fixtures/mouse-wheel.json). The
  * trackpad's steps come every 8ms; of the 1255 recorded, each of those 20ms or more after the last
- * was 4px or less (fixtures/trackpad-swipes.json).
+ * was 4px or less (fixtures/trackpad-swipes.json). A quick spin's clicks come closer still: spinClick.
  */
 export const CLICK_PX = 10
 export const CLICK_QUIET_MS = 25
@@ -94,6 +94,19 @@ export const CLICK_QUIET_MS = 25
  * same swipe right after it says so, and its pixels then count towards the swipe's push.
  */
 const SWIPE_START_PX = 50
+
+/**
+ * Whether a wheel step of `size` px, too soon after the last to be a click by CLICK_QUIET_MS, is the
+ * next click of a quick spin all the same (K437): exactly the last click's size, `notch`, or a whole
+ * number of them, sent as one step. John's mouse on Windows sends 80px a click, most of a spin's
+ * 13ms to 23ms apart (fixtures/mouse-wheel-windows.json), so those didn't count, and moving on took
+ * five or six. Only from a click of SWIPE_START_PX: no swipe of the trackpad's recording starts
+ * with one, and a swipe's steps change size as it goes.
+ */
+export function spinClick(size: number, notch: number): boolean {
+  const clicks = size / notch
+  return notch >= SWIPE_START_PX && clicks > 0.99 && Math.abs(clicks - Math.round(clicks)) < 0.01
+}
 
 /** How long the page must stay still before it counts as come to rest. */
 export const REST_MS = 120
@@ -1578,6 +1591,13 @@ export function useScreenSprint(
   let liftAt = -Infinity
   /** The push from an edge building now, and whether the gesture going on has arrived (K345). */
   const edge = new EdgePush()
+  /** The size of the last mouse wheel's click, while the steps since are clicks too, or 0 (K437). */
+  let notch = 0
+  /**
+   * Whether a mouse wheel's clicks moved on and the wheel hasn't paused since (K437): the rest of
+   * that turn is held, so a hard one moves one screen though its last clicks come after the sprint.
+   */
+  let spinning = false
   /** Which swipe each wheel step is part of (K95, K345). */
   const swipes = new SwipeWatch()
   /**
@@ -2049,7 +2069,8 @@ export function useScreenSprint(
     const px = wheelPixels(event)
     const size = Math.abs(px)
     if (swipes.next(size, now) || swipeWay === 0) swipeWay = way
-    const spent = spentOn === swipes.swipe
+    if (gap >= WHEEL_MS) spinning = false
+    const spent = spentOn === swipes.swipe || spinning
     if (way !== 0 && way === -swipeWay) {
       // A step back under SETTLE_PX of a swipe that has moved on, or is held at the edge it went
       // to: its finger settling as it lifts, held there. A bigger one turns the swipe round.
@@ -2071,6 +2092,7 @@ export function useScreenSprint(
       stopSprint()
       last = window.scrollY
       swipes.restart(now)
+      spinning = false
     }
     // A step the browser already sends uncancellable is its own (K108). Every other is cancelled,
     // so the next stays cancellable, and the script scrolls it, or holds it.
@@ -2081,9 +2103,11 @@ export function useScreenSprint(
     // A mouse wheel's click is a push of its own, so each click at an edge pushes; so does each
     // step of another swipe (EdgePush sees to both). A spin that scrolled the page is held at the
     // edge (K345): in lines its clicks still count, in pixels only once it has paused, a new swipe.
-    const click =
-      event.deltaMode === 1 ||
-      (size >= CLICK_PX && gap >= CLICK_QUIET_MS && !edge.holds(swipes.swipe))
+    // Clicks of a quick spin come closer than CLICK_QUIET_MS, each the size of the one before (K437).
+    const clicked = size >= CLICK_PX && (gap >= CLICK_QUIET_MS || spinClick(size, notch))
+    if (!clicked) notch = 0
+    else if (gap >= CLICK_QUIET_MS) notch = size
+    const click = event.deltaMode === 1 || (clicked && !edge.holds(swipes.swipe))
     const band = bandHeight()
     const screens = reach(band)
     const y = window.scrollY
@@ -2102,7 +2126,10 @@ export function useScreenSprint(
       const room = window.innerHeight - band
       const swipe = swipes.swipe
       const step = { screen: to.screen, way: down, size, click, swipe, now, room } as const
-      if (edge.push({ ...step, clicks: clicks.value })) moveOn(screens, to.screen, down)
+      if (edge.push({ ...step, clicks: clicks.value })) {
+        moveOn(screens, to.screen, down)
+        spinning = click
+      }
     }
   }
 

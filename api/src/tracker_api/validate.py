@@ -451,7 +451,7 @@ class Portable(TypedDict):
     #: in the text sizes' range. Left out where it isn't known: the app then uses 100.
     uiSize: NotRequired[int]
     #: How many clicks of a mouse wheel, at a tracker's edge, move on to the next (the Labs tab,
-    #: K420): a whole number, 1 to 6. Left out where it isn't known: the app then uses 3.
+    #: K420): a whole number, 1 to 6. Left out where it isn't known: the app then uses 2 (K436).
     wheelClicks: NotRequired[int]
     #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
     itemSections: NotRequired[ItemSections]

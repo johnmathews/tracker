@@ -677,7 +677,7 @@ MIGRATIONS = [
     """,
     # How many clicks of a mouse wheel, at a tracker's edge, move on to the next, saved with the
     # account (the Labs tab, K420). NULL is not set, as every account already here reads: the app
-    # uses 3. No CHECK, as the text sizes (step 32). It only adds a column, so older code reads the
+    # uses its own default (K436: 2). No CHECK, as the text sizes (step 32). It only adds a column, so older code reads the
     # table unchanged.
     """
     ALTER TABLE settings ADD COLUMN wheel_clicks INTEGER;

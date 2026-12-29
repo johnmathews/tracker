@@ -552,7 +552,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offline before the account has loaded (F17); on a phone both stay pages with the way back by the tracker's name.
 - `current-tracker.spec.ts`: only the current tracker shows (K356, K357), every frame sampled in
   Chromium and WebKit. At rest only the tracker the band names shows, its copies too, and the
-  others take no taps; through a pull, the wheel's third click, an arrow and a wrap at no frame are
+  others take no taps; through a pull, the wheel's second click, an arrow and a wrap at no frame are
   two trackers above opacity 0.5 or two rows of day names showing under the band; a pull swaps at
   the threshold with the finger down, back under it and again, a flick from its shorter distance,
   and never for a short pull; a pull's move on and an arrow's slide are eased in and out over half
@@ -569,11 +569,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   foot and its top, never rests showing part of both, and reaches Food (K38, K345); a rotation (and back, and a phone on
   its side) never leaves it resting across two screens (K40); a short trackpad fling reaches
   Cardio before the fling has ended (K45); each resting place is measured from the fixed week's foot
-  (K88). Edge push (K345, K420): a click past a tall tracker's foot rests at the foot; from there two
-  clicks hold and the third moves on, and a short tracker needs three too; Labs' Wheel clicks to
+  (K88). Edge push (K345, K420): a click past a tall tracker's foot rests at the foot; from there one
+  click holds and the second moves on, and a short tracker needs two too (K436); Labs' Wheel clicks to
   change tracker sets the count, kept over a reload; clicks of 13px count too (K421); a pause of more than
-  650ms between clicks, or a wheel turned back, starts the count again; three clicks move once and
-  six twice, a click made mid-sprint let go (K96); each push the same way moves one screen and
+  650ms between clicks, or a wheel turned back, starts the count again; two clicks move once and
+  four twice, a click made mid-sprint let go (K96); each push the same way moves one screen and
   keeps going round (K94); a push the other way at an end wraps back, never swallowed (K89, K92);
   and two swipes move twice, the second made while the first still coasts.
   In Edit plan each screen is at least the window less the bar, a mouse wheel's notches never rest

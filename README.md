@@ -156,7 +156,7 @@
   week, "Week 51 ⌄", which brings the week's arrows down, then the green tick, Save. The sidebar there
   is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
   every row is one height, two lines tall. Scrolling brings
-  each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: three clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
+  each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: two clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
   foot of a screen leads to the next one, and an arrow at the top back to the one before. The
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up
   past the first brings the last down from above. Held upright, a phone or an iPad folds the week: each row's name

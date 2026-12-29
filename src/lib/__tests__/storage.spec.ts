@@ -494,8 +494,8 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
   })
 
-  it('keeps wheelClicks only as a whole number from 1 to 6, three by default (K420)', () => {
-    expect([MIN_WHEEL_CLICKS, DEFAULT_WHEEL_CLICKS, MAX_WHEEL_CLICKS]).toEqual([1, 3, 6])
+  it('keeps wheelClicks only as a whole number from 1 to 6, two by default (K420, K436)', () => {
+    expect([MIN_WHEEL_CLICKS, DEFAULT_WHEEL_CLICKS, MAX_WHEEL_CLICKS]).toEqual([1, 2, 6])
     for (const clicks of [1, 2, 3, 4, 5, 6]) {
       expect(normalisePortableSettings({ ...base, wheelClicks: clicks })).toEqual({
         ...base,

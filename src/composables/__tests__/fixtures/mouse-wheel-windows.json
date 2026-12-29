@@ -1,0 +1,49 @@
+{
+  "source": "John's Windows desktop, Chrome 159 at devicePixelRatio 1.5625, a mouse whose wheel clicks, recorded 2026-12-29 on the Wheel test page (window 2752 x 1114px). Each step: t (ms, performance.now), dy (deltaY px, deltaMode 0): one step a click, two clicks once merged into one step of 160px. slow = 5 clicks; normal = 3 turns at the pace John changes tracker, 4 clicks each; fast = 3 quick spins.",
+  "trials": {
+    "slow": [
+      [39539.6, 80],
+      [39914.6, 80],
+      [40274.5, 80],
+      [40739.1, 80],
+      [41377, 80]
+    ],
+    "normal": [
+      [49506.8, 80],
+      [49679.6, 80],
+      [49762.2, 80],
+      [49957.7, 80],
+      [50872.2, 80],
+      [51007.2, 80],
+      [51126.8, 80],
+      [51291, 80],
+      [52238.5, 80],
+      [52304, 80],
+      [52395.3, 80],
+      [52572.1, 80]
+    ],
+    "fast": [
+      [56648.1, 80],
+      [56662.1, 80],
+      [56685.2, 80],
+      [56707.3, 80],
+      [56723.9, 80],
+      [56740.5, 80],
+      [56782.2, 80],
+      [56857.5, 80],
+      [57524.1, 80],
+      [57541.4, 80],
+      [57561.2, 80],
+      [57574.4, 80],
+      [57608, 80],
+      [57624.5, 80],
+      [58319.7, 80],
+      [58358.2, 80],
+      [58375.1, 80],
+      [58391.6, 80],
+      [58408.3, 80],
+      [58424.9, 160],
+      [58441.6, 80]
+    ]
+  }
+}

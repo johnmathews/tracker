@@ -2105,3 +2105,12 @@ how to say which is first, since the app opened on one they didn't want first.
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K431 | The sidebar's Manage trackers has **Arrange trackers** (key R), at `#/arrange-trackers`: the narrow dialog on a laptop, a page folded. It lists every tracker still running or to come, a programme's too, each moved by its grip or the keyboard, and each move is saved as the tracker is put down. The first is the one the app opens on, tagged "Opens first"; there is no other setting for it. Trackers that have ended go after the rest. A new tracker or programme still goes last. New tracker's list takes the same trackers, so it now shows running programmes. No API change | John's pick from mockup `261228-arrange-trackers`, A, over the trackers as the sidebar's first group, which made the menu scroll at four trackers. The app has always opened on the first tracker, so one order answers both questions |
+
+**A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
+for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
+recorded the wheel and tried several settings.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K436 | With a mouse, moving on from a tracker's edge takes **2** clicks of the wheel, not 3, for every account without a pick. A count set in Settings › Labs stays as it is. Amends K420 | On the test page John chose two clicks, with the same 650ms before a push is forgotten |
+| K437 | A quick spin's clicks count, however close together. After a wheel click of 50px or more, each step of exactly that size, or of a whole number of them sent as one, is a click too, with no wait of 25ms. Once clicks have moved on, the rest of that turn is held until the wheel pauses for 150ms or turns back. Amends K421 | In John's recording (`src/composables/__tests__/fixtures/mouse-wheel-windows.json`) the mouse sends 80px a click, and most of a quick spin's clicks come under 25ms apart. Those didn't count, and a spin took five or six clicks to move on. A trackpad's swipe never starts with a step that large in John's recording, so it is untouched. At two clicks, the hard push of seven in John's Mac recording went on two trackers, its last clicks coming after the 260ms slide, so the rest of a turn is held |

@@ -411,7 +411,7 @@ the settings.
 | `recommendedColour`, `recommendedColourKnown` | the sync store: server and per-user cache | Recommended days' colour (Settings › Labs, K416): `'violet'` by default and until the account's is read, or `none`, `orange`, `amber`, `ink`, `blue`, `dark-green` or `light-green`; sent only once known. App sets it on the root as `data-recommended-colour` |
 | `nameSize`, `nameSizeKnown`, `sidebarSize`, `sidebarSizeKnown` | the sync store: server and per-user cache | The activity names' and the sidebar's text on a laptop or desktop (Settings › Labs, K391): a whole percent of the size each had, 70 to 110, `90` and `75` by default and until the account's is read; each sent only once known. App sets them on the root as `--name-share` and `--side-share`, and main.css reads them |
 | `uiSize`, `uiSizeKnown` | the sync store: server and per-user cache | The whole interface's size on a laptop or desktop (Settings › Labs, K410): a whole percent, 70 to 110, `100` by default and until the account's is read; sent only once known. App sets it on the root as `--ui-share`, and main.css multiplies `--u` by it |
-| `wheelClicks`, `wheelClicksKnown` | the sync store: server and per-user cache | How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs, K420): a whole number, 1 to 6, `3` by default and until the account's is read; sent only once known. App passes it to `useScreenSprint` |
+| `wheelClicks`, `wheelClicksKnown` | the sync store: server and per-user cache | How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs, K420): a whole number, 1 to 6, `2` by default (K436) and until the account's is read; sent only once known. App passes it to `useScreenSprint` |
 | `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
@@ -991,7 +991,7 @@ highlight, K363) is kept only when it is `none` or one of the five colours; a fi
 leaves it unset, which reads as None, and any other value is left out. `nameSize` and `sidebarSize`
 (K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
 `uiSize` (Interface size, K410) is kept the same way; left out, it reads as 100. `wheelClicks` (K420)
-is kept only as a whole number from 1 to 6; left out, it reads as 3.
+is kept only as a whole number from 1 to 6; left out, it reads as 2 (K436).
 `groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
 leaves it unset, which reads as the name line. `recommendedColour` (Recommended days, K416) is kept
 only when it is `none` or one of the seven colours; a file without it leaves it unset, which reads
@@ -1592,12 +1592,15 @@ A wheel moves on by edge push (K345). A scroll inside a screen stops at its edge
 foot at the window's foot going down, its top under the band going up), and the rest of that
 gesture is held there: `EdgePush.arrive()` marks the swipe (`SwipeWatch`, below) that moved the
 page, and the rest of it, its momentum or a fast spin, is swallowed. Moving on takes a fresh push from the edge:
-as many clicks of a mouse wheel as Settings › Labs says (`wheelClicks`, 3 by default, K420), or
+as many clicks of a mouse wheel as Settings › Labs says (`wheelClicks`, 2 by default, K420, K436), or
 `EDGE_WHEEL_SHARE` (0.30) of the window under the band on a trackpad. `push()` adds each step and forgets the sum after `EDGE_RESET_MS` (650ms)
 without one, when the wheel turns back, or at another screen's edge. A mouse wheel's click (a step
 of `CLICK_PX`, 10px, or more after `CLICK_QUIET_MS`, 25ms, of quiet, or any step in lines) is a
 push of its own (K421). A click under 50px with the same swipe's next step right behind it was a
-trackpad swipe's first step, and counts as pixels. A spin that scrolled the page is still held. `SwipeWatch` tells a trackpad's new swipe from the rest of the last, by a rule
+trackpad swipe's first step, and counts as pixels. A quick spin's clicks come closer than 25ms: after
+a click of 50px or more, each step of exactly that size, or a whole number of them, is a click too
+(`spinClick`, K437). Once clicks have moved on, the rest of that turn is held until the wheel pauses
+for `WHEEL_MS` (150ms) or turns back. A spin that scrolled the page is still held. `SwipeWatch` tells a trackpad's new swipe from the rest of the last, by a rule
 fitted to a recording of a MacBook trackpad (`src/composables/__tests__/fixtures/
 trackpad-swipes.json`): a step after `SWIPE_GAP_MS` (90ms) of silence, or, once a swipe is
 `SWIPE_MIN_MS` (200ms) old, a rebuild of speed inside its coasting (two steps running at least

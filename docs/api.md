@@ -703,7 +703,7 @@ body with a value outside that range, or not a whole number, keeps the saved one
 `uiSize` is the Labs tab's Interface size (K410), the percent of its size the whole interface has on
 a laptop or desktop. It follows the same rules; left out, the app reads 100.
 `wheelClicks` is the Labs tab's Wheel clicks to change tracker (K420), a whole number from 1 to 6. It
-follows the same rules; left out, the app reads 3.
+follows the same rules; left out, the app reads 2 (K436).
 `groupLayout` is the Labs tab's Activity group (K407, K408): `"name"` puts an activity's group in
 brackets after its name on the activity page, and `"section"` gives it a Group section of its own.
 It is saved, left out, exported and imported as `sectionLook` is; left out, the app reads `"name"`.

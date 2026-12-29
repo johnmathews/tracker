@@ -366,21 +366,21 @@ describe('planner store', () => {
     ])
   })
 
-  it('has three wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420)', () => {
+  it('has two wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420, K436)', () => {
     const s = usePlannerStore()
-    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([3, false])
+    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([2, false])
     expect('wheelClicks' in s.portableSettings()).toBe(false)
-    s.setWheelClicks(2)
-    expect(s.savedSettings()).toMatchObject({ wheelClicks: 2 })
+    s.setWheelClicks(3)
+    expect(s.savedSettings()).toMatchObject({ wheelClicks: 3 })
     for (const other of [0, 7, 2.5, NaN]) s.setWheelClicks(other)
-    expect(s.wheelClicks).toBe(2)
+    expect(s.wheelClicks).toBe(3)
     // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
     s.adopt({ accent: '#30d158', goals: '', limits: '' })
-    expect(s.wheelClicks).toBe(2)
+    expect(s.wheelClicks).toBe(3)
     s.adopt({ accent: '#30d158', goals: '', limits: '', wheelClicks: 5 })
     expect(s.wheelClicks).toBe(5)
     s.clear()
-    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([3, false])
+    expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([2, false])
   })
 
   it('has the interface at 100% until the account’s size is known, sends only a known one, and takes none out of range (K410)', () => {
