@@ -63,6 +63,7 @@ from .validate import (
     DEFAULT_WEEK_VIEW,
     EXPORT_FORMAT,
     EXPORT_VERSION,
+    MAX_PLAN_ITEMS,
     MAX_REASON,
     MAX_TRACKER_NAME,
     MAX_TRACKERS,
@@ -86,6 +87,7 @@ from .validate import (
     PlanDays,
     PlanDaysByWeek,
     Plans,
+    PlanTooLong,
     Portable,
     ProgrammeFile,
     RestLog,
@@ -104,6 +106,7 @@ from .validate import (
     check_plan_days,
     day_items,
     days_to_masks,
+    default_items,
     details_fit,
     details_source,
     encode_details,
@@ -140,9 +143,9 @@ from .validate import (
     normalise_reason,
     pack_counts,
     parse_json,
+    plan_source,
     unpack_counts,
 )
-from .validate import week_items as shown_items
 from .work import plain_activities, plain_weeks, work_for_weeks, work_json
 
 log = logging.getLogger(__name__)
@@ -1012,6 +1015,10 @@ def put_plan_locked(
         if raw_days is not None:
             raw_days = keep_per_day(raw_days, shown_days, kept)
     items = normalise_kind_items(kind, raw_items)
+    if len(items) > MAX_PLAN_ITEMS:
+        shown, _ = _shown_plan(conn, user_id, section, kind, week)
+        if len(items) > len(shown):
+            raise PlanTooLong
     sent_days = None if raw_days is None else check_plan_days(kind, items, raw_days)
     encoded = json.dumps(items)
     row = conn.execute(
@@ -2908,7 +2915,7 @@ def tracker_work(
     conn: sqlite3.Connection, user_id: int, tracker_id: str, weeks: int, when: When
 ) -> dict[str, Any] | None:
     """A plain tracker's `work` over its last `weeks` weeks (work-charts spec §7, K289), as a
-    run's: each week reads the plan it shows (`week_items`, carried forward or the defaults) and
+    run's: each week reads the plan it shows (`plan_source`, carried forward or the defaults) and
     its own day values. None when the user has no such tracker; ProgrammeTracker for a programme
     tracker, whose run carries its work."""
     tracker = load_tracker(conn, user_id, tracker_id)
@@ -2920,10 +2927,15 @@ def tracker_work(
     plans = _load_plans(conn, user_id, tracker_id)
     log = load_log(conn, user_id, tracker_id)
     plan_days = load_plan_days(conn, user_id, tracker_id, kind, plans)
+    # A plan is read once, however many weeks it is carried to.
+    lists = {week: items[:MAX_PLAN_ITEMS] for week, items in plans.items()}
+    defaults = default_items(tracker_id)
     shown = [
         (
             monday,
-            shown_items(tracker_id, plans, monday.isoformat()),
+            defaults
+            if (source := plan_source(plans, monday.isoformat())) is None
+            else lists[source],
             plan_days.get(monday.isoformat(), {}),
         )
         for monday in _work_mondays(tracker, plans, log, weeks, when.today)

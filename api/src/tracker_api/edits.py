@@ -122,6 +122,7 @@ from .validate import (
     MarkKind,
     Measure,
     PlanDays,
+    PlanTooLong,
     Tracked,
     Tracker,
     Weekday,
@@ -606,6 +607,8 @@ def _put(
         )
     except QuotaExceeded:
         raise EditError("quota", account_full("changed")) from None
+    except PlanTooLong as e:
+        raise EditError("week", str(e)) from None
 
 
 def _shown(

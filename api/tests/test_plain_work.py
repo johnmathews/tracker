@@ -3,19 +3,24 @@ the plain plan and each day's own values, the measures, the total and what it le
 `GET /api/trackers/{tracker}/work`. A programme run's work, which must not change, is
 test_work.py's."""
 
+import threading
+import time
 from collections.abc import Mapping, Sequence
-from datetime import UTC, date, datetime
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from tracker_api import data, edits, work
 from tracker_api.config import Config
-from tracker_api.validate import CountLog, Item, Log, PlanDays, normalise_exercise
+from tracker_api.db import connect
+from tracker_api.validate import MAX_PLAN_ITEMS, CountLog, Item, Log, PlanDays, normalise_exercise
 from tracker_api.work import plain_activities, plain_values, plain_weeks, work_for_weeks
 
 from .conftest import Clock
-from .test_api import sign_up
+from .test_api import post_import, sign_up
 from .test_runs_api import started
 from .test_work import marks
 
@@ -408,3 +413,129 @@ def test_a_programme_tracker_is_refused(client: TestClient, config: Config) -> N
 def test_signed_out_is_refused(client: TestClient) -> None:
     r = client.get("/api/trackers/exercise/work")
     assert (r.status_code, r.json()["error"]) == (401, "auth")
+
+
+# --- its size (K465) ---------------------------------------------------------------------------
+
+
+def many(count: int, prefix: str = "i") -> list[Item]:
+    return [{**SQ, "id": f"{prefix}{n}", "name": f"Item {n}"} for n in range(count)]
+
+
+def test_a_week_holds_at_most_200_items(client: TestClient, config: Config, clock: Clock) -> None:
+    clock.now = int(datetime(2026, 12, 16, 12, tzinfo=UTC).timestamp())
+    sign_up(client, config)
+    url = f"/api/plans/exercise/{THIS}"
+    r = client.put(url, json={"items": many(MAX_PLAN_ITEMS + 1), "rev": 0})
+    assert (r.status_code, r.json()) == (400, {"error": "invalid"})
+    r = client.put(url, json={"items": many(MAX_PLAN_ITEMS), "rev": 0})
+    assert r.status_code == 200, r.text
+    conn = connect(config.db_path)
+    try:
+        uid = conn.execute("SELECT id FROM users").fetchone()[0]
+        with pytest.raises(edits.EditError, match="week: a week holds at most 200 items"):
+            edits.add_item(conn, config, uid, "exercise", THIS, {"name": "Dips"})
+    finally:
+        conn.close()
+
+
+def test_a_plan_already_over_200_can_be_saved_with_no_more_items(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock.now = int(datetime(2026, 12, 16, 12, tzinfo=UTC).timestamp())
+    sign_up(client, config)
+    with monkeypatch.context() as before:
+        before.setattr(data, "MAX_PLAN_ITEMS", 1000)
+        r = client.put(f"/api/plans/exercise/{LAST}", json={"items": many(203), "rev": 0})
+        assert r.status_code == 200
+    # It is copied to the next week, and shortened; it never grows, there or here.
+    url = f"/api/plans/exercise/{THIS}"
+    assert client.put(url, json={"items": many(204), "rev": 0}).status_code == 400
+    assert client.put(url, json={"items": many(203), "rev": 0}).status_code == 200
+    assert client.put(url, json={"items": many(202), "rev": 1}).status_code == 200
+    assert client.put(url, json={"items": many(203), "rev": 2}).status_code == 400
+    # Its chart reads the first 200, and an export goes back in whole.
+    chart = client.get("/api/trackers/exercise/work").json()
+    assert [a["key"] for a in chart["activities"]] == [f"i{n}" for n in range(200)]
+    exported = client.get("/api/export").text
+    assert post_import(client, exported).status_code == 200
+    assert len(client.get("/api/state").json()["sections"]["exercise"]["plans"][THIS]) == 202
+
+
+def test_a_chart_reads_each_activity_in_its_own_weeks_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Fifty weeks of other items cost fifty weeks' work, not fifty times fifty."""
+    read = 0
+    real = work._activity_week
+
+    def counted(*args: Any) -> Any:
+        nonlocal read
+        read += 1
+        return real(*args)
+
+    monkeypatch.setattr(work, "_activity_week", counted)
+    first = date(2026, 1, 5)
+    weeks: list[tuple[str, list[Item], PlanDays]] = [
+        ((first + timedelta(weeks=n)).isoformat(), many(4, f"w{n}-"), {}) for n in range(50)
+    ]
+    out = plain("strength", *weeks)
+    assert read == 50 * 4
+    assert [len(a["weeks"]) for a in out["activities"]] == [1] * 200
+    assert amounts(out["total"]["weeks"][:2]) == [(4 * 2 * 900, 0)] * 2
+
+
+def test_a_carried_plans_days_are_held_once() -> None:
+    items = many(3)
+    a, b, own = plain_weeks(
+        [
+            (date(2026, 11, 30), items, {}),
+            (date(2026, 12, 7), items, {}),
+            (date(2026, 12, 14), items, {"0": {"i1": {"reps": 4}}}),
+        ]
+    )
+    assert len({id(day.activities) for day in (*a.days, *b.days, *own.days[1:])}) == 1
+    monday = own.days[0].activities
+    assert monday["i1"].values == {"sets": 3, "reps": 4, "weight": 60, "target": 2}
+    assert monday["i0"] is a.days[0].activities["i0"]
+
+
+def test_charts_are_made_one_at_a_time(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sign_up(client, config)
+    making = most = 0
+
+    def slow(*_: Any) -> dict[str, Any]:
+        nonlocal making, most
+        making += 1
+        most = max(most, making)
+        time.sleep(0.02)
+        making -= 1
+        return {"total": None, "activities": []}
+
+    monkeypatch.setattr(data, "tracker_work", slow)
+    with ThreadPoolExecutor(4) as pool:
+        replies = list(pool.map(lambda _: client.get("/api/trackers/exercise/work"), range(4)))
+    assert [r.json() for r in replies] == [{"total": None, "activities": []}] * 4
+    assert most == 1
+
+
+def test_a_waiting_chart_holds_no_worker_thread(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """More charts than the server has threads wait, and everything else still answers."""
+    sign_up(client, config)
+    go = threading.Event()
+
+    def stuck(*_: Any) -> dict[str, Any]:
+        assert go.wait(20)
+        return {"total": None, "activities": []}
+
+    monkeypatch.setattr(data, "tracker_work", stuck)
+    with ThreadPoolExecutor(60) as pool:
+        charts = [pool.submit(client.get, "/api/trackers/exercise/work") for _ in range(50)]
+        try:
+            state = pool.submit(client.get, "/api/state").result(timeout=10)
+        finally:
+            go.set()
+        assert state.status_code == 200
+        assert {chart.result().status_code for chart in charts} == {200}

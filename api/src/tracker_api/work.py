@@ -126,6 +126,9 @@ def _activity_week(
     planned = Fraction(0)
     done = Fraction(0)
     present = False
+    # Most days of a week are one object, whose amounts are worked out once.
+    known: ActivityDay | None = None
+    amount = each = Fraction(0)
     for day, mark, count in zip(week.days, marks, counts, strict=True):
         act = day.activities.get(key)
         if act is None or (last_day is not None and day.date > last_day):
@@ -133,9 +136,11 @@ def _activity_week(
         present = present or act.state != "ended"
         if act.values is None:
             continue
-        amount = session_amount(measure, act.values)
+        if act is not known:
+            known, amount = act, session_amount(measure, act.values)
+            each = _exact(act.values.get("target")) / 7 * amount
         if act.state == "running":
-            planned += _exact(act.values.get("target")) / 7 * amount
+            planned += each
         if mark is not None and act.state in ("running", "paused") and day.date <= today:
             done += amount * done_share(count, act.values)
     if not present:
@@ -164,16 +169,31 @@ def _weeks_json(amounts: Sequence[_Week], measure: Measure) -> list[dict[str, An
 
 
 def _total(
-    weeks: Sequence[WeekPlan], weighted: Sequence[Sequence[_Week | None]], today: date
+    weeks: Sequence[WeekPlan], weighted: Sequence[Sequence[_Week]], today: date
 ) -> list[_Week]:
     """The `work` activities added up week by week, exactly: every week, each activity's
     counting 0 in a week it is left out of."""
-    out: list[_Week] = []
-    for i, week in enumerate(weeks):
-        found = [a for amounts in weighted if (a := amounts[i]) is not None]
-        planned = sum((a.planned for a in found), Fraction(0))
-        done = sum((a.done for a in found if a.done is not None), Fraction(0))
-        out.append(_Week(week, planned, None if week.monday > today else done))
+    planned = {week.monday: Fraction(0) for week in weeks}
+    done = dict(planned)
+    for amounts in weighted:
+        for a in amounts:
+            planned[a.week.monday] += a.planned
+            done[a.week.monday] += a.done or 0
+    return [
+        _Week(week, planned[week.monday], None if week.monday > today else done[week.monday])
+        for week in weeks
+    ]
+
+
+def _weeks_of(weeks: Sequence[WeekPlan]) -> dict[str, list[WeekPlan]]:
+    """Each activity's weeks, in order: those with a day it is in, by its key. A chart then reads
+    each activity in its own weeks only, however many others there are."""
+    out: dict[str, list[WeekPlan]] = {}
+    for week in weeks:
+        # In order, and a day once when all seven share their activities.
+        days = {id(day.activities): day.activities for day in week.days}
+        for key in dict.fromkeys(key for activities in days.values() for key in activities):
+            out.setdefault(key, []).append(week)
     return out
 
 
@@ -187,9 +207,10 @@ def _series(
     log: Log,
     last_day: date | None,
     counts: CountLog,
-) -> tuple[dict[str, Any], list[_Week | None]]:
-    """One activity's entry in `activities`, and its exact weeks, None where it has no day."""
-    amounts = [
+) -> tuple[dict[str, Any], list[_Week]]:
+    """One activity's entry in `activities`, and its exact weeks, without those it has no day
+    in. `weeks` are its own (`_weeks_of`)."""
+    found = (
         _activity_week(
             week,
             key,
@@ -200,20 +221,21 @@ def _series(
             last_day,
         )
         for week in weeks
-    ]
+    )
+    amounts = [a for a in found if a is not None]
     series = {
         "key": key,
         "name": name,
         "measure": measure,
         "unit": UNITS[measure],
-        "weeks": _weeks_json([a for a in amounts if a is not None], measure),
+        "weeks": _weeks_json(amounts, measure),
     }
     return series, amounts
 
 
 def _total_json(
     weeks: Sequence[WeekPlan],
-    summed: Sequence[Sequence[_Week | None]],
+    summed: Sequence[Sequence[_Week]],
     measure: Measure,
     left_out: list[str],
     today: date,
@@ -244,7 +266,8 @@ def work_json(
     `counts` holds the days' counted sets (K198), by week and activity key."""
     kind = rp.run.programme.kind
     activities: list[dict[str, Any]] = []
-    weighted: list[list[_Week | None]] = []
+    weighted: list[list[_Week]] = []
+    own = _weeks_of(weeks)
     left_out: list[str] = []
     for activity in rp.activities:
         if activity.deleted:
@@ -258,7 +281,7 @@ def work_json(
             activity.key,
             activity.name,
             measure,
-            weeks,
+            own.get(activity.key, ()),
             today=today,
             log=log,
             last_day=last_day,
@@ -329,24 +352,39 @@ def plain_weeks(weeks: Iterable[tuple[date, Sequence[Item], PlanDays]]) -> list[
     """A plain tracker's weeks as the work core reads a run's: for each Monday, the items its week
     shows and the week's own day values (`{}` for a carried week), seven running days, each item at
     that day's values (`day_items`). An item is in all seven days or none: adding or removing one
-    is weekly. A plain tracker has no programme weeks."""
-    return [
-        WeekPlan(
-            monday=monday,
-            days=tuple(
-                DayPlan(
-                    date=monday + timedelta(days=day),
-                    status="running",
-                    activities={
-                        it["id"]: ActivityDay(state="running", values=plain_values(it))
-                        for it in day_items(items, days, day)
-                    },
-                )
-                for day in range(7)
-            ),
+    is weekly. A plain tracker has no programme weeks.
+
+    An item's days without values of their own are one object, and so are the activities of every
+    week that shows the same list: a plan carried for years is held once."""
+    out: list[WeekPlan] = []
+    shown: Sequence[Item] | None = None
+    whole: dict[int, ActivityDay] = {}
+    same: dict[str, ActivityDay] = {}
+    for monday, items, days in weeks:
+        if items is not shown:
+            shown = items
+            whole = {id(it): ActivityDay(state="running", values=plain_values(it)) for it in items}
+            same = {it["id"]: whole[id(it)] for it in items}
+        out.append(
+            WeekPlan(
+                monday=monday,
+                days=tuple(
+                    DayPlan(
+                        date=monday + timedelta(days=day),
+                        status="running",
+                        activities={
+                            it["id"]: whole.get(id(it))
+                            or ActivityDay(state="running", values=plain_values(it))
+                            for it in day_items(items, days, day)
+                        }
+                        if str(day) in days
+                        else same,
+                    )
+                    for day in range(7)
+                ),
+            )
         )
-        for monday, items, days in weeks
-    ]
+    return out
 
 
 def work_for_weeks(
@@ -364,7 +402,8 @@ def work_for_weeks(
     measures = {a.measure for a in activities}
     summed_measure: Measure = "work" if "work" in measures else "reps"
     out: list[dict[str, Any]] = []
-    summed: list[list[_Week | None]] = []
+    summed: list[list[_Week]] = []
+    own = _weeks_of(weeks)
     left_out: list[str] = []
     for activity in activities:
         if activity.measure is None:
@@ -374,7 +413,7 @@ def work_for_weeks(
             activity.key,
             activity.name,
             activity.measure,
-            weeks,
+            own.get(activity.key, ()),
             today=today,
             log=log,
             last_day=None,

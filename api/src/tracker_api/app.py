@@ -2,6 +2,7 @@
 
 import asyncio
 import gc
+import json
 import logging
 import re
 import sqlite3
@@ -9,6 +10,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterat
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
 from typing import Annotated, Any
+from weakref import WeakValueDictionary
 
 from anthropic import AsyncAnthropic
 from fastapi import BackgroundTasks, Depends, FastAPI, Query, Request, Response
@@ -225,6 +227,8 @@ def create_app(
 
     one_large = asyncio.Semaphore(1)
     imports = asyncio.Semaphore(1)
+    charts = asyncio.Semaphore(1)
+    own_charts: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
 
     @asynccontextmanager
     async def turn(size: int) -> AsyncIterator[None]:
@@ -777,19 +781,27 @@ def create_app(
         return tracker
 
     @app.get("/api/trackers/{tracker_id}/work")
-    def tracker_work(
+    async def tracker_work(
         tracker_id: str,
         user: User,
         conn: Conn,
         weeks: Annotated[int, Query(ge=1, le=work.MAX_WEEKS)] = work.DEFAULT_WEEKS,
-    ) -> dict[str, Any]:
+    ) -> Response:
         """A plain tracker's work, `{total, activities}`, over its last `weeks` weeks up to this
         one (work-charts spec §7, K289). `weeks` outside 1 to 156 is 400 `invalid`; a programme
         tracker is 409 `programme-tracker`, its work being its run's."""
-        found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
-        if found is None:
-            raise ApiError(404, "not-found")
-        return found
+
+        def make() -> str:
+            found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
+            if found is None:
+                raise ApiError(404, "not-found")
+            return json.dumps(found, ensure_ascii=False, separators=(",", ":"))
+
+        # One at a time, held as text once made: a large account's takes far more to make (K465).
+        # A request waits without a worker thread, and an account has one place in the queue.
+        own = own_charts.setdefault(user.id, asyncio.Semaphore(1))
+        async with own, charts:
+            return Response(await run_in_threadpool(make), media_type="application/json")
 
     @app.put("/api/plans/{section}/{week}")
     def put_plan(section: str, week: str, body: Body, user: User, conn: Conn) -> dict[str, int]:

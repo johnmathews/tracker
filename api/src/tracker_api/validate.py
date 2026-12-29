@@ -1058,6 +1058,18 @@ def monday_key(week: str) -> str:
     return week
 
 
+#: The most items a week's plan may hold (K465). A plan already over it can be saved again with no
+#: more items than it has, and a Work chart reads its first MAX_PLAN_ITEMS.
+MAX_PLAN_ITEMS = 200
+
+
+class PlanTooLong(Invalid):
+    """A write would give a week's plan more than MAX_PLAN_ITEMS; nothing was changed."""
+
+    def __init__(self) -> None:
+        super().__init__(f"a week holds at most {MAX_PLAN_ITEMS} items. Remove one first")
+
+
 def check_plan_body(body: dict[str, Any]) -> tuple[list[Any], int, dict[str, Any] | None]:
     """A plan write's `items` (a list), `rev` (an int from 0 up, not a bool) and `days`, the
     week's day values as sent, which `check_plan_days` reads against the items once they are

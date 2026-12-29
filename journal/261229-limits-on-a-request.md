@@ -1,7 +1,7 @@
 # 2026-12-29: limits on what one request can use
 
 > Purpose: what changed in how the API reads a request, and what was measured. The decisions
-> are K463 and K464.
+> are K463 to K465.
 
 ## 1. What was asked
 
@@ -22,6 +22,8 @@ to be fixed.
 - **An activity and the whole programme paused together**: resumed in the same week, the activity comes back at the week
   its pause showed. It came back a week earlier. A pause of the programme wiped the note that the activity had already
   sat out that programme week.
+- **A week's plan holds 200 items at most** (K465), and a Work chart reads each activity in its own weeks only. A plan of
+  200 items over 156 weeks peaks at 152 MiB. 1,500 random plans gave the same charts before and after.
 
 ## 3. Worth knowing
 
