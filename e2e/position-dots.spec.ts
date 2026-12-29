@@ -191,7 +191,8 @@ test.describe('a laptop, 1280×800', () => {
         w.seen.add(name)
         requestAnimationFrame(look)
       }
-      requestAnimationFrame(look)
+      // At once: a frame later, the press below can have come first.
+      look()
     })
     await press(page, 'Food')
     await page.waitForTimeout(600)

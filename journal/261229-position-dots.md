@@ -41,6 +41,8 @@ was an order: E, then D, then the column (A).
 - **Forced colours hid the filled dot** (confirmed in Chromium). The browser replaces every background there, so
   all the dots looked empty. The line of the dot on show now thickens to fill it, with a browser test that fails
   without it.
+- The spec's "fills as the name changes" test failed once on a busy Mac: it began watching a frame late, so the
+  press could come first (confirmed by reading it). It now looks at once.
 - An audit of the docs against the shipped code corrected six places: the README (a row only), "the week's title"
   for the tracker's name in two places, two test descriptions in `docs/development.md`, and the Sidebar card, which
   gave its head the band's height.
