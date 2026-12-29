@@ -17,6 +17,24 @@ import {
 } from '@/lib/trackerTypes'
 
 /**
+ * The colours a tracker can have (K434), in the order Arrange trackers lists them. No green or red,
+ * which are a day's marks. The API's `validate.TRACKER_COLOURS` holds the same seven.
+ */
+export const TRACKER_COLOURS = [
+  'blue',
+  'teal',
+  'violet',
+  'pink',
+  'orange',
+  'yellow',
+  'brown',
+] as const
+export type TrackerColour = (typeof TRACKER_COLOURS)[number]
+export function isTrackerColour(v: unknown): v is TrackerColour {
+  return (TRACKER_COLOURS as readonly unknown[]).includes(v)
+}
+
+/**
  * The account's trackers (K123, spec docs/specs/2026-11-14-account-trackers.md): each has an id,
  * a name, a kind, a position in the week, an optional daily target, and the weeks it covers. The
  * API's `validate.normalise_tracker` and `data.shows_in` hold the same rules, and the shared
@@ -34,6 +52,13 @@ export type TrackerInfo = {
   startWeek: string | null
   /** The Monday of the first week it no longer shows in; null while it is live. */
   endWeek: string | null
+  /** The colour of the line under its name (K434); left out for none. */
+  colour?: TrackerColour
+}
+
+/** The CSS colour of a tracker's line (K434), a token of the design system; undefined for none. */
+export function trackerTint(t: Pick<TrackerInfo, 'colour'>): string | undefined {
+  return t.colour ? `var(--tracker-${t.colour})` : undefined
 }
 
 /** A tracker as the API and the cache hold it: its revision counts its changes, as a plan's. */
