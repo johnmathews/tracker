@@ -2417,8 +2417,9 @@ and reads a damaged v1 key as nothing rather than as the default exercises.
   a stale copy and lose the other's queued write. Duplicate sends are harmless (ticks carry their
   value, identical plans are accepted); this narrower case would need one outbox per tab.
 - When a session ends by itself (expiry, a reset elsewhere), the device keeps that user's cache and
-  outbox so unsent changes survive, and the sign-in form fills in their email. Only signing out
-  on purpose clears the device.
+  outbox so unsent changes survive, and the sign-in form fills in their email. Words still being
+  typed are queued too: sync holds until the page has closed and saved them, then stops. Only
+  signing out on purpose clears the device.
 
 ## 8. Programmes
 

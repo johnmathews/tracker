@@ -896,6 +896,35 @@ describe('other tabs', () => {
     expect(useDetailsStore().notesOf('exercise', 'pu', '2026-10-19')).toBe('')
   })
 
+  it.each([
+    [USER, 'Alice’s note'],
+    ['bob', ''],
+  ])(
+    'keeps what an activity’s page held when the session ended by itself for its own person: %s signs in',
+    async (next, notes) => {
+      location.hash = '#/item/exercise/pu'
+      api = signedIn()
+      api.addUser('bob')
+      mountApp()
+      await settle()
+      typeNotes(
+        new DOMWrapper(document.body).get('[data-testid="item-notes-field"]').element,
+        'Alice’s note',
+      )
+      api.signedIn = null
+      await useSyncStore().refresh()
+      await settle()
+      expect(heading()).toBe('Sign in')
+      await useSessionStore().login(next, PASSWORD)
+      await settle()
+      await useSyncStore().flush(true)
+      await settle()
+      expect(useDetailsStore().notesOf('exercise', 'pu', '2026-10-19')).toBe(notes)
+      expect(written()).toEqual([])
+      expect(api.paths('PUT /details')).toHaveLength(notes ? 1 : 0)
+    },
+  )
+
   it('writes no goals, and no tracker’s name, to the next person', async () => {
     api = signedIn()
     api.addUser('bob')

@@ -1,4 +1,4 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { request, type ApiError } from '@/lib/api'
 import { isRecord, parseJson, readKey, removeKey, writeKey } from '@/lib/storage'
@@ -202,8 +202,8 @@ export const useSessionStore = defineStore('session', () => {
       })
       return
     }
-    sync.stop()
     if (guestUntil.value !== null && name !== null) {
+      sync.stop()
       sync.forget(name)
       // Another tab may have signed in, or kept this demo, meanwhile: leave its session alone.
       if (savedUser() === name) removeKey(SESSION_KEY)
@@ -211,8 +211,14 @@ export const useSessionStore = defineStore('session', () => {
       demoEnded.value = true
       return
     }
+    // The page on screen saves the words still being typed as it closes. Sync sends nothing more,
+    // but queues them for the next sign-in before it stops.
+    sync.hold()
     status.value = 'signed-out'
     expired.value = true
+    void nextTick(() => {
+      if (status.value === 'signed-out') sync.stop()
+    })
   }
 
   /** On load: trust a remembered user straight away, then let the server confirm or refuse. */

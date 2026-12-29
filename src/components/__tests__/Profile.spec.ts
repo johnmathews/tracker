@@ -6,7 +6,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { SESSION_KEY, useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import type { PortableSettings } from '@/lib/storage'
-import type { FakeApi } from '@/lib/__tests__/fakeApi'
+import { PASSWORD, type FakeApi } from '@/lib/__tests__/fakeApi'
 import { USER, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 import { openSidebar, pickInSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
 
@@ -79,6 +79,22 @@ afterEach(() => {
 })
 
 describe('the Profile page (K106)', () => {
+  it('keeps words still being typed when the session ends by itself, and sends them after signing in again', async () => {
+    await openProfile()
+    await goalsBox().setValue('Run ten kilometres.') // still in the pause before a save
+    api.signedIn = null
+    await useSyncStore().refresh()
+    await settle()
+    const session = useSessionStore()
+    expect(session.status).toBe('signed-out')
+    expect(puts()).toEqual([])
+    await session.login(USER, PASSWORD)
+    await settle()
+    expect(session.status).toBe('signed-in')
+    expect(usePlannerStore().goals).toBe('Run ten kilometres.')
+    expect(puts()).toEqual([expect.objectContaining({ goals: 'Run ten kilometres.' })])
+  })
+
   it('opens at #/profile as a dialog over the week: the title and ×, then its three sections (K339)', async () => {
     await openProfile()
     const dialog = doc().get('[data-slot="page-dialog"]')
