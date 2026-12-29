@@ -1442,6 +1442,26 @@ def test_a_restart_confirmed_with_the_previews_rev_starts_a_new_tracker(
     assert len(run_of(client, old)["log"]) == 1
 
 
+def test_a_restart_and_a_reopen_keep_the_trackers_colour(
+    client: TestClient, config: Config
+) -> None:
+    """A programme's tracker has a colour like any other (K434). A restart's new tracker takes the
+    old one's, a re-open keeps it, and Start programme gives none."""
+    made = started(client, config, on=TODAY)
+    old = made["tracker"]["id"]
+    assert "colour" not in made["tracker"]
+    r = client.patch(f"/api/trackers/{old}", json={"rev": 1, "colour": "violet"})
+    assert (r.status_code, r.json()["colour"]) == (200, "violet")
+    assert client.post(f"/api/trackers/{old}/end", json={}).json()["colour"] == "violet"
+    preview = reopen(client, old).json()
+    assert reopen(client, old, preview=False, rev=preview["rev"]).status_code == 200
+    preview = restart(client, old, start=NEXT_MONDAY).json()
+    out = restart(client, old, start=NEXT_MONDAY, preview=False, rev=preview["rev"]).json()
+    assert (out["tracker"]["colour"], out["old"]["colour"]) == ("violet", "violet")
+    trackers = {t["id"]: t.get("colour") for t in client.get("/api/trackers").json()["trackers"]}
+    assert (trackers[old], trackers[out["tracker"]["id"]]) == ("violet", "violet")
+
+
 def history(config: Config, tracker: str) -> tuple[list[tuple[Any, ...]], ...]:
     """A run's sealed days, its weeks' plans, its tracker's end week, and its item details."""
     return (

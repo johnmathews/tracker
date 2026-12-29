@@ -1,6 +1,6 @@
 /**
  * Arrange trackers (K431): the trackers in the week's order, moved by their grips, by pointer and
- * by keyboard; the first is the one the app opens on. jsdom has no layout, so each row's box is
+ * by keyboard, each with a colour picked from its swatches (K435). jsdom has no layout, so each row's box is
  * given here: 80px each, one under the other from the window's top.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -25,12 +25,13 @@ const saved = () => useTrackersStore().live.map((t) => t.id)
 const grip = (id: string) => wrapper.get<HTMLElement>(`[data-row="${id}"]`)
 const row = (id: string) => wrapper.get(`[data-arrange-row="${id}"]`)
 const said = () => wrapper.get('[data-testid="arrange-trackers-said"]').text()
-/** The row "Opens first" is on. */
-const first = () =>
-  wrapper
-    .findAll('[data-arrange-row]')
-    .filter((r) => r.find('[data-testid="opens-first"]').exists())
-    .map((r) => r.attributes('data-arrange-row'))
+/** A row's swatches, and the one chosen. */
+const swatch = (id: string, name: string) => row(id).get(`[role="radio"][aria-label="${name}"]`)
+const chosen = (id: string) =>
+  row(id).get('[role="radio"][aria-checked="true"]').attributes('aria-label')
+/** The line under a row's name: its colour, or nothing. */
+const line = (id: string) =>
+  row(id).get<HTMLElement>('[data-slot="arrange-name"]').attributes('style')
 
 function pointer(type: string, y: number): void {
   window.dispatchEvent(new MouseEvent(type, { clientY: y }) as PointerEvent)
@@ -80,13 +81,13 @@ afterEach(() => {
 })
 
 describe('Arrange trackers: the list', () => {
-  it('has the trackers in the week’s order, each with its line, the first marked', () => {
+  it('has the trackers in the week’s order, each with its line', () => {
     expect(keys()).toEqual(['exercise', 'cardio', 'diet'])
     expect(wrapper.get('[data-testid="arrange-trackers-lede"]').text()).toBe(
-      'The app opens on the first tracker.',
+      'Today comes first, then your trackers in this order.',
     )
     expect(row('exercise').text()).toMatch(/^Strength\s*Strength · /)
-    expect(first()).toEqual(['exercise'])
+    expect(wrapper.text()).not.toContain('Opens first')
     expect(grip('diet').attributes('aria-label')).toBe('Move Food')
   })
 
@@ -110,14 +111,6 @@ describe('Arrange trackers: the list', () => {
     expect(trackers.ordered.map((t) => t.id)).toEqual(['diet', 'cardio', 'exercise'])
   })
 
-  it('marks the first that has started when the top one starts in a later week', async () => {
-    const trackers = useTrackersStore()
-    trackers.adoptTracker({ ...trackers.get('exercise')!, startWeek: '2026-11-02' })
-    await flushPromises()
-    expect(keys()[0]).toBe('exercise')
-    expect(first()).toEqual(['cardio'])
-  })
-
   it('has no grip on a tracker alone, and says when there are none', async () => {
     const trackers = useTrackersStore()
     for (const id of ['cardio', 'diet'])
@@ -134,7 +127,7 @@ describe('Arrange trackers: the list', () => {
 })
 
 describe('Arrange trackers: a drag', () => {
-  it('lifts the row, makes room, moves the mark with the place, and saves on letting go', async () => {
+  it('lifts the row, makes room, and saves on letting go', async () => {
     await pick('diet', 200)
     await drag(197)
     expect(row('diet').attributes('data-held')).toBeUndefined()
@@ -143,7 +136,6 @@ describe('Arrange trackers: a drag', () => {
     // It keeps to the list, two rows up at most.
     expect(row('diet').attributes('style')).toContain('translateY(-160px)')
     expect(row('exercise').attributes('style')).toContain('translateY(80px)')
-    expect(first()).toEqual(['diet'])
     expect(saved()).toEqual(['exercise', 'cardio', 'diet'])
     pointer('pointerup', 20)
     await flushPromises()
@@ -167,7 +159,6 @@ describe('Arrange trackers: a drag', () => {
     pointer('pointerup', 40)
     await flushPromises()
     expect(saved()).toEqual(['exercise', 'cardio', 'diet'])
-    expect(first()).toEqual(['exercise'])
   })
 
   it('is put back when the order changes under it', async () => {
@@ -200,7 +191,6 @@ describe('Arrange trackers: the keyboard', () => {
     await press('exercise', 'ArrowDown')
     expect(said()).toBe('Strength, 2 of 3.')
     expect(keys()).toEqual(['cardio', 'exercise', 'diet'])
-    expect(first()).toEqual(['cardio'])
     expect(saved()).toEqual(['exercise', 'cardio', 'diet'])
     expect(document.activeElement).toBe(grip('exercise').element)
     expect(animate).toHaveBeenCalled()
@@ -234,6 +224,54 @@ describe('Arrange trackers: the keyboard', () => {
     grip('cardio').element.focus()
     await new Promise((r) => setTimeout(r, 5))
     expect(saved()).toEqual(['exercise', 'diet', 'cardio'])
+  })
+})
+
+describe('Arrange trackers: the colours (K435)', () => {
+  it('has a radio group a row, None first and chosen, named for its tracker', () => {
+    const groups = wrapper.findAll('[role="radiogroup"]').map((g) => g.attributes('aria-label'))
+    expect(groups).toEqual(['Colour for Strength', 'Colour for Cardio', 'Colour for Food'])
+    const names = row('diet').findAll('[role="radio"]')
+    expect(names.map((n) => n.attributes('aria-label'))).toEqual([
+      'None',
+      'Blue',
+      'Teal',
+      'Violet',
+      'Pink',
+      'Orange',
+      'Yellow',
+      'Brown',
+    ])
+    expect(chosen('diet')).toBe('None')
+    expect(line('diet')).toBeUndefined()
+  })
+
+  it('saves a pick at once, with the line under the name, and None takes it away', async () => {
+    await swatch('diet', 'Teal').trigger('click')
+    expect(useTrackersStore().get('diet')!.colour).toBe('teal')
+    expect(chosen('diet')).toBe('Teal')
+    expect(line('diet')).toContain('--tracker: var(--tracker-teal)')
+    expect(chosen('cardio')).toBe('None')
+    await swatch('diet', 'None').trigger('click')
+    expect(useTrackersStore().get('diet')).not.toHaveProperty('colour')
+    expect(line('diet')).toBeUndefined()
+    expect(saved()).toEqual(['exercise', 'cardio', 'diet'])
+  })
+
+  it('leaves the rows alone: a press on a swatch is no drag, and a drag keeps the colour', async () => {
+    const el = swatch('diet', 'Pink').element
+    el.dispatchEvent(new MouseEvent('pointerdown', { clientY: 200, bubbles: true }))
+    await drag(20)
+    expect(row('diet').attributes('data-held')).toBeUndefined()
+    pointer('pointerup', 20)
+    await swatch('diet', 'Pink').trigger('click')
+    await pick('diet', 200)
+    await drag(20)
+    expect(chosen('diet')).toBe('Pink')
+    pointer('pointerup', 20)
+    await flushPromises()
+    expect(keys()).toEqual(['diet', 'exercise', 'cardio'])
+    expect(chosen('diet')).toBe('Pink')
   })
 })
 

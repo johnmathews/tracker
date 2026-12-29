@@ -13,6 +13,7 @@
     "TextArea",
     "SegmentedControl",
     "RadioCard",
+    "ColourSwatches",
     "Switch",
     "Checkbox",
     "Stepper",
@@ -848,6 +849,76 @@
     [
       "recommended-light-green",
       "rest-band-sand",
+      3.0
+    ],
+    [
+      "tracker-blue",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-blue",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-teal",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-teal",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-violet",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-violet",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-pink",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-pink",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-orange",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-orange",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-yellow",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-yellow",
+      "panel",
+      3.0
+    ],
+    [
+      "tracker-brown",
+      "canvas",
+      3.0
+    ],
+    [
+      "tracker-brown",
+      "panel",
       3.0
     ]
   ],

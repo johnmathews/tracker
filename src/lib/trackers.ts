@@ -102,7 +102,8 @@ export function normaliseTrackerName(v: unknown): string | null {
  * the first three ids its own kind) and a name that isn't blank, cut to MAX_TRACKER_NAME
  * characters. A bad position reads as `position` and is clamped to 0 to MAX_POSITION, a daily
  * target is clamped to 1 to 8 (the kind's default when it isn't a number, null for a kind
- * without one), and a week that isn't a week key reads as null. As the API's `normalise_tracker`.
+ * without one), a week that isn't a week key reads as null, and a colour that isn't one of
+ * TRACKER_COLOURS is dropped (K434). As the API's `normalise_tracker`.
  */
 export function normaliseTracker(v: unknown, position: number): TrackerInfo | null {
   if (!isRecord(v) || !isTrackerId(v.id) || !isTrackerKind(v.kind)) return null
@@ -121,6 +122,7 @@ export function normaliseTracker(v: unknown, position: number): TrackerInfo | nu
         : clamp(toInt(v.dailyTarget, fallback), MIN_DAILY_PICK, MAX_DAILY_PICK),
     startWeek: weekOrNull(v.startWeek),
     endWeek: weekOrNull(v.endWeek),
+    ...(isTrackerColour(v.colour) ? { colour: v.colour } : {}),
   }
 }
 

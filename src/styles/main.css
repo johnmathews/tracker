@@ -197,6 +197,9 @@
   --band-name-gap: calc(var(--u) * 14);
   --band-name-link-gap: calc(var(--u) * 16);
   --band-name-link: max(15px, calc(var(--u) * 17));
+  /* A tracker's colour (K434): how thick the line under its name is, in the band, Edit plan's bar and
+     a short screen's title line. */
+  --tint-line: max(5px, calc(var(--u) * 5));
   --bar-group-gap: max(24px, calc(var(--u) * 32));
   /* The Settings page at the week's size (K51): headings like the row names, the rest at 19u. */
   --set-h2: max(22px, calc(var(--u) * 27));
@@ -1908,6 +1911,29 @@ table[data-slide-copy] > tbody > tr > th {
     font-style: italic;
   }
 
+  /* The line under a tracker's name in the tracker's colour (Header card, K434), as wide as the
+     name: `--tracker` is the colour (trackerTint), and with none nothing is drawn. It starts 0.6em
+     under the name's middle, clear of the tails of g and y, inside the box that cuts a long name.
+     `--tint-line-inset` is that box's side padding, where it has any. Never on paper. */
+  .tint-line {
+    position: relative;
+  }
+  .tint-line::after {
+    content: '';
+    position: absolute;
+    inset-inline: var(--tint-line-inset, 0px);
+    top: min(calc(50% + 0.6em), calc(100% - var(--tint-line)));
+    height: var(--tint-line);
+    border-radius: 2px;
+    background: var(--tracker, transparent);
+    pointer-events: none;
+  }
+  @media print {
+    .tint-line::after {
+      display: none;
+    }
+  }
+
   /* The press animation (DayMark card, K204): a zero-size layer at the box's centre, over its
      neighbours, that never takes the pointer. Its particles are drawn in the box's pen
      (currentColor) and moved by src/lib/pressAnimation.ts. */
@@ -2045,6 +2071,8 @@ table[data-slide-copy] > tbody > tr > th {
   /* A recommended day still to do (K415): its box's border, from the nearest
      `data-recommended-colour` (the root's, or a Labs swatch's own). */
   --color-recommended: var(--recommended);
+  /* A tracker's colour (K434): the element that shows it sets `--tracker` (trackerTint). */
+  --color-tracker: var(--tracker);
 }
 
 /* Tailwind's text sizes on the type scale (K19): `text-base` is `body`, 18/26, as in buttons,

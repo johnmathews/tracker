@@ -640,10 +640,15 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   nothing, and nothing scrolls sideways, on the sign-in card and on the week with the notice, in
   both themes.
 - `arrange-trackers.spec.ts`: Arrange trackers (K431). On a laptop a modal: a mouse drag puts a
-  tracker first, "Opens first" moving with the place, the week behind stays on its tracker, and after a
+  tracker first, the week behind stays on its tracker, and after a
   reload the app opens on the new first one; R opens it, and the keyboard moves, puts back and puts
-  down. On a phone a page, moved by a finger with the page still. axe in both themes, at rest and
-  with a tracker picked up.
+  down. On a phone a page, moved by a finger with the page still. The colours (K435): a click and the
+  arrow keys pick one, saved at once and there after a reload, with a drag still working after it; the
+  swatches' targets, and no sideways scroll at 375px. axe in both themes, at rest and with a tracker
+  picked up.
+- `tracker-colour.spec.ts`: the line under a tracker's name (K434): its colour, thickness and
+  width in the band, Edit plan's bar and a phone on its side, none without a colour, a long name's
+  line cut with it, none on paper, and each of the seven at least 3:1 on the page in both themes.
 - `trackers.spec.ts`: the account's own trackers (K122–K126). The sidebar's New tracker opens New
   tracker, a modal on a laptop (K322, K369); a new tracker shows last with its name, focus back on
   Edit plan's Menu (K373), the sidebar's Delete tracker naming it (K316), and the tracker before it
@@ -850,7 +855,7 @@ listed in [api.md](api.md) §10):
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
 - `src/components/__tests__/ArrangeTrackersPage.spec.ts`: Arrange trackers (K431): which trackers it
-  lists and their lines, "Opens first", a drag with its landing places, Escape, a cancelled touch, an
+  lists and their lines, each row's colours (K435), a drag with its landing places, Escape, a cancelled touch, an
   order changed under it, the keyboard with each step said, and what `arrangeTrackers` refuses.
 - `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
   (K334), on measured boxes: no lift under 4px, a tile carried across with the others closing its
@@ -928,7 +933,7 @@ listed in [api.md](api.md) §10):
   that is a link (its cell's widget, Enter its own in one press, Space doing nothing, F2 into the
   cell's other controls and Escape back to the link).
 - `src/components/ui/__tests__/`: one spec per primitive (AnswerProgress, BarAction, Banner,
-  BrandMark, Button, ChangeSheet, Checkbox, Chip, ConfirmDialog, DayMark, DaysField, Dialog, FormatBar, FromDay, HistoryList, IconButton,
+  BrandMark, Button, ChangeSheet, Checkbox, Chip, ColourSwatches, ConfirmDialog, DayMark, DaysField, Dialog, FormatBar, FromDay, HistoryList, IconButton,
   InlineMessage, Menu, NotesEditor, PageDialog, PageHead, Popover, ProgrammeChart, ProgrammeGrid, QuotaChip, RadioCard, SectionHeader, SegmentedControl, ShortcutsDialog, SidePanel, Sidebar, Stepper, Switch,
   Tabs, TextArea, TextField, TextLink, TitleField, Tooltip, Transcript, WorkChart), each checking its
   roles, accessible names, sizes, states and the role colours its card names. Examples: an

@@ -18,6 +18,11 @@ defineProps<{
    * slot takes its place when given (Edit plan's week button, 2A).
    */
   page?: string
+  /**
+   * The colour of the line under the title on a short screen, where it is the tracker's name
+   * (K434): a CSS colour, a token of the design system. Left out for none.
+   */
+  tint?: string
 }>()
 </script>
 
@@ -64,7 +69,9 @@ defineProps<{
              title as its field (TitleField, W7), so the heading still reads as the name. -->
         <h2
           :id="headingId"
-          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight short:truncate"
+          class="title-1 min-w-0 break-words text-ink screen:text-(length:--fs-section) screen:leading-tight short:-my-[0.2em] short:truncate short:py-[0.2em]"
+          :class="tint && 'tint-line'"
+          :style="tint ? { '--tracker': tint } : undefined"
         >
           <slot name="name">{{ title }}</slot>
         </h2>

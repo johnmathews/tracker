@@ -57,6 +57,7 @@ GROUP_LAYOUT_STEP = "ADD COLUMN group_layout"
 UI_SIZE_STEP = "ADD COLUMN ui_size"
 RECOMMENDED_COLOUR_STEP = "ADD COLUMN recommended_colour"
 WHEEL_CLICKS_STEP = "ADD COLUMN wheel_clicks"
+TRACKER_COLOUR_STEP = "ALTER TABLE trackers ADD COLUMN colour"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -76,9 +77,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     sets, 22 the press animation, 23 who may ask, 24 guest accounts, 25 rest days, 26 the
     week view, 27 the plans' day values, 28 Shade even weeks, 29 the section look, 30 Names
     under the icons, 31 the header experiment's three Labs settings, 32 the text sizes, 33
-    the group layout, 34 the interface's size, 35 recommended days' colour and 36 the wheel's
-    clicks (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 36
+    the group layout, 34 the interface's size, 35 recommended days' colour, 36 the wheel's
+    clicks and 37 the trackers' colours (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 37
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -111,8 +112,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         UI_SIZE_STEP,
         RECOMMENDED_COLOUR_STEP,
         WHEEL_CLICKS_STEP,
+        TRACKER_COLOUR_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 37)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 38)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -1029,8 +1031,15 @@ def before_trackers(path: Path, monkeypatch: pytest.MonkeyPatch) -> sqlite3.Conn
 
 
 def table_rows(c: sqlite3.Connection, *tables: str) -> dict[str, list[tuple[object, ...]]]:
+    """Every row of each table. A tracker's row leaves out a NULL `colour`, its last column since
+    step 37: rows from before that step equal the same rows after it, and a colour still shows."""
+
+    def row(r: sqlite3.Row) -> tuple[object, ...]:
+        columns = r.keys()
+        return tuple(r)[:-1] if "colour" in columns and r["colour"] is None else tuple(r)
+
     return {
-        t: sorted(tuple(r) for r in c.execute(f"SELECT * FROM {t}"))  # noqa: S608
+        t: sorted(row(r) for r in c.execute(f"SELECT * FROM {t}"))  # noqa: S608
         for t in tables
     }
 
@@ -1125,10 +1134,10 @@ def test_every_new_user_gets_the_first_three_trackers(conn: sqlite3.Connection) 
         (7, "diet", "food", "Food", 2, 2, None, None, 1),
     ]
     for bad in (
-        "INSERT INTO trackers VALUES (7, 'exercise', 'strength', 'Again', 3, 3, NULL, NULL, 1)",
-        "INSERT INTO trackers VALUES (7, 'x1', 'strength', 'S', -1, 3, NULL, NULL, 1)",
-        "INSERT INTO trackers VALUES (7, 'x2', 'strength', 'S', 3, 3, NULL, NULL, 0)",
-        "INSERT INTO trackers VALUES (8, 'x3', 'strength', 'S', 3, 3, NULL, NULL, 1)",
+        "INSERT INTO trackers VALUES (7, 'exercise', 'strength', 'A', 3, 3, NULL, NULL, 1, NULL)",
+        "INSERT INTO trackers VALUES (7, 'x1', 'strength', 'S', -1, 3, NULL, NULL, 1, NULL)",
+        "INSERT INTO trackers VALUES (7, 'x2', 'strength', 'S', 3, 3, NULL, NULL, 0, NULL)",
+        "INSERT INTO trackers VALUES (8, 'x3', 'strength', 'S', 3, 3, NULL, NULL, 1, NULL)",
     ):
         with pytest.raises(sqlite3.IntegrityError):
             conn.execute(bad)
@@ -1402,7 +1411,7 @@ def seed_run(conn: sqlite3.Connection) -> None:
         """
         INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0);
         INSERT INTO trackers VALUES (1, 'xrun', 'strength', 'Beginner 5x5', 3, 2,
-            '2026-11-16', NULL, 1);
+            '2026-11-16', NULL, 1, NULL);
         INSERT INTO programmes VALUES (1, 'xp', 'Beginner 5x5', '{}', 1, 0, 0);
         INSERT INTO programme_runs VALUES (1, 'xrun', 'xp', '{}', '{}', '2026-11-18',
             'running', 1);
@@ -1465,7 +1474,7 @@ def test_programme_rows_go_with_their_user(conn: sqlite3.Connection) -> None:
     conn.executescript(
         """
         INSERT INTO users (id, username, password_hash, created_at) VALUES (2, 'b', 'h', 0);
-        INSERT INTO trackers VALUES (2, 'xrun', 'cardio', 'C25K', 3, NULL, NULL, NULL, 1);
+        INSERT INTO trackers VALUES (2, 'xrun', 'cardio', 'C25K', 3, NULL, NULL, NULL, 1, NULL);
         INSERT INTO programmes VALUES (2, 'xp', 'C25K', '{}', 1, 0, 0);
         INSERT INTO programme_runs VALUES (2, 'xrun', 'xp', '{}', '{}', 'd', 'paused', 1);
         INSERT INTO run_changes VALUES (2, 'xrun', 1, 5, 'd', '{}', '', 'app', NULL);
@@ -2245,7 +2254,7 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     plans_before = table_rows(c, "plans")["plans"]
     assert plans_before, "the production-shaped database has plans"
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert (
         sorted(
@@ -2307,7 +2316,7 @@ def test_shade_weeks_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2346,7 +2355,7 @@ def test_section_look_migration_leaves_saved_settings_unset(
     others = [n for n in names if n != "settings"]
     before = table_rows(c, *others)
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert ("section_look", "TEXT", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT section_look FROM settings")] == [None, None]
@@ -2384,7 +2393,7 @@ def test_icon_names_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     # Every row and value as it was, the new column (and step 31's three after it) NULL on each.
     assert [r[: len(r) - 10] for r in table_rows(c, "settings")["settings"]] == settings_before
@@ -2449,7 +2458,7 @@ def test_header_labs_migration_keeps_every_saved_setting_and_leaves_the_new_ones
     settings_before = table_rows(c, "settings")["settings"]
     assert len(settings_before) == 2
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     # Every row and value as it was, the three new columns (then steps 32's two, 33's and 34's)
     # NULL on each.
@@ -2541,7 +2550,7 @@ def test_text_sizes_migration_keeps_every_saved_setting_and_leaves_the_sizes_uns
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     # Every row and value as it was, the two new columns (then steps 33's to 35's) NULL on each.
     assert [r[:-6] for r in table_rows(c, "settings")["settings"]] == settings_before
@@ -2578,7 +2587,7 @@ def test_group_layout_migration_keeps_every_saved_setting_and_leaves_the_layout_
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert [r[:-4] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-4] == ("group_layout", "TEXT", 0)
@@ -2613,7 +2622,7 @@ def test_ui_size_migration_keeps_every_saved_setting_and_leaves_the_size_unset(
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert [r[:-3] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-3] == ("ui_size", "INTEGER", 0)
@@ -2647,7 +2656,7 @@ def test_recommended_colour_migration_keeps_every_saved_setting_and_leaves_it_un
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert [r[:-2] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-2] == ("recommended_colour", "TEXT", 0)
@@ -2681,7 +2690,7 @@ def test_wheel_clicks_migration_keeps_every_saved_setting_and_leaves_the_clicks_
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 36
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
     assert table_rows(c, *others) == before
     assert [r[:-1] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-1] == ("wheel_clicks", "INTEGER", 0)
@@ -2693,6 +2702,39 @@ def test_wheel_clicks_migration_keeps_every_saved_setting_and_leaves_the_clicks_
     c.execute("UPDATE settings SET wheel_clicks = 7 WHERE user_id = 1")
     outside = load_settings(c, 1)
     assert outside is not None and "wheelClicks" not in outside
+    c.close()
+
+
+def test_tracker_colour_migration_keeps_every_tracker_and_gives_none_a_colour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 37 adds `trackers.colour` (K434), nullable and with no CHECK. A database at schema 36
+    keeps every row of every table, each tracker reads with no `colour`, each colour reads back once
+    set, a second run changes nothing, and one this version doesn't know reads as none."""
+    from tracker_api.data import load_tracker, load_trackers
+    from tracker_api.validate import TRACKER_COLOURS
+
+    c = before_header_labs(tmp_path / "f.db", monkeypatch)
+    migrate_through(c, WHEEL_CLICKS_STEP, monkeypatch)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == 36
+    names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    before = table_rows(c, *names)
+    assert len(before["trackers"]) > 3
+    migrate(c)
+    migrate(c)  # a second run changes nothing
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 37
+    assert table_rows(c, *names) == before
+    assert columns_of(c, "trackers")[-1] == ("colour", "TEXT", 0)
+    trackers = load_trackers(c, 1)
+    assert trackers and all("colour" not in t for t in trackers)
+    first = trackers[0]["id"]
+    for colour in TRACKER_COLOURS:
+        c.execute("UPDATE trackers SET colour = ? WHERE user_id = 1 AND id = ?", (colour, first))
+        picked = load_tracker(c, 1, first)
+        assert picked is not None and picked["colour"] == colour
+    c.execute("UPDATE trackers SET colour = 'green' WHERE user_id = 1 AND id = ?", (first,))
+    unknown = load_tracker(c, 1, first)
+    assert unknown is not None and "colour" not in unknown
     c.close()
 
 

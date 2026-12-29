@@ -286,6 +286,18 @@ describe('buildExport', () => {
     expect(file.details.xswim).toEqual(swim.details)
   })
 
+  it('carries a tracker’s colour, and leaves it out for none (K434)', () => {
+    const file = buildExport({
+      trackers: [{ ...STRENGTH, colour: 'violet' }, CARDIO],
+      sections: {},
+      settings: SETTINGS,
+    })
+    expect(file.trackers).toEqual([{ ...STRENGTH, colour: 'violet' }, CARDIO])
+    expect(file.trackers[1]).not.toHaveProperty('colour')
+    const back = parseExport(JSON.stringify(file))
+    expect(back.ok && back.data.trackers).toEqual(file.trackers)
+  })
+
   it('carries only plans, log and details from each tracker, never the revisions', () => {
     const cache = { plans: {}, log: {}, details: {}, revs: { '2026-10-19': 3 }, detailRevs: {} }
     const file = buildExport({

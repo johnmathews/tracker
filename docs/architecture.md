@@ -59,14 +59,17 @@ items a tracker with no plan shows: today's default exercises and foods, on the 
 `diet` trackers only; every other tracker starts empty.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). `src/lib/trackers.ts`
-holds a tracker's shape, `{id, name, kind, position, dailyTarget, startWeek, endWeek}` (`Tracker`
+holds a tracker's shape, `{id, name, kind, position, dailyTarget, startWeek, endWeek, colour?}` (`Tracker`
 adds the `rev`), and its rules, as the API's: `normaliseTracker` and `normaliseTrackers` (a URL-safe
 id, a kind the registry has, the first three ids their own kind, a name of 1 to 60 characters, a
 position from 0 to 10,000, a daily target of 1 to 8 or none), `showsIn` (a tracker shows in week W
 when `startWeek <= W` or it has none, and `endWeek > W` or it has none), `inOrder` (by position,
 then id), `isLive` (not gone by a week, a programme's end to come included), `nextPosition`,
 `arrangedPositions` (the positions for a new order, K431) and `firstTrackers`, the three as the API's
-migration made them.
+migration made them. `colour` is one of `TRACKER_COLOURS`, or left out for none (K434): anything else
+is dropped. `trackerTint` gives its token, `var(--tracker-<colour>)`. An element that shows the colour
+sets it as `--tracker` and paints with `bg-tracker`, `border-tracker` or the class `tint-line`
+(`main.css`), the line under the name in the band, Edit plan's bar and a short screen's title line.
 
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
 `#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); both open in the PageDialog over the page they were opened from (K313, K319: `isPanelHash`, and `markPanelOver` and `panelOver`, which note that page's address on the dialog's history entry under the marker `trackerPanelOver`); it checks their shape only, and
@@ -258,8 +261,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       place of PlanFields
 ├── ArrangeTrackersPage.vue  the ArrangeTrackersPage card, at #/arrange-trackers (K431): in the
 │                       narrow PageDialog on a laptop, folded a page under AppPageHead; the live
-│                       trackers in order, each with a RowGrip (listArrange.ts), "Opens first" on
-│                       the one the app opens on; a move saves as the row is put down
+│                       trackers in order, each with a RowGrip (listArrange.ts) and its colour's
+│                       ColourSwatches (K435); a move saves as the row is put down, a colour
+│                       as it is picked
 ├── NewTrackerPage.vue  the NewTrackerPage card, at #/new-tracker (K124, K322): on a laptop in the
 │                       PageDialog, the trackers list at its left and Cancel and Add tracker in its
 │                       foot; folded a page under AppPageHead (K397), Cancel and Add tracker at
@@ -528,7 +532,7 @@ habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only 
 - **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
   `showsIn`, in that order), `live` (the ones not gone by today's week: what New tracker and Arrange
   trackers list, their lines from `useTrackerLine`), `arrangeTrackers` (a new order of the live ones,
-  the ended ones after them, K431), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
+  the ended ones after them, K431), `setColour` (a tracker's colour, null for none, K434), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
   entry; an id not loaded yet reads as its fixed kind for the first three) and `dailyTarget`
   (the tracker's, null for cardio; the kind's default until the trackers load).
 - **A tracker's week:** `plansOf`, `logOf`, `itemsOf` (its own plan, the one it carries forward,
@@ -1486,7 +1490,7 @@ component's own.
 | Group      | Primitives                                                                                                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305; `name`, its words under the icon as a BarAction's tile, K336), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119; `orientation="vertical"`, upright down the left, K339), BrandMark, BarAction (the Header's actions, K47: icons only with a Tooltip, or `named`, K336) |
-| Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, FromDay (`from-day`, the day a plan change counts from, K286), DaysField (`days-field`, an activity's recommended days, K417) |
+| Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, ColourSwatches (`colour-swatches`, a row of measured colours with None first, K435), FromDay (`from-day`, the day a plan change counts from, K286), DaysField (`days-field`, an activity's recommended days, K417) |
 | Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319; wide for Settings and narrow for Profile, K339), ConfirmDialog with ConfirmHost, ShortcutsDialog (every keyboard shortcut, opened by ?, K383), Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312; `disabled` while the control shows its name, and TooltipGroup, one timer for the bar's or the band's icons, K336) |
 | Pages      | PageHead (`page-head`, the top line of every page but the week: Menu, the way back by name, the title, K397), Sidebar (`sidebar`, K369; `current`, the page on screen, K398) |
 | Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), SectionHeader                                 |
@@ -1851,7 +1855,7 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `sidebar-programmes`, `sidebar-home` (every page but the week, K398), `sidebar-ask`, `sidebar-progress`, `sidebar-settings`, `sidebar-print`
   and `sidebar-profile` (K369). The new tracker page
   `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`. Arrange
-  trackers `arrange-trackers-page`, with `opens-first` and `arrange-trackers-said`.
+  trackers `arrange-trackers-page`, with `arrange-trackers-lede` and `arrange-trackers-said`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
   no bar (K52). On a laptop Settings and Profile open in the PageDialog instead (K339): × closes
   them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with AppPageHead (K397): Menu, the way back named by the tracker the week will rest
@@ -2121,10 +2125,13 @@ in the outbox:
 - `tracker-create`: a tracker made here, `POST /api/trackers` with its own `id` (from `newId`),
   `name`, `kind` and the `week` it starts in, so sending it again returns the stored one. The
   server places it last: its position is taken here, unless Arrange trackers has put it before a
-  tracker the server had already (K431), and a place, a name or daily target changed since is
-  queued as a patch;
+  tracker the server had already (K431), and a place, a name, daily target or colour changed since
+  is queued as a patch;
 - `tracker-patch`: a tracker's `name`, `position` and `dailyTarget`, `PATCH /api/trackers/<id>`
-  with the revision last seen; a 409 brings the server's copy in, with a notice, as for a plan;
+  with the revision last seen; a 409 brings the server's copy in, with a notice, as for a plan. The
+  op's `colour: true` says the colour changed here (K434), and only then does the write carry
+  `colour`, null for none. So a device whose cache is from before colours never clears one. A newer
+  patch that replaces a queued one keeps the flag;
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
   screen. The server keeps an earlier end, and so does the device;
 - `settings`: the accent, both daily picks (the `exercise` and `diet` trackers' targets, which the

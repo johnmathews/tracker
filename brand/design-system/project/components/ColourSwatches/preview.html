@@ -1,0 +1,53 @@
+<!-- @dsCard group="Forms" height=420 subtitle="A row of measured colours, None first, exactly one chosen (K435): each tracker's on Arrange trackers" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ColourSwatches — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .variant { margin: 0 0 var(--space-2); color: var(--ink-secondary); }
+  .gap { height: var(--space-6); }
+  .panel { display: inline-block; max-width: 100%; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--panel); }
+  .sw { display: flex; flex: none; }
+  .sw button { display: grid; place-items: center; flex: none; width: 40px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; }
+  .sw i { display: block; width: 24px; height: 24px; border-radius: 50%; }
+  .sw i svg { display: block; width: 24px; height: 24px; }
+  .sw .none { color: var(--control-border); }
+  .sw button:hover i { outline: 1.5px solid var(--control-border); outline-offset: 2px; }
+  .sw [aria-checked="true"] i, .sw [aria-checked="true"]:hover i { outline: 2px solid var(--ink); outline-offset: 3px; }
+  .phone { width: 343px; max-width: 100%; }
+  .phone .sw button { flex: 1; width: auto; max-width: 56px; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  @media (max-width: 640px) { body { padding: var(--space-4); } .panel { padding: var(--space-2) 0; } .panel .sw button { flex: 1; width: auto; } }
+</style>
+</head>
+<body>
+<p class="variant label">Teal chosen, in a dialog</p>
+<div class="panel"><div class="sw" role="radiogroup" aria-label="Colour for Kettlebells"><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="None" title="None"><i class="none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="11.25"/><path d="M4 20 20 4"/></svg></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Blue" title="Blue"><i style="background: var(--tracker-blue)"></i></button><button type="button" role="radio" aria-checked="true" tabindex="0" aria-label="Teal" title="Teal"><i style="background: var(--tracker-teal)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Violet" title="Violet"><i style="background: var(--tracker-violet)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Pink" title="Pink"><i style="background: var(--tracker-pink)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Orange" title="Orange"><i style="background: var(--tracker-orange)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Yellow" title="Yellow"><i style="background: var(--tracker-yellow)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Brown" title="Brown"><i style="background: var(--tracker-brown)"></i></button></div></div>
+<div class="gap"></div>
+<p class="variant label">None chosen, as every tracker starts</p>
+<div class="sw" role="radiogroup" aria-label="Colour for Food"><button type="button" role="radio" aria-checked="true" tabindex="0" aria-label="None" title="None"><i class="none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="11.25"/><path d="M4 20 20 4"/></svg></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Blue" title="Blue"><i style="background: var(--tracker-blue)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Teal" title="Teal"><i style="background: var(--tracker-teal)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Violet" title="Violet"><i style="background: var(--tracker-violet)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Pink" title="Pink"><i style="background: var(--tracker-pink)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Orange" title="Orange"><i style="background: var(--tracker-orange)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Yellow" title="Yellow"><i style="background: var(--tracker-yellow)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Brown" title="Brown"><i style="background: var(--tracker-brown)"></i></button></div>
+<div class="gap"></div>
+<p class="variant label">Folded: the row is as wide as its place, 343px at 375px</p>
+<div class="phone"><div class="sw" role="radiogroup" aria-label="Colour for Running"><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="None" title="None"><i class="none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="11.25"/><path d="M4 20 20 4"/></svg></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Blue" title="Blue"><i style="background: var(--tracker-blue)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Teal" title="Teal"><i style="background: var(--tracker-teal)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Violet" title="Violet"><i style="background: var(--tracker-violet)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Pink" title="Pink"><i style="background: var(--tracker-pink)"></i></button><button type="button" role="radio" aria-checked="true" tabindex="0" aria-label="Orange" title="Orange"><i style="background: var(--tracker-orange)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Yellow" title="Yellow"><i style="background: var(--tracker-yellow)"></i></button><button type="button" role="radio" aria-checked="false" tabindex="-1" aria-label="Brown" title="Brown"><i style="background: var(--tracker-brown)"></i></button></div></div>
+<script>
+  // The roving Tab stop and the keys Reka gives in the app: the arrows move and pick.
+  for (const group of document.querySelectorAll('.sw')) {
+    const all = [...group.children]
+    const pick = (b) => {
+      all.forEach((x) => { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1 })
+      b.focus()
+    }
+    group.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) pick(b) })
+    group.addEventListener('keydown', (e) => {
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]
+      if (!step) return
+      e.preventDefault()
+      pick(all[(all.indexOf(e.target) + step + all.length) % all.length])
+    })
+  }
+</script>
+</body>
+</html>

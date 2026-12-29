@@ -146,6 +146,31 @@
         text-overflow: ellipsis;
         white-space: nowrap;
       }
+      /* The tracker's colour (Header card, K434): a line under the name, as wide as the name. */
+      .fs .tint {
+        position: relative;
+        display: inline-block;
+        max-width: 100%;
+        margin: -0.2em 0;
+        padding: 0.2em 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        vertical-align: top;
+      }
+      .fs .head h2:has(.tint),
+      .fs .bar .b-name:has(.tint) {
+        overflow: visible;
+      }
+      .fs .tint::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: min(calc(50% + 0.6em), calc(100% - max(5px, calc(var(--u) * 5))));
+        height: max(5px, calc(var(--u) * 5));
+        border-radius: 2px;
+        background: var(--tracker, transparent);
+      }
       /* Menu and Save: IconButtons at the week's size (K305), 30u icons in 48u targets, never
          under a phone's 26px in 44px, in ink-secondary (ink on hover), reaching past the line, so
          it keeps the title's height. Menu's left edge sits 10px past the margin, so the icon lines
@@ -1276,6 +1301,9 @@
 
         const count = (row) => row.marks.filter(Boolean).length
         const TITLES = { exercises: 'Strength', cardio: 'Cardio', food: 'Food' }
+        // Each tracker's colour (K434); Food has none.
+        const TINTS = { exercises: 'violet', cardio: 'orange' }
+        const tint = (section) => (TINTS[section] ? ` style="--tracker: var(--tracker-${TINTS[section]})"` : '')
         const ITEM = { exercises: 'Exercise', cardio: 'Cardio', food: 'Food' }
         const ORDER = ['exercises', 'cardio', 'food']
         // Lucide's icons, as the app draws them: menu, check, chevron-down, plus, minus, trash-2,
@@ -1291,7 +1319,7 @@
           '<path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>'
         const PENCIL =
           '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>'
-        const ORDER =
+        const SORT =
           '<path d="M11 5h10"/><path d="M11 12h10"/><path d="M11 19h10"/><path d="M4 4h1v5"/><path d="M4 9h2"/><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"/>'
         const LAYERS =
           '<path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z"/><path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845"/>'
@@ -1327,11 +1355,11 @@
          */
         function head(state, section, name = TITLES[section]) {
           if (!state.short)
-            return `<header class="head band-line"><span class="lead-icons">${menuBtn(section)}</span><h2>${name}</h2><span aria-hidden="true"></span></header>`
+            return `<header class="head band-line"><span class="lead-icons">${menuBtn(section)}</span><h2><span class="tint"${tint(section)}>${name}</span></h2><span aria-hidden="true"></span></header>`
           if (state.edit)
-            return `<header class="head">${menuBtn(section)}<h2><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${name}">${name}</span></h2>${target(section)}<button type="button" class="pull" aria-label="${WEEK}: week and actions" aria-expanded="false" data-pull>${WEEK}${svg(CHEV)}</button>${doneBtn()}</header>`
+            return `<header class="head">${menuBtn(section)}<h2><span class="tint"${tint(section)}><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${name}">${name}</span></span></h2>${target(section)}<button type="button" class="pull" aria-label="${WEEK}: week and actions" aria-expanded="false" data-pull>${WEEK}${svg(CHEV)}</button>${doneBtn()}</header>`
           const page = section === ORDER[0] ? `<span class="pg" aria-hidden="true">${WEEK}</span>` : ''
-          return `<header class="head">${menuBtn(section)}<h2>${name}</h2>${page}</header>`
+          return `<header class="head">${menuBtn(section)}<h2><span class="tint"${tint(section)}>${name}</span></h2>${page}</header>`
         }
         /** Round 3: a day whose marked exercises reach the daily pick. Only the Exercises screen shows it. */
         const dayMet = (rows, i, section) =>
@@ -1440,7 +1468,7 @@
             : it(PENCIL, 'Edit plan', 'E', ' aria-keyshortcuts="E" data-edit')
           const progress = at === 'food' ? '' : it(UP, 'Progress', '', ` aria-label="Progress of ${TITLES[at]}"`)
           const g1 = `<div><p class="hdg" id="sg-${at}">${TITLES[at]}</p><ul aria-labelledby="sg-${at}">${it(PLUS, ADD_WORDS[at], 'A', ' aria-keyshortcuts="A"')}${edit}${it(CHAT, 'Ask', 'C', ' aria-keyshortcuts="C"')}${progress}</ul></div>`
-          const g2 = `<div><p class="hdg" id="sg-trackers">Manage trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker', 'T', ' aria-keyshortcuts="T"')}${it(ORDER, 'Arrange trackers', 'R', ' aria-keyshortcuts="R"')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}${it(BIN, 'Delete tracker', 'D', ` aria-label="Delete tracker, ${TITLES[at]}" aria-keyshortcuts="D"`)}</ul></div>`
+          const g2 = `<div><p class="hdg" id="sg-trackers">Manage trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker', 'T', ' aria-keyshortcuts="T"')}${it(SORT, 'Arrange trackers', 'R', ' aria-keyshortcuts="R"')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}${it(BIN, 'Delete tracker', 'D', ` aria-label="Delete tracker, ${TITLES[at]}" aria-keyshortcuts="D"`)}</ul></div>`
           const g3 = `<ul aria-label="You">${it(PRINTER, 'Print…')}${it(SLIDERS, 'Settings', 'S', ' aria-keyshortcuts="S"')}${it(USER, 'Profile', 'demo@example.com')}</ul>`
           return `<div class="scrim" data-close></div><div class="side" role="dialog" aria-modal="true" aria-label="Menu"><div class="s-head"><button type="button" class="ico" aria-label="Close the menu" data-close>${svg(X)}</button></div><div class="s-cols"><div class="s-body">${g1}${g2}</div><div class="s-foot">${g3}</div></div></div>`
         }
@@ -1451,7 +1479,7 @@
         function bar(state) {
           if (state.edit && !state.short) {
             const at = state.el.querySelector('.scroller') ? onScreen(state.el.querySelector('.scroller')) : 'exercises'
-            return `<header class="bar name-bar"><span class="b-start">${menuBtn(at)}</span><span class="b-name"><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${TITLES[at]}" data-here="name">${TITLES[at]}</span></span><span class="b-end">${doneBtn()}</span></header>`
+            return `<header class="bar name-bar"><span class="b-start">${menuBtn(at)}</span><span class="b-name"><span class="tint"${tint(at)} data-tint><span class="field" role="textbox" tabindex="0" aria-label="Tracker name, ${TITLES[at]}" data-here="name">${TITLES[at]}</span></span></span><span class="b-end">${doneBtn()}</span></header>`
           }
           return `<header class="bar arrows"><nav class="week" aria-label="Week"><button class="icon-btn" type="button" aria-label="Previous week">${icon('m15 18-6-6 6-6')}</button><span class="week-label">${WEEK}</span><button class="icon-btn" type="button" aria-label="Next week">${icon('m9 18 6-6-6-6')}</button></nav></header>`
         }
@@ -1481,6 +1509,7 @@
           const field = state.el.querySelector('[data-here="name"]')
           if (field && field.textContent !== TITLES[at]) {
             field.textContent = TITLES[at]
+            field.closest('[data-tint]').style.setProperty('--tracker', TINTS[at] ? `var(--tracker-${TINTS[at]})` : 'transparent')
             field.setAttribute('aria-label', `Tracker name, ${TITLES[at]}`)
           }
           state.el

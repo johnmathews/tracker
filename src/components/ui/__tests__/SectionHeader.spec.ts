@@ -26,6 +26,15 @@ describe('SectionHeader', () => {
     expect(hint.attributes('data-noprint')).toBeDefined()
   })
 
+  it('draws the tracker’s colour under the title when it has one (K434)', () => {
+    expect(header().get('h2').classes()).not.toContain('tint-line')
+    const title = mount(SectionHeader, {
+      props: { title: 'Food', headingId: 'food-heading', tint: 'var(--tracker-teal)' },
+    }).get<HTMLElement>('h2')
+    expect(title.classes()).toContain('tint-line')
+    expect(title.element.style.getPropertyValue('--tracker')).toBe('var(--tracker-teal)')
+  })
+
   it('leaves the hint out when there is none', () => {
     expect(header().find('[data-slot="section-hint"]').exists()).toBe(false)
   })

@@ -5,7 +5,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
 import { FOLDED } from '@/components/ui/side-panel'
-import { MAX_TRACKER_NAME } from '@/lib/trackers'
+import { MAX_TRACKER_NAME, trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
@@ -175,6 +175,10 @@ const nameTracker = computed(
 /** What the field says: the tracker's name, until it is typed in. */
 const nameDraft = ref(nameTracker.value?.name ?? '')
 const nameError = ref<string | undefined>()
+/** The colour of the line under the name (K434); none under an empty name, whose message is there. */
+const nameTint = computed(() =>
+  nameTracker.value && !nameError.value ? trackerTint(nameTracker.value) : undefined,
+)
 /** The name the field last showed: a change from elsewhere replaces a draft still the same. */
 let nameFrom = nameDraft.value
 watch(nameDraft, (now) => {
@@ -445,7 +449,7 @@ function skipToToday(): void {
             class="relative col-start-2 row-start-1 flex h-(--band-name-line) min-w-0 items-center justify-center gap-x-(--band-name-link-gap)"
           >
             <!-- The name in the week's type, as the band's, cut with an ellipsis at the section
-                 title's size (fitBandName). -->
+                 title's size (fitBandName), over the tracker's colour as there (K434). -->
             <div
               data-slot="bar-name-text"
               class="display min-w-0 text-(length:--fs-title) leading-[1.1] text-ink"
@@ -457,6 +461,8 @@ function skipToToday(): void {
                 :error="!!nameError"
                 :describedby="nameError ? `${nameId}-error` : undefined"
                 :title="nameTracker.name"
+                class="tint-line [--tint-line-inset:max(8px,calc(var(--u)*12))]"
+                :style="{ '--tracker': nameTint }"
                 :data-testid="`name-field-${nameTracker.id}`"
                 @focus="naming = nameTracker.id"
                 @enter="onNameEnter"

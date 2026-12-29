@@ -11,7 +11,7 @@ import { BAR_ID, barDown } from '@/composables/barReveal'
 import { dayMonth } from '@/lib/dates'
 import { countedSets, isRecovery, metDays as daysMet, recommendedLeft } from '@/lib/tracker'
 import { MAX_DAILY_PICK, MIN_DAILY_PICK, WEEKDAYS, type Mark } from '@/lib/storage'
-import { MAX_TRACKER_NAME, showsIn, type TrackerInfo } from '@/lib/trackers'
+import { MAX_TRACKER_NAME, showsIn, trackerTint, type TrackerInfo } from '@/lib/trackers'
 import {
   TRACKER_TYPES,
   changedDetails,
@@ -546,6 +546,7 @@ function onNameBlur(): void {
         :heading-id="headingId(tracker)"
         :week="planner.label"
         :page="first ? planner.barLabel : undefined"
+        :tint="planner.configMode ? undefined : trackerTint(tracker)"
         :class="lineClass"
       >
         <!-- Menu alone on a short screen, which has no band (K374, mockup 261222-landscape-sidebar):
@@ -571,7 +572,8 @@ function onNameBlur(): void {
             :label="`Tracker name, ${tracker.name}`"
             :error="!!nameError"
             :describedby="nameError ? `${nameId}-error` : undefined"
-            class="short:ml-0 short:overflow-hidden short:align-top short:text-ellipsis short:whitespace-nowrap"
+            class="tint-line [--tint-line-inset:max(8px,calc(var(--u)*12))] short:-my-[0.2em] short:ml-0 short:overflow-hidden short:py-[0.2em] short:align-top short:text-ellipsis short:whitespace-nowrap"
+            :style="{ '--tracker': nameError ? undefined : trackerTint(tracker) }"
             :data-testid="`name-field-${tracker.id}`"
             @enter="onNameEnter"
             @escape="onNameEscape"

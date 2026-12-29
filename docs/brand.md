@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 67 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, 69 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -50,7 +50,7 @@ never a control border), `control-border` (inputs, outlined buttons, the day's b
 goals, hints), `error-ink` (form errors) and `focus` (the focus ring). `scrim` dims the page behind a
 dialog.
 
-Ten project roles each mean one thing, and nothing else may use them:
+Eleven project roles each mean one thing, and nothing else may use them:
 
 | Role          | Means                                                                                                                                                                                                                                                                                                                 | Never                       |
 | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
@@ -65,6 +65,7 @@ Ten project roles each mean one thing, and nothing else may use them:
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
 | `today-<colour>` and `today-<colour>-on` | Today's highlight, when Settings › Labs › Today's highlight is one of `today-orange`, `today-pale-red`, `today-ink`, `today-violet` or `today-sand`: the fill of today's day name, its words in the `-on` token, with no line anywhere (K363), and the Labs swatch | A met day, a rest day, links, buttons, paper |
 | `recommended-<colour>` | A recommended day still to do (K415), when Settings › Labs › Recommended days is one of `recommended-violet`, `recommended-orange`, `recommended-amber`, `recommended-ink`, `recommended-blue`, `recommended-dark-green` or `recommended-light-green` (K416): the border of its empty box, at the box's own weight, and the Labs swatch | A mark, text, links, buttons, paper |
+| `tracker-<colour>` | A tracker's colour, picked on Arrange trackers (K434, K435): the line under its name in the band, Edit plan's bar and a short screen's title line, and there under its name in the list, and the swatch. One of `tracker-blue`, `tracker-teal`, `tracker-violet`, `tracker-pink`, `tracker-orange`, `tracker-yellow` or `tracker-brown`; None, the default, uses none | A mark, text, links, buttons, paper |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
 The rest colours are the one colour a person picks, in Settings › Appearance › **Rest day colour**:
@@ -83,6 +84,10 @@ Recommended days work the same way (K416): seven measured colours, Violet by def
 reaches 3:1 on `canvas`, `tile`, `panel` and every rest band in both themes, 49 pairs the gate
 measures. The app maps the choice to `--recommended` through `data-recommended-colour` on the root.
 The two greens differ from `pen` in lightness or hue, and only ever draw an empty box's border.
+A tracker's colour works the same way (K434): seven measured colours and None, the default. Each
+reaches 3:1 on `canvas` and `panel` in both themes, 14 pairs the gate measures. There is no green and
+no red, which a mark uses. The app sets it as `--tracker` on the element that shows it, since each
+tracker has its own. The colour is never the only cue: the name is always beside it.
 Outside the day's mark, no meaning rests on colour alone: a met day's name and a met week's count
 are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name, and a recommended day still to do adds "recommended" (K415). The day's mark is the one exception, by the
 owner's choice (K15): its pen alone tells great, partial and missed apart on screen, and the
@@ -312,6 +317,8 @@ everything but the rows and day boxes on a laptop or desktop, and Settings took 
 sizes there.
 The same day (K431, mockup `261228-arrange-trackers`) the sidebar got Arrange trackers, where the
 order of the trackers is set and the first is the one the app opens on.
+On 2026-12-29 (K434, K435, mockup `261229-today-and-colours`) each tracker could have a colour, a line
+under its name, picked from the ColourSwatches on Arrange trackers.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

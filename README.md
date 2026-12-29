@@ -90,7 +90,8 @@
     a phone: a name, a kind with a line saying what it records, and your trackers listed beside
     it (under it on a phone), the new one last, filling in as you type. **Esc** closes it;
   - **Arrange trackers** in the sidebar, or **R**, lists your trackers in order. Drag one by its
-    grip, or press Space, then ↑ or ↓, then Space. The app opens on the first one;
+    grip, or press Space, then ↑ or ↓, then Space. The app opens on the first one. Each can have
+    a colour, a line under its name;
   - pressing a name opens that item's page, where everything about it changes, in either mode:
     a click on its name renames it, its notes edit where they stand, formatted, with a bar for
     selected words, and **Remove**, at the modal's bottom right, takes it off the week after a

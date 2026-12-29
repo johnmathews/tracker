@@ -56,6 +56,7 @@ import {
   MAX_TRACKERS,
   firstTrackers,
   inOrder,
+  isTrackerColour,
   isTrackerId,
   nextPosition,
   normaliseTrackerName,
@@ -287,8 +288,17 @@ function mondayKey(v: unknown): string | null {
 
 /** A tracker without its revision, as an export carries it. */
 function infoOf(t: Tracker): TrackerInfo {
-  const { id, name, kind, position, dailyTarget, startWeek, endWeek } = t
-  return { id, name, kind, position, dailyTarget, startWeek, endWeek }
+  const { id, name, kind, position, dailyTarget, startWeek, endWeek, colour } = t
+  return {
+    id,
+    name,
+    kind,
+    position,
+    dailyTarget,
+    startWeek,
+    endWeek,
+    ...(colour ? { colour } : {}),
+  }
 }
 
 /** Set one mask's bit, creating the week on first use. */
@@ -985,6 +995,11 @@ export class FakeApi {
         }
         changes.dailyTarget = target
       }
+      // As the API (K434): a colour or null for none, and anything else is refused.
+      if ('colour' in body) {
+        if (body.colour !== null && !isTrackerColour(body.colour)) return error(400, 'invalid')
+        changes.colour = body.colour ?? undefined
+      }
       if (!Object.keys(changes).length || typeof body.rev !== 'number') {
         return error(400, 'invalid')
       }
@@ -994,6 +1009,7 @@ export class FakeApi {
         return error(409, 'conflict', { tracker: t, rev: t.rev })
       }
       Object.assign(t, changes, { rev: t.rev + 1 })
+      if (t.colour === undefined) delete t.colour
       // As the API: the first trackers' targets write the settings kept in step with them.
       if (a.settings && changes.dailyTarget != null) {
         if (t.id === 'exercise') a.settings.dailyPick = changes.dailyTarget

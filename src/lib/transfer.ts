@@ -184,7 +184,7 @@ export function buildExport(input: {
   now?: Date
 }): ExportFile {
   const trackers = inOrder(input.trackers).map(
-    ({ id, name, kind, position, dailyTarget, startWeek, endWeek }): TrackerInfo => ({
+    ({ id, name, kind, position, dailyTarget, startWeek, endWeek, colour }): TrackerInfo => ({
       id,
       name,
       kind,
@@ -192,6 +192,7 @@ export function buildExport(input: {
       dailyTarget,
       startWeek,
       endWeek,
+      ...(colour ? { colour } : {}),
     }),
   )
   const sections: Record<string, FileSection> = {}
