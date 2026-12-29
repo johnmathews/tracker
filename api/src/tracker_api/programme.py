@@ -60,8 +60,8 @@ from .validate import (
     Measure,
     Weekday,
     normalise_weekdays,
-    whole,
 )
+from .values import whole
 
 FORMAT = "tracker-programme/1"
 #: The generated schema, served as `GET /api/programme.schema.json`.

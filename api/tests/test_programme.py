@@ -394,7 +394,7 @@ def test_output_values_have_the_item_shapes() -> None:
     run = week["run"]
     assert type(run["target"]) is int
     assert type(run["duration"]) is int
-    assert type(run["distance"]) is int  # 4 km: whole, as validate.whole() writes it
+    assert type(run["distance"]) is int  # 4 km: whole, as values.whole() writes it
     assert type(week["long-ride"]["distance"]) is float  # 24.2
     item = validate.normalise_cardio({"id": "x", "name": "Run", **run})
     assert item == {"id": "x", "name": "Run", **run}

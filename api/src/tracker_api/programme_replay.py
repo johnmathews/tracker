@@ -128,7 +128,8 @@ from .programme import (
     resolve_activity,
     whole_in,
 )
-from .validate import MAX_RUN_ACTIVITIES, Item, whole
+from .validate import MAX_RUN_ACTIVITIES, Item
+from .values import whole
 
 CHANGE_TYPES = (
     "pause-programme",

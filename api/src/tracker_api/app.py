@@ -51,12 +51,12 @@ from .validate import (
     monday_key,
     normalise_title,
     parse_export,
-    parse_json,
     tick_mark,
     tick_sets,
     week_key,
     week_monday,
 )
+from .values import parse_json
 
 #: The package's logger; `create_app_from_env` gives it a handler.
 log = logging.getLogger("tracker_api")

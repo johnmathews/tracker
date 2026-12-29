@@ -57,7 +57,6 @@ from .programme_replay import (
 )
 from .types import SECTION_TYPES, TYPES, PickKey, TypeId
 from .validate import (
-    BLANK,
     COUNT_BITS,
     DEFAULT_REST_COLOUR,
     DEFAULT_REST_LOOK,
@@ -144,10 +143,10 @@ from .validate import (
     normalise_portable,
     normalise_reason,
     pack_counts,
-    parse_json,
     plan_source,
     unpack_counts,
 )
+from .values import BLANK, parse_json
 from .work import plain_activities, plain_weeks, work_for_weeks, work_json
 
 log = logging.getLogger(__name__)

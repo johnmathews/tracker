@@ -19,7 +19,6 @@ from tracker_api.validate import (
     counted_sets,
     is_recovery,
     is_steps,
-    js_trim,
     keep_counted,
     keeps_count,
     merge_counts,
@@ -42,6 +41,7 @@ from tracker_api.validate import (
     unpack_counts,
     week_key,
 )
+from tracker_api.values import js_trim
 
 
 def test_week_key_accepts_any_dated_shape_and_rejects_the_rest() -> None:

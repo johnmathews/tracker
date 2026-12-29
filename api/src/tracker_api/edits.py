@@ -86,7 +86,6 @@ from .insights import (
 from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     ANSWER_MEASURES,
-    BLANK,
     COUNTED_KINDS,
     DAY_FIELDS,
     MARK_KINDS,
@@ -133,7 +132,6 @@ from .validate import (
     is_recovery,
     is_week,
     is_word,
-    js_trim,
     normalise_group,
     normalise_kind_items,
     normalise_plan_days,
@@ -142,6 +140,7 @@ from .validate import (
     strict_kind_item,
     week_goal_of,
 )
+from .values import BLANK, js_trim
 
 #: The tools' words for an item's fields, and the key each is stored under: in the week's plan,
 #: but `notes` and `recommendedDays` in the item's details.
