@@ -157,8 +157,8 @@ What several screens share has one home:
 
 - `src/lib/folded.ts`: `FOLDED` and `SHORT`, the two window sizes the code asks about. A test holds
   them to `main.css`.
-- `src/composables/nameField.ts` (`useNameField`): a tracker's name being typed, in the bar and in
-  Edit plan's line.
+- `src/composables/nameField.ts` (`useNameField`): a tracker's name being typed in Edit plan, on
+  the bar's line and on a short screen's title lines.
 - `src/composables/previewConfirm.ts` (`usePreviewConfirm`): a change to a run, previewed and then
   confirmed, in the ChangeSheet and the RunActionSheet.
 

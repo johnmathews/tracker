@@ -11,9 +11,10 @@
 
 - **Today.** The app opens on Today, the screen before your trackers. **Planned for** today lists
   the activities with today among their recommended days, and says how many are done. **Any day
-  this week** lists those with no recommended days, and those whose day went by with too few left
-  for the goal. An activity whose goal the other days already meet is on neither list. Each row has
-  today's box, the same one as in the tracker. A press on a tracker's name goes to that tracker.
+  this week** lists those with no recommended days, and those with fewer recommended days left than
+  the goal still needs. An activity whose goal the other days already meet is on neither list. Each
+  row has today's box, the same one as in the tracker. A press on a tracker's name goes to that
+  tracker.
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
   Cardio, Food, Mobility or Habits. The kind decides what an item records and how a day is marked.
