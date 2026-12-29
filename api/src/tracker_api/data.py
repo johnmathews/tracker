@@ -89,6 +89,7 @@ from .validate import (
     Tracked,
     Tracker,
     TrackerChanges,
+    TrackerColour,
     TrackerInfo,
     Turn,
     Weekday,
@@ -110,6 +111,7 @@ from .validate import (
     is_section_look,
     is_text_size,
     is_today_border,
+    is_tracker_colour,
     is_week_title,
     is_week_view,
     is_wheel_clicks,
@@ -384,11 +386,11 @@ TARGET_SETTINGS: dict[str, tuple[PickKey, str]] = {
     "exercise": ("dailyPick", "daily_pick"),
     "diet": ("foodPick", "food_pick"),
 }
-_TRACKER_COLUMNS = "id, kind, name, position, daily_target, start_week, end_week, rev"
+_TRACKER_COLUMNS = "id, kind, name, position, daily_target, start_week, end_week, colour, rev"
 
 
 def _tracker(row: sqlite3.Row) -> Tracker:
-    return {
+    tracker: Tracker = {
         "id": row["id"],
         "name": row["name"],
         "kind": row["kind"],
@@ -398,6 +400,10 @@ def _tracker(row: sqlite3.Row) -> Tracker:
         "endWeek": row["end_week"],
         "rev": row["rev"],
     }
+    # Left out for none (K434), and for one this version doesn't know.
+    if is_tracker_colour(row["colour"]):
+        tracker["colour"] = row["colour"]
+    return tracker
 
 
 def load_trackers(conn: sqlite3.Connection, user_id: int) -> list[Tracker]:
@@ -454,8 +460,8 @@ def _next_position(conn: sqlite3.Connection, user_id: int) -> int:
 def _insert_tracker(conn: sqlite3.Connection, user_id: int, t: TrackerInfo) -> None:
     conn.execute(
         "INSERT INTO trackers"
-        " (user_id, id, kind, name, position, daily_target, start_week, end_week, rev)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)",
+        " (user_id, id, kind, name, position, daily_target, start_week, end_week, colour, rev)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)",
         (
             user_id,
             t["id"],
@@ -465,6 +471,7 @@ def _insert_tracker(conn: sqlite3.Connection, user_id: int, t: TrackerInfo) -> N
             t["dailyTarget"],
             t["startWeek"],
             t["endWeek"],
+            t.get("colour"),
         ),
     )
 
@@ -526,26 +533,30 @@ def _sync_setting(conn: sqlite3.Connection, user_id: int, tracker_id: str, targe
 def patch_tracker(
     conn: sqlite3.Connection, user_id: int, tracker_id: str, changes: TrackerChanges, rev: int
 ) -> TrackerSaved | TrackerConflict | None:
-    """Change a tracker's name, position or daily target if `rev` is current, by put_plan's
+    """Change a tracker's name, position, daily target or colour if `rev` is current, by put_plan's
     rules: a stale `rev` conflicts unless the tracker already reads so. None when the user has
     no such tracker. The `exercise` and `diet` trackers' targets go to the settings too."""
     with transaction(conn):
         stored = load_tracker(conn, user_id, tracker_id)
         if stored is None:
             return None
-        merged: Tracker = {**stored, **changes}
+        merged = cast(Tracker, {**stored, **changes})
+        # None is no colour (K434), which a stored tracker words by leaving it out.
+        if merged.get("colour") is None:
+            merged.pop("colour", None)
         if merged == stored:
             return TrackerSaved(stored)
         if rev != stored["rev"]:
             return TrackerConflict(stored)
         merged["rev"] = stored["rev"] + 1
         conn.execute(
-            "UPDATE trackers SET name = ?, position = ?, daily_target = ?, rev = ?"
+            "UPDATE trackers SET name = ?, position = ?, daily_target = ?, colour = ?, rev = ?"
             " WHERE user_id = ? AND id = ?",
             (
                 merged["name"],
                 merged["position"],
                 merged["dailyTarget"],
+                merged.get("colour"),
                 merged["rev"],
                 user_id,
                 tracker_id,
@@ -2991,12 +3002,14 @@ def _new_run(
     *,
     when: When,
     make_id: Callable[[Container[str]], str],
+    colour: TrackerColour | None = None,
 ) -> tuple[Tracker, _Loaded]:
     """A start's writes (§4), for Start programme and a restart (K164): the tracker, last in the
     week, from the start date's Monday, with the document's daily target, ending after the run's
     last Sunday; the run with its own copy of `doc` and `params`; each activity's notes and link
     as its item's details; every week of the run; and the start week's days before today, sealed.
-    Inside the caller's transaction. Raises TooManyTrackers past MAX_TRACKERS."""
+    A restart gives the old tracker's `colour` (K434). Inside the caller's transaction. Raises
+    TooManyTrackers past MAX_TRACKERS."""
     trackers = load_trackers(conn, user_id)
     if len(trackers) >= MAX_TRACKERS:
         raise TooManyTrackers
@@ -3015,6 +3028,8 @@ def _new_run(
         "endWeek": None if rp.end is None else _week_after(rp.end),
         "rev": 1,
     }
+    if colour is not None:
+        tracker["colour"] = colour
     _insert_tracker(conn, user_id, tracker)
     conn.execute(
         "INSERT INTO programme_runs"
@@ -3582,6 +3597,8 @@ def restart_run(
     with transaction(conn):
         loaded = _load_run(conn, user_id, tracker_id, when)
         assert loaded is not None  # runs are never deleted
+        was = load_tracker(conn, user_id, tracker_id)
+        assert was is not None  # it has a run
         loaded = _seal(conn, user_id, loaded, when)
         rp = loaded.replay(until=when.today)
         if rev != _restart_token(conn, user_id, loaded, run, title, when):
@@ -3604,6 +3621,7 @@ def restart_run(
             title,
             when=when,
             make_id=make_id,
+            colour=was.get("colour"),
         )
         _check_growth(before, usage(conn, user_id), quota)
     old = load_tracker(conn, user_id, tracker_id)
@@ -4252,8 +4270,9 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
 
 def _add_trackers(conn: sqlite3.Connection, user_id: int, data: ExportData) -> dict[str, TypeId]:
     """Add the file's trackers the user has no id for, after the user's own in the file's order,
-    up to MAX_TRACKERS; each keeps its name, kind, daily target and weeks. A tracker the user has
-    is never changed, and never ended. Returns the kind of every tracker the user now has."""
+    up to MAX_TRACKERS; each keeps its name, kind, daily target, weeks and colour. A
+    tracker the user has is never changed, and never ended. Returns the kind of every tracker the
+    user now has."""
     have = {t["id"]: t["kind"] for t in load_trackers(conn, user_id)}
     position = _next_position(conn, user_id)
     for t in sorted(data["trackers"], key=lambda t: t["position"]):

@@ -86,6 +86,8 @@ type Tracker = {
   dailyTarget: number | null
   startWeek: string | null
   endWeek: string | null
+  /** The colour of the line under its name (K434); left out for none. */
+  colour?: string
   rev: number
 }
 
@@ -262,6 +264,8 @@ function trackerReply(s: MockState, method: string, path: string, body: unknown)
     if (typeof b.name === 'string') tracker.name = b.name.trim()
     if (typeof b.position === 'number') tracker.position = b.position
     if (b.dailyTarget !== undefined) tracker.dailyTarget = b.dailyTarget as number | null
+    if (typeof b.colour === 'string') tracker.colour = b.colour
+    else if (b.colour === null) delete tracker.colour
     tracker.rev += 1
     return tracker
   }

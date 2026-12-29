@@ -2106,6 +2106,16 @@ how to say which is first, since the app opened on one they didn't want first.
 | ---- | -------- | --- |
 | K431 | The sidebar's Manage trackers has **Arrange trackers** (key R), at `#/arrange-trackers`: the narrow dialog on a laptop, a page folded. It lists every tracker still running or to come, a programme's too, each moved by its grip or the keyboard, and each move is saved as the tracker is put down. The first is the one the app opens on, tagged "Opens first"; there is no other setting for it. Trackers that have ended go after the rest. A new tracker or programme still goes last. New tracker's list takes the same trackers, so it now shows running programmes. No API change | John's pick from mockup `261228-arrange-trackers`, A, over the trackers as the sidebar's first group, which made the menu scroll at four trackers. The app has always opened on the first tracker, so one order answers both questions |
 
+**Today, and a colour for each tracker.** On 2026-12-29 John, with several programmes running, asked
+for a way to see "what do i need to do today" without scrolling through every tracker, and for a colour
+to know each tracker by. The rules are in
+[specs/2026-12-29-today-and-tracker-colours.md](specs/2026-12-29-today-and-tracker-colours.md).
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K434 | A tracker can have a **colour**: blue, teal, violet, pink, orange, yellow or brown, or none, the default. It is a line under the tracker's name, as wide as the name, in the band, Edit plan's bar and a short screen's title line. It is saved with the account (`trackers.colour`, migration 37), exported, and kept when a programme restarts. It is never printed | John: "the accent could be the color of the underline for the tracker title", and the pick of 2A from mockup `261229-today-and-colours`. The colours are fixed so that each can be measured at 3:1 on `canvas` and `panel` in both themes. Green and red are left out because marks use them. The name is always there, so colour is never the only cue |
+| K435 | The colour is picked on **Arrange trackers**, from eight swatches on each tracker's row, None first (ColourSwatches). A pick is saved at once. The "Opens first" tag goes, and the page says "Today comes first, then your trackers in this order." Amends K431 | Arrange trackers already lists every tracker, so the colours are chosen side by side. With Today first (K432), no tracker is the one the app opens on |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

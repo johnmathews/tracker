@@ -223,8 +223,12 @@ export type Op =
   | { kind: 'settings' }
   /** A tracker made here: sent with its id, so sending it again is safe. */
   | { kind: 'tracker-create'; section: string }
-  /** A tracker's name, position or daily target, sent with the revision last seen. */
-  | { kind: 'tracker-patch'; section: string }
+  /**
+   * A tracker's name, position, daily target or colour, sent with the revision last seen. `colour`:
+   * the colour changed here, so it is sent, null for none (K434). A write without it leaves the
+   * server's alone, since a cache from before colours has none to send.
+   */
+  | { kind: 'tracker-patch'; section: string; colour?: true }
   /** Delete tracker (K122): the tracker ends from `week`, the week that was on screen. */
   | { kind: 'tracker-end'; section: string; week: string }
   /**
@@ -496,8 +500,17 @@ function own(v: unknown, key: string): unknown {
 
 /** A tracker without its revision: what the stores hold. */
 function infoOf(t: Tracker): TrackerInfo {
-  const { id, name, kind, position, dailyTarget, startWeek, endWeek } = t
-  return { id, name, kind, position, dailyTarget, startWeek, endWeek }
+  const { id, name, kind, position, dailyTarget, startWeek, endWeek, colour } = t
+  return {
+    id,
+    name,
+    kind,
+    position,
+    dailyTarget,
+    startWeek,
+    endWeek,
+    ...(colour ? { colour } : {}),
+  }
 }
 
 /** A tracker from the API, validated as a file's is, with its revision (0 when it has none). */
@@ -678,8 +691,14 @@ export function diff(base: Snapshot, local: Snapshot): Op[] {
       ops.push({ kind: 'tracker-create', section })
       continue
     }
-    if (l.name !== b.name || l.position !== b.position || l.dailyTarget !== b.dailyTarget) {
-      ops.push({ kind: 'tracker-patch', section })
+    const colour = l.colour !== b.colour
+    if (
+      colour ||
+      l.name !== b.name ||
+      l.position !== b.position ||
+      l.dailyTarget !== b.dailyTarget
+    ) {
+      ops.push({ kind: 'tracker-patch', section, ...(colour ? { colour } : {}) })
     }
     if (l.endWeek !== null && l.endWeek !== b.endWeek) {
       ops.push({ kind: 'tracker-end', section, week: l.endWeek })
@@ -1121,6 +1140,7 @@ export const useSyncStore = defineStore('sync', () => {
    * note to replace. One that replaces a write asking for pins asks for them too, the weeks of
    * both (JOH-9): the server has yet to write them. It keeps the newer edit's `current` (K195),
    * and one that replaces a write clearing the days clears them too (K419), unless days are back.
+   * A tracker change that replaces one with a new colour sends the colour too (K434).
    */
   function enqueue(ops: Op[]): void {
     const keys = new Set(ops.map(opKey))
@@ -1128,13 +1148,18 @@ export const useSyncStore = defineStore('sync', () => {
     const lifted = new Set<string>()
     const cleared = new Set<string>()
     const pinned = new Map<string, { pins: string[]; current?: string }>()
+    const coloured = new Set<string>()
     for (const op of outbox) {
+      if (op.kind === 'tracker-patch' && op.colour) coloured.add(opKey(op))
       if (op.kind !== 'details') continue
       if (op.lifted) lifted.add(opKey(op))
       if (op.daysCleared) cleared.add(opKey(op))
       if (op.pins) pinned.set(opKey(op), { pins: op.pins, current: op.current })
     }
     const queued = ops.map((op): Queued => {
+      if (op.kind === 'tracker-patch' && coloured.has(opKey(op))) {
+        return { ...op, colour: true, id: newId() }
+      }
       if (op.kind !== 'details') return { ...op, id: newId() }
       const key = opKey(op)
       const before = pinned.get(key)
@@ -1503,10 +1528,10 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   /**
-   * A tracker's name, position and daily target as they are now, with the revision last seen
-   * (`PATCH /api/trackers/{id}`). A 409 brings the server's copy in, as a plan's does, unless this
-   * device never saw a revision of the tracker (a cache from before trackers): its change then
-   * goes again at the server's revision.
+   * A tracker's name, position and daily target as they are now, and its colour when it changed
+   * here (K434), with the revision last seen (`PATCH /api/trackers/{id}`). A 409 brings the
+   * server's copy in, as a plan's does, unless this device never saw a revision of the tracker (a
+   * cache from before trackers): its change then goes again at the server's revision.
    */
   async function sendPatch(
     op: Extract<Queued, { kind: 'tracker-patch' }>,
@@ -1520,6 +1545,7 @@ export const useSyncStore = defineStore('sync', () => {
       name: mine.name,
       position: mine.position,
       dailyTarget: mine.dailyTarget,
+      ...(op.colour ? { colour: mine.colour ?? null } : {}),
     })
     if (gen !== generation) return 'stop'
     if (res.ok) {

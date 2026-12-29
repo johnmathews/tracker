@@ -15,6 +15,7 @@ import FormatBarSection from './sections/FormatBarSection.vue'
 import SegmentedControlSection from './sections/SegmentedControlSection.vue'
 import DaysFieldSection from './sections/DaysFieldSection.vue'
 import RadioCardSection from './sections/RadioCardSection.vue'
+import ColourSwatchesSection from './sections/ColourSwatchesSection.vue'
 import SwitchSection from './sections/SwitchSection.vue'
 import CheckboxSection from './sections/CheckboxSection.vue'
 import StepperSection from './sections/StepperSection.vue'
@@ -195,6 +196,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A list of choices, exactly one chosen, each a bordered row with a radio dot, its name and a picture of what it chooses, for a setting best decided by seeing the options.',
     component: RadioCardSection,
+  },
+  {
+    id: 'sg-colour-swatches',
+    title: 'ColourSwatches',
+    summary:
+      'A row of the system’s measured colours, None first and exactly one chosen, picked at once: each tracker’s on Arrange trackers.',
+    component: ColourSwatchesSection,
   },
   {
     id: 'sg-switch',
@@ -381,7 +389,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-arrange-trackers-page',
     title: 'ArrangeTrackersPage',
     summary:
-      'The trackers in order, each moved by its grip: the first is the one the app opens on. A narrow dialog on a laptop, a page on a phone.',
+      'The trackers in order, each moved by its grip and each with a colour of its own. A narrow dialog on a laptop, a page on a phone.',
     component: ArrangeTrackersPageSection,
   },
   {

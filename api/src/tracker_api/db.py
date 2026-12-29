@@ -682,6 +682,13 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN wheel_clicks INTEGER;
     """,
+    # A tracker's colour (K434): the line under its name, one of `validate.TRACKER_COLOURS`. NULL is
+    # none, as every tracker already here reads. No CHECK, as `recommended_colour` (step 35):
+    # another colour needs no table rebuild, and a value this version doesn't know reads as none.
+    # It only adds a column, so older code reads the table unchanged.
+    """
+    ALTER TABLE trackers ADD COLUMN colour TEXT;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

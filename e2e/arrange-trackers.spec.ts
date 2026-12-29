@@ -1,9 +1,10 @@
 // Arrange trackers (K431): the sidebar's item and R open it, a modal on a laptop and a page on a
 // phone. A tracker is moved by its grip, with a mouse, a finger or the keyboard; the app opens on
-// the first one.
+// the first one. Each has a colour, picked from its swatches (K435).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   THEMES,
+  TODAY,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
   openApp,
@@ -23,6 +24,18 @@ const screens = (page: Page) =>
 const grip = (page: Page, name: string) =>
   list(page).getByRole('button', { name: `Move ${name}`, exact: true })
 const row = (page: Page, id: string) => list(page).locator(`[data-arrange-row="${id}"]`)
+const colours = (page: Page, name: string) =>
+  list(page).getByRole('radiogroup', { name: `Colour for ${name}`, exact: true })
+const swatch = (page: Page, name: string, colour: string) =>
+  colours(page, name).getByRole('radio', { name: colour, exact: true })
+/** The colour on the line under a row's name, or null for no line. */
+const nameLine = (page: Page, id: string) =>
+  row(page, id)
+    .locator('[data-slot="arrange-name"]')
+    .evaluate((el) => {
+      const css = getComputedStyle(el)
+      return parseFloat(css.borderBottomWidth) ? css.borderBottomColor : null
+    })
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
 async function middle(l: Locator): Promise<{ x: number; y: number }> {
   const b = (await l.boundingBox())!
@@ -43,7 +56,6 @@ test.describe('a laptop', () => {
     const modal = page.getByRole('dialog', { name: 'Arrange trackers' })
     await expect(modal).toBeVisible()
     expect((await modal.boundingBox())!.width).toBeCloseTo(720, 0)
-    await expect(row(page, 'exercise').getByTestId('opens-first')).toBeVisible()
 
     const from = await middle(grip(page, 'Food'))
     const to = await middle(grip(page, 'Strength'))
@@ -51,8 +63,6 @@ test.describe('a laptop', () => {
     await page.mouse.down()
     await page.mouse.move(from.x, to.y + 30, { steps: 6 })
     await page.mouse.move(from.x, to.y - 5, { steps: 4 })
-    // The tag is with the place, while Food is still carried.
-    await expect(row(page, 'diet').getByTestId('opens-first')).toBeVisible()
     await page.mouse.up()
     const order = ['diet', ...before.filter((id) => id !== 'diet')]
     await expect.poll(() => names(page)).toEqual(order)
@@ -102,6 +112,100 @@ test.describe('a laptop', () => {
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
+})
+
+test.describe('the colours (K435)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  test('a click and the arrow keys pick one, saved at once, and a drag still works after it', async ({
+    page,
+  }) => {
+    await openApp(page)
+    const before = await screens(page)
+    await page.keyboard.press('r')
+    await expect(grip(page, 'Strength')).toBeFocused()
+    await expect(swatch(page, 'Strength', 'None')).toBeChecked()
+    expect(await nameLine(page, 'exercise')).toBeNull()
+
+    const patched = (colour: string | null) =>
+      page.waitForRequest(
+        (r) =>
+          r.method() === 'PATCH' && (r.postDataJSON() as { colour?: unknown }).colour === colour,
+      )
+    let saved = patched('violet')
+    await swatch(page, 'Strength', 'Violet').click()
+    await saved
+    await expect(swatch(page, 'Strength', 'Violet')).toBeChecked()
+    expect(await nameLine(page, 'exercise')).toBe('rgb(122, 79, 196)')
+
+    // One Tab stop a row, on the chosen one; the arrows move and pick. A radio is picked while its
+    // arrow is down, so the key is held as a finger holds it. The frozen clock stops focus handlers
+    // in a dialog (docs/development.md §3.3): it moves on past the dialog's making first.
+    await page.clock.setFixedTime(TODAY.getTime() + 5000)
+    await swatch(page, 'Food', 'None').focus()
+    saved = patched('blue')
+    await page.keyboard.press('ArrowRight', { delay: 50 })
+    await saved
+    await expect(swatch(page, 'Food', 'Blue')).toBeFocused()
+    await expect(swatch(page, 'Food', 'Blue')).toBeChecked()
+    saved = patched(null)
+    await page.keyboard.press('ArrowLeft', { delay: 50 })
+    await saved
+    await expect(swatch(page, 'Food', 'None')).toBeChecked()
+    expect(await nameLine(page, 'diet')).toBeNull()
+    expect(await names(page)).toEqual(before)
+
+    const from = await middle(grip(page, 'Food'))
+    const to = await middle(grip(page, 'Strength'))
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x, to.y + 30, { steps: 6 })
+    await page.mouse.move(from.x, to.y - 5, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(() => names(page)).toEqual(['diet', ...before.filter((id) => id !== 'diet')])
+    await expect(swatch(page, 'Strength', 'Violet')).toBeChecked()
+
+    await page.reload()
+    await expect(swatch(page, 'Strength', 'Violet')).toBeChecked()
+    await expect(swatch(page, 'Food', 'None')).toBeChecked()
+  })
+
+  for (const [width, height, least] of [
+    [1280, 800, 40],
+    [375, 812, 40],
+  ] as const) {
+    test(`eight swatches on one line, None first, each at least ${least} by 44px, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page)
+      await page.goto('/#/arrange-trackers')
+      await grip(page, 'Strength').waitFor()
+      await settle(page)
+      await expectNoSidewaysScroll(page)
+      const all = colours(page, 'Strength').getByRole('radio')
+      await expect(all).toHaveCount(8)
+      await expect(all.first()).toHaveAccessibleName('None')
+      const boxes = await all.evaluateAll((els) =>
+        els.map((el) => {
+          const b = el.getBoundingClientRect()
+          return { x: b.x, y: b.y, w: b.width, h: b.height, right: b.right }
+        }),
+      )
+      for (const b of boxes) {
+        expect(b.y).toBeCloseTo(boxes[0]!.y, 0)
+        expect(b.w).toBeGreaterThanOrEqual(least)
+        expect(b.h).toBeGreaterThanOrEqual(44)
+      }
+      expect(boxes.at(-1)!.right).toBeLessThanOrEqual(width)
+      // On a phone they are under the name, on a laptop beside it.
+      const name = (await row(page, 'exercise')
+        .locator('[data-slot="arrange-name"]')
+        .boundingBox())!
+      if (width < 760) expect(boxes[0]!.y).toBeGreaterThan(name.y + name.height)
+      else expect(boxes[0]!.x).toBeGreaterThan(name.x + name.width)
+    })
+  }
 })
 
 test.describe('a phone', () => {

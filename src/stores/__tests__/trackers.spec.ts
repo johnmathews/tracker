@@ -154,6 +154,21 @@ describe('the trackers (K123)', () => {
     expect(t.get(EX)!.name).toBe('Lifting')
   })
 
+  it('gives a tracker a colour and takes it away, a programme’s too (K434)', () => {
+    const t = store()
+    t.setProgrammes([EX])
+    expect(t.setColour(EX, 'violet')).toBe(true)
+    expect(t.get(EX)!.colour).toBe('violet')
+    expect(t.setColour(EX, 'violet')).toBe(false)
+    // A new order keeps it.
+    t.arrangeTrackers(['cardio', EX, 'diet'])
+    expect(t.get(EX)!.colour).toBe('violet')
+    expect(t.setColour(EX, null)).toBe(true)
+    expect(t.get(EX)).not.toHaveProperty('colour')
+    expect(t.setColour(EX, null)).toBe(false)
+    expect(t.setColour('nope', 'blue')).toBe(false)
+  })
+
   it('ends a tracker from the week on screen, keeping an earlier end (K122)', () => {
     const t = store()
     const planner = usePlannerStore()

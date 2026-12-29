@@ -274,6 +274,20 @@ class SectionData(TypedDict):
     planDays: NotRequired[PlanDaysByWeek]
 
 
+#: The colours a tracker can have (K434): no green or red, which are a day's marks. The app's
+#: `TRACKER_COLOURS` (src/lib/trackers.ts) holds the same seven.
+type TrackerColour = Literal["blue", "teal", "violet", "pink", "orange", "yellow", "brown"]
+TRACKER_COLOURS: tuple[TrackerColour, ...] = (
+    "blue",
+    "teal",
+    "violet",
+    "pink",
+    "orange",
+    "yellow",
+    "brown",
+)
+
+
 class TrackerInfo(TypedDict):
     """A tracker as an export file carries it (spec §1, §2)."""
 
@@ -288,6 +302,8 @@ class TrackerInfo(TypedDict):
     startWeek: str | None
     #: The Monday of the first week it no longer shows in; None while it is live.
     endWeek: str | None
+    #: The colour of the line under its name (K434); left out for none.
+    colour: NotRequired[TrackerColour]
 
 
 class Tracker(TrackerInfo):
@@ -1145,11 +1161,14 @@ class TrackerChanges(TypedDict, total=False):
     name: str
     position: int
     dailyTarget: int | None
+    #: None takes the colour away.
+    colour: TrackerColour | None
 
 
 def check_tracker_patch(body: dict[str, Any], kind: TypeId) -> tuple[TrackerChanges, int]:
     """A tracker write's changes and `rev` (a whole number from 0). The daily target is a whole
-    number from 1 to 8 for a kind with one, and null for a kind without."""
+    number from 1 to 8 for a kind with one, and null for a kind without. The colour (K434) is one of
+    TRACKER_COLOURS, or null for none."""
     rev = body.get("rev")
     if type(rev) is not int or rev < 0:
         raise Invalid("rev must be a whole number from 0")
@@ -1166,8 +1185,13 @@ def check_tracker_patch(body: dict[str, Any], kind: TypeId) -> tuple[TrackerChan
             changes["dailyTarget"] = None
         else:
             changes["dailyTarget"] = _whole(target, MIN_DAILY_PICK, MAX_DAILY_PICK, "dailyTarget")
+    if "colour" in body:
+        colour = body["colour"]
+        if colour is not None and not is_tracker_colour(colour):
+            raise Invalid(f"colour must be null or one of {', '.join(TRACKER_COLOURS)}")
+        changes["colour"] = colour
     if not changes:
-        raise Invalid("send name, position or dailyTarget")
+        raise Invalid("send name, position, dailyTarget or colour")
     return changes, rev
 
 
@@ -1816,6 +1840,10 @@ def is_today_border(v: object) -> TypeIs[TodayBorder]:
     return isinstance(v, str) and v in TODAY_BORDERS
 
 
+def is_tracker_colour(v: object) -> TypeIs[TrackerColour]:
+    return isinstance(v, str) and v in TRACKER_COLOURS
+
+
 def is_recommended_colour(v: object) -> TypeIs[RecommendedColour]:
     return isinstance(v, str) and v in RECOMMENDED_COLOURS
 
@@ -2060,7 +2088,7 @@ def normalise_tracker(v: object, position: int) -> TrackerInfo | None:
     """A file's tracker, or None: it needs a tracker id, a kind the registry has (the first three
     ids their own kind) and a name that isn't blank, cut to MAX_TRACKER_NAME characters. A bad
     position reads as `position`, a bad daily target as the kind's default, and a bad week as
-    none."""
+    none. A colour (K434) this version doesn't know is dropped."""
     if not isinstance(v, dict) or not is_tracker_id(v.get("id")):
         return None
     tracker_id, kind = v["id"], v.get("kind")
@@ -2072,7 +2100,7 @@ def normalise_tracker(v: object, position: int) -> TrackerInfo | None:
     daily = None
     if default is not None:
         daily = clamp(to_int(v.get("dailyTarget"), default), MIN_DAILY_PICK, MAX_DAILY_PICK)
-    return {
+    tracker: TrackerInfo = {
         "id": tracker_id,
         "name": name,
         "kind": kind,
@@ -2081,6 +2109,10 @@ def normalise_tracker(v: object, position: int) -> TrackerInfo | None:
         "startWeek": _week_or_none(v.get("startWeek")),
         "endWeek": _week_or_none(v.get("endWeek")),
     }
+    colour = v.get("colour")
+    if is_tracker_colour(colour):
+        tracker["colour"] = colour
+    return tracker
 
 
 def normalise_trackers(v: object) -> list[TrackerInfo]:

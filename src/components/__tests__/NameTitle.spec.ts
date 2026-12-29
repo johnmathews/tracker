@@ -658,3 +658,47 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     }
   })
 })
+
+describe('The tracker’s colour under its name (K434)', () => {
+  /** The colour an element's line takes; undefined for none. */
+  const tint = (selector: string) =>
+    wrapper.get<HTMLElement>(selector).element.style.getPropertyValue('--tracker') || undefined
+
+  it('is the band’s line, the tracker on show’s, and Edit plan’s under the field', async () => {
+    await mountApp()
+    const name = '[data-testid="band-name"]'
+    expect(wrapper.get(name).classes()).toContain('tint-line')
+    expect(tint(name)).toBeUndefined()
+    const trackers = useTrackersStore()
+    trackers.setColour('exercise', 'violet')
+    await flushPromises()
+    expect(tint(name)).toBe('var(--tracker-violet)')
+    showScreen('cardio')
+    await flushPromises()
+    expect(tint(name)).toBeUndefined()
+    showScreen('exercise')
+    await flushPromises()
+    await editPlan()
+    const field = '[data-testid="name-field-exercise"]'
+    expect(tint(field)).toBe('var(--tracker-violet)')
+    // An emptied name has its message there instead.
+    await typeTitle(wrapper.get(field), '')
+    await wrapper.get(field).trigger('keydown', { key: 'Enter' })
+    expect(tint(field)).toBeUndefined()
+  })
+
+  it('is on each title line of a short screen, which has no band', async () => {
+    screenIs(SHORT)
+    await mountApp()
+    useTrackersStore().setColour('cardio', 'orange')
+    await flushPromises()
+    const title = (id: string) => `[data-planner-screen][data-tracker="${id}"] h2`
+    expect(wrapper.get(title('cardio')).classes()).toContain('tint-line')
+    expect(tint(title('cardio'))).toBe('var(--tracker-orange)')
+    expect(wrapper.get(title('exercise')).classes()).not.toContain('tint-line')
+    await editPlan()
+    // In Edit plan the line is the field's, as wide as the name in it.
+    expect(wrapper.get(title('cardio')).classes()).not.toContain('tint-line')
+    expect(tint('[data-testid="name-field-cardio"]')).toBe('var(--tracker-orange)')
+  })
+})

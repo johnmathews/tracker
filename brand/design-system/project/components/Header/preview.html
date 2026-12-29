@@ -29,6 +29,10 @@
   .b-title { display: flex; align-items: center; justify-content: center; gap: 16px; height: 44px; min-width: 0; }
   /* The padding, taken back by the margin, keeps the tails of g and y in sight. */
   .b-name, .name-field { margin: -8px 0; padding-block: 8px; min-width: 0; font: 600 40px/44px var(--font-serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* The tracker's colour (K434): a line under the name, as wide as the name. */
+  .tint { position: relative; }
+  .tint::after { content: ''; position: absolute; left: 0; right: 0; top: min(calc(50% + 0.6em), calc(100% - 5px)); height: 5px; border-radius: 2px; background: var(--tracker-violet); }
+  .name-field.tint::after { left: 4px; right: 4px; }
   /* The name as its field (TitleField): a text cursor and no fill; the focus ring by keyboard. */
   .name-field { display: inline-block; padding-inline: 4px; border-radius: var(--radius-sm); cursor: text; outline: none; }
   .name-field.is-focus, .name-field:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -97,6 +101,8 @@
   .l-start { display: flex; flex: none; }
   .l-title { margin: 0; min-width: 0; font: 600 26px/32px var(--font-serif); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
   .l-title .name-field { font: inherit; padding: 0; }
+  .l-name { display: block; margin: -5px 0; padding: 5px 0; overflow: hidden; text-overflow: ellipsis; }
+  .l-title:has(.l-name) { overflow: visible; }
   .l-page { margin: 0 4px 0 auto; flex: none; font: 600 26px/32px var(--font-serif); color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* Edit plan's week (K295): a button in the page title's type, its chevron in ink-secondary. */
   .pull { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 44px; margin: -10px 0 -10px auto; padding: 0 8px; border: 0; border-radius: var(--radius-md);
@@ -123,7 +129,7 @@
 <div class="frame desktop">
   <div class="band">
     <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
+    <div class="b-title"><p class="b-name tint" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
     <div class="b-end" aria-hidden="true"></div>
   </div>
 </div>
@@ -131,7 +137,7 @@
 <div class="frame desktop">
   <div class="band">
     <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p><button class="band-link" type="button">View current week</button></div>
+    <div class="b-title"><p class="b-name tint" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p><button class="band-link" type="button">View current week</button></div>
     <div class="b-end" aria-hidden="true"></div>
   </div>
 </div>
@@ -139,7 +145,7 @@
 <div class="frame desktop">
   <header class="bar name-line">
     <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <div class="b-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-title"><span class="name-field tint" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
     <div class="b-end"><button class="save" type="button" aria-label="Save, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
   </header>
 </div>
@@ -147,7 +153,7 @@
 <div class="frame desktop">
   <header class="bar name-line">
     <div class="b-start"><button class="ib named" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg><span class="name">Menu</span></button></div>
-    <div class="b-title"><span class="name-field is-focus" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-title"><span class="name-field is-focus tint" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
     <div class="b-end"><button class="save" type="button" aria-label="Save, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
   </header>
 </div>
@@ -168,7 +174,7 @@
 <div class="frame phone">
   <div class="band">
     <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <div class="b-title"><p class="b-name" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
+    <div class="b-title"><p class="b-name tint" aria-hidden="true" title="Strength &amp; Mobility">Strength &amp; Mobility</p></div>
     <div class="b-end" aria-hidden="true"></div>
   </div>
 </div>
@@ -176,7 +182,7 @@
 <div class="frame phone">
   <header class="bar name-line">
     <div class="b-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <div class="b-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
+    <div class="b-title"><span class="name-field tint" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></div>
     <div class="b-end"><button class="ib done" type="button" aria-label="Save, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
   </header>
 </div>
@@ -184,7 +190,7 @@
 <div class="frame short-frame">
   <header class="line">
     <div class="l-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <h2 class="l-title">Strength &amp; Mobility</h2>
+    <h2 class="l-title"><span class="l-name tint">Strength &amp; Mobility</span></h2>
     <p class="l-page" aria-hidden="true">Week 52</p>
   </header>
 </div>
@@ -192,7 +198,7 @@
 <div class="frame short-frame">
   <header class="line">
     <div class="l-start"><button class="ib" type="button" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></svg></button></div>
-    <h2 class="l-title"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></h2>
+    <h2 class="l-title"><span class="l-name tint"><span class="name-field" role="textbox" tabindex="0" aria-label="Tracker name, Strength &amp; Mobility">Strength &amp; Mobility</span></span></h2>
     <div class="stepper" role="group" aria-label="Exercises a day"><button type="button" aria-label="Fewer exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg></button><output aria-live="polite">3</output><span class="suffix" aria-hidden="true">per day</span><button type="button" aria-label="More exercises a day"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button></div>
     <button class="pull" type="button" aria-label="Week 52: week and actions" aria-expanded="false">Week 52<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     <button class="ib done" type="button" aria-label="Save, leave Edit plan" aria-keyshortcuts="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button>

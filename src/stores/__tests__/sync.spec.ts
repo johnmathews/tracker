@@ -1722,6 +1722,68 @@ describe('trackers (K123)', () => {
     expect(trackers.ordered.map((t) => t.id)).toEqual([id, 'exercise', 'cardio', 'diet'])
   })
 
+  it('sends a colour when it changes, null for none, and no other write names it (K434)', async () => {
+    const { sync, trackers } = await start(emptyState())
+    trackers.renameTracker('cardio', 'Runs')
+    await settle()
+    expect(api.calls.at(-1)!.body).not.toHaveProperty('colour')
+    expect(trackers.setColour('cardio', 'teal')).toBe(true)
+    await settle()
+    expect(api.calls.at(-1)).toMatchObject({
+      method: 'PATCH',
+      path: '/trackers/cardio',
+      body: { rev: 2, name: 'Runs', colour: 'teal' },
+    })
+    expect(api.tracker(USER, 'cardio')).toMatchObject({ colour: 'teal', rev: 3 })
+    expect(cached().trackers[1]).toMatchObject({ colour: 'teal', rev: 3 })
+    await sync.refresh()
+    expect(trackers.get('cardio')!.colour).toBe('teal')
+    trackers.setColour('cardio', null)
+    await settle()
+    expect(api.calls.at(-1)!.body).toMatchObject({ rev: 3, colour: null })
+    expect(api.tracker(USER, 'cardio')).not.toHaveProperty('colour')
+    expect(cached().trackers[1]).not.toHaveProperty('colour')
+  })
+
+  it('keeps a colour picked offline, through a later rename and on a new tracker (K434)', async () => {
+    api.offline = true
+    const { sync, trackers } = await start(emptyState())
+    trackers.setColour('diet', 'pink')
+    await settle()
+    trackers.renameTracker('diet', 'Meals')
+    const id = trackers.createTracker({ name: 'Snacks', kind: 'food' })!
+    await settle()
+    trackers.setColour(id, 'yellow')
+    await settle()
+    api.offline = false
+    await sync.refresh()
+    expect(sync.pending).toBe(0)
+    expect(sync.notice).toBeNull()
+    expect(api.tracker(USER, 'diet')).toMatchObject({ name: 'Meals', colour: 'pink' })
+    expect(api.tracker(USER, id)).toMatchObject({ name: 'Snacks', colour: 'yellow' })
+  })
+
+  it('leaves the server’s colour alone when a cache from before colours renames (K434)', async () => {
+    // Another device gave Cardio a colour at the revision this cache holds, which dropped it.
+    Object.assign(api.tracker(USER, 'cardio')!, { colour: 'blue' })
+    api.stall('GET', '/state')
+    const { trackers } = await start(emptyState())
+    trackers.renameTracker('cardio', 'Runs')
+    await settle()
+    expect(api.tracker(USER, 'cardio')).toMatchObject({ name: 'Runs', colour: 'blue' })
+  })
+
+  it('takes the server’s colour from a conflict (K434)', async () => {
+    api.stall('GET', '/state')
+    Object.assign(api.tracker(USER, 'cardio')!, { colour: 'orange', rev: 4 })
+    const { sync, trackers } = await start(emptyState())
+    trackers.setColour('cardio', 'blue')
+    await settle()
+    expect(trackers.get('cardio')!.colour).toBe('orange')
+    expect(sync.notice).not.toBeNull()
+    expect(sync.pending).toBe(0)
+  })
+
   it('renames a tracker with the revision last seen, and takes the new one', async () => {
     const { trackers } = await start(emptyState())
     trackers.renameTracker('cardio', 'Endurance')
@@ -2360,6 +2422,15 @@ describe('diff', () => {
     const target = empty()
     target.trackers.diet!.dailyTarget = 5
     expect(diff(empty(), target)).toEqual([{ kind: 'tracker-patch', section: 'diet' }])
+  })
+
+  it('finds a new colour, and one taken away, and says the colour changed (K434)', () => {
+    const coloured = empty()
+    coloured.trackers.diet!.colour = 'teal'
+    const patch = [{ kind: 'tracker-patch', section: 'diet', colour: true }]
+    expect(diff(empty(), coloured)).toEqual(patch)
+    expect(diff(coloured, empty())).toEqual(patch)
+    expect(diff(coloured, structuredClone(coloured))).toEqual([])
   })
 
   it('finds a changed press animation, and a first pick (K206)', () => {

@@ -56,6 +56,7 @@ import {
   nextPosition,
   normaliseTrackerName,
   showsIn,
+  type TrackerColour,
   type TrackerInfo,
 } from '@/lib/trackers'
 
@@ -179,8 +180,8 @@ const NO_DAY_VALUES: Readonly<PlanDays> = Object.freeze({})
  * The account's trackers (K123) and, per tracker, its plans and log, keyed by tracker id. The
  * visible week comes from the planner store, and each tracker's plans carry forward week to week
  * (`planSource`). The sync store fills it through `adopt` and saves its changes: a new tracker is a
- * `tracker-create` operation, a renamed or moved one or a new daily target a `tracker-patch`, and an
- * ended one a `tracker-end` (docs/architecture.md §7).
+ * `tracker-create` operation, a renamed or moved one, a new daily target or a new colour a
+ * `tracker-patch`, and an ended one a `tracker-end` (docs/architecture.md §7).
  *
  * A tracker is never removed: Delete tracker ends it from the week on screen (K122), and earlier
  * weeks still show it, with its items. Items' notes and fields are the details store's.
@@ -685,6 +686,18 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
+   * Gives a tracker a colour, or none (Arrange trackers, K434, K435). A programme's tracker can have
+   * one like any other. False, changing nothing, for the colour it has or a tracker not here.
+   */
+  function setColour(id: string, colour: TrackerColour | null): boolean {
+    const t = get(id)
+    if (!t || (t.colour ?? null) === colour) return false
+    if (colour) t.colour = colour
+    else delete t.colour
+    return true
+  }
+
+  /**
    * Puts the live trackers in the order of `ids` (Arrange trackers, K431), the ended ones after them:
    * the first is the one the app opens on. A programme's tracker moves like any other, since its
    * place is no part of its plan. False, changing nothing, unless `ids` names each live tracker once
@@ -790,6 +803,7 @@ export const useTrackersStore = defineStore('trackers', () => {
     changeDailyTarget,
     createTracker,
     renameTracker,
+    setColour,
     arrangeTrackers,
     endTracker,
     adopt,

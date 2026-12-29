@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from tracker_api import data
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MAX_TRACKER_NAME, TrackerInfo
+from tracker_api.validate import MAX_TRACKER_NAME, TRACKER_COLOURS, TrackerInfo
 
 from .test_api import (
     EMPTY,
@@ -164,6 +164,67 @@ def test_a_patch_renames_moves_and_sets_the_target(client: TestClient, config: C
     assert ids(client) == ["exercise", tracker["id"], "cardio", "diet"]
 
 
+def test_a_patch_gives_a_tracker_a_colour_and_takes_it_away(
+    client: TestClient, config: Config
+) -> None:
+    """A tracker's colour (K434): one of the seven, or null for none, which every read words by
+    leaving it out. A write without it, as an older tab sends, keeps the saved one."""
+    sign_up(client, config)
+    url = "/api/trackers/cardio"
+    plain = client.get("/api/trackers").json()["trackers"][1]
+    assert "colour" not in plain
+    # None on a tracker with none changes nothing.
+    assert client.patch(url, json={"rev": 1, "colour": None}).json() == plain
+    for rev, colour in enumerate(TRACKER_COLOURS, start=1):
+        r = client.patch(url, json={"rev": rev, "colour": colour})
+        assert (r.status_code, r.json()) == (200, {**plain, "colour": colour, "rev": rev + 1})
+    rev = len(TRACKER_COLOURS) + 1
+    renamed = client.patch(url, json={"rev": rev, "name": "Runs"}).json()
+    assert renamed == {**plain, "name": "Runs", "colour": "brown", "rev": rev + 1}
+    assert client.get("/api/trackers").json()["trackers"][1] == renamed
+    assert client.get("/api/state").json()["trackers"][1] == renamed
+    # A stale change conflicts, with the server's copy; the same colour again does not.
+    r = client.patch(url, json={"rev": 1, "colour": "blue"})
+    assert (r.status_code, r.json()["tracker"]) == (409, renamed)
+    assert client.patch(url, json={"rev": 1, "colour": "brown"}).json() == renamed
+    cleared = client.patch(url, json={"rev": rev + 1, "colour": None}).json()
+    assert cleared == {**plain, "name": "Runs", "rev": rev + 2}
+    assert client.get("/api/trackers").json()["trackers"][1] == cleared
+
+
+def test_a_colour_travels_in_the_export_and_an_import_keeps_the_accounts_own(
+    client: TestClient, config: Config
+) -> None:
+    sign_up(client, config)
+    made = create(client, name="Kettlebells").json()["id"]
+    client.patch(f"/api/trackers/{made}", json={"rev": 1, "colour": "violet"})
+    client.patch("/api/trackers/cardio", json={"rev": 1, "colour": "teal"})
+    file = client.get("/api/export").json()
+    assert {t["id"]: t.get("colour") for t in file["trackers"]} == {
+        "exercise": None,
+        "cardio": "teal",
+        "diet": None,
+        made: "violet",
+    }
+    assert "colour" not in file["trackers"][0]
+    # As a file from before colours, or from a later version with one this doesn't know.
+    unknown = copy.deepcopy(file)
+    unknown["trackers"][3].update(id="xother", colour="green")
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["trackers"] == 1
+        assert post_import(bob, unknown).json()["trackers"] == 1
+        colours = {t["id"]: t.get("colour") for t in bob.get("/api/trackers").json()["trackers"]}
+    # Bob's own Cardio is never changed, the new tracker keeps its colour, the unknown is dropped.
+    assert colours == {
+        "exercise": None,
+        "cardio": None,
+        "diet": None,
+        made: "violet",
+        "xother": None,
+    }
+
+
 def test_a_stale_patch_conflicts_unless_it_changes_nothing(
     client: TestClient, config: Config
 ) -> None:
@@ -207,6 +268,12 @@ def test_a_patch_to_an_unknown_tracker_is_404(client: TestClient, config: Config
         ("exercise", {"rev": 1, "dailyTarget": None}),
         ("diet", {"rev": 1, "dailyTarget": "3"}),
         ("cardio", {"rev": 1, "dailyTarget": 3}),
+        ("exercise", {"rev": 1, "colour": "green"}),
+        ("exercise", {"rev": 1, "colour": "Blue"}),
+        ("exercise", {"rev": 1, "colour": ""}),
+        ("exercise", {"rev": 1, "colour": 3}),
+        ("exercise", {"rev": 1, "colour": ["blue"]}),
+        ("exercise", {"rev": 1, "name": "Lifts", "colour": "#2f6fd0"}),
     ],
 )
 def test_a_bad_patch_is_400(

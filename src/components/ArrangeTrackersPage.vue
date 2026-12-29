@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed, inject, onMounted, useId, useTemplateRef } from 'vue'
-import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useListArrange } from '@/composables/listArrange'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTrackerLine } from '@/composables/trackerLine'
-import { showsIn } from '@/lib/trackers'
+import { TRACKER_COLOURS, isTrackerColour, trackerTint } from '@/lib/trackers'
 import AppPageHead from '@/components/AppPageHead.vue'
+import { ColourSwatches, type ColourOption } from '@/components/ui/colour-swatches'
 import { PAGE_DIALOG } from '@/components/ui/dialog'
 import { GRIP_HELP, RowGrip } from '@/components/ui/row-grip'
 
@@ -15,7 +15,6 @@ const props = defineProps<{
   example?: boolean
 }>()
 
-const planner = usePlannerStore()
 const trackers = useTrackersStore()
 const lineOf = useTrackerLine()
 /** The PageDialog it is in on a laptop, whose head holds the title. Folded, it is a page. */
@@ -34,25 +33,29 @@ const arrange = useListArrange({
 })
 const { said, carried, lifted, shift } = arrange
 
+/** The swatches of a row (K435): None first, then the seven colours. */
+const NONE = 'none'
+const COLOURS: ColourOption[] = [
+  { value: NONE, label: 'None' },
+  ...TRACKER_COLOURS.map((colour) => ({
+    value: colour,
+    label: colour[0]!.toUpperCase() + colour.slice(1),
+    tint: trackerTint({ colour }),
+  })),
+]
+/** A pick is saved at once, as a move is. */
+function pickColour(id: string, value: string): void {
+  trackers.setColour(id, isTrackerColour(value) ? value : null)
+}
+
 const rows = computed(() =>
   arrange.rows().flatMap((id) => {
     const t = trackers.get(id)
-    return t ? [{ id, name: t.name, line: lineOf(t) }] : []
+    return t
+      ? [{ id, name: t.name, line: lineOf(t), colour: t.colour ?? NONE, tint: trackerTint(t) }]
+      : []
   }),
 )
-/**
- * The tracker the app would open on in the order on show, a drag's included: the first that has
- * started. The tag stays with its place while a row passes over it.
- */
-const opensFirst = computed(() => {
-  const order = arrange.places()
-  const started = (id: string) => {
-    const t = trackers.get(id)
-    return !!t && showsIn(t, planner.currentWeekKey)
-  }
-  return order.find(started) ?? null
-})
-
 /** A row's move while a pointer drags: the carried one follows it, the others slide aside. */
 function moveOf(id: string): { transform: string } | undefined {
   const dy = shift.value[id]
@@ -70,9 +73,10 @@ onMounted(() => {
 
 <!--
   Arrange trackers (brand/design-system/project/components/ArrangeTrackersPage, K431): the
-  account's trackers in the week's order, each moved by its grip; the first is the one the app opens
-  on. On a laptop it is the narrow PageDialog, whose head has the title; folded a page of its own
-  under AppPageHead. A move is saved as its row is put down, so there is no Save.
+  account's trackers in the week's order, each moved by its grip, and each with a colour of its own
+  (K435), picked from the swatches at the row's end, or folded under its name. On a laptop it is the
+  narrow PageDialog, whose head has the title; folded a page of its own under AppPageHead. A move is
+  saved as its row is put down and a colour as it is picked, so there is no Save.
 -->
 <template>
   <div
@@ -90,7 +94,9 @@ onMounted(() => {
       data-testid="arrange-trackers-lede"
     >
       {{
-        rows.length ? 'The app opens on the first tracker.' : 'There are no trackers to arrange.'
+        rows.length
+          ? 'Today comes first, then your trackers in this order.'
+          : 'There are no trackers to arrange.'
       }}
     </p>
     <span :id="helpId" hidden>{{ GRIP_HELP }}</span>
@@ -98,7 +104,7 @@ onMounted(() => {
       <li
         v-for="t in rows"
         :key="t.id"
-        class="relative flex min-h-[max(72px,calc(var(--u)*72))] items-center gap-2 border-b border-line py-2 pr-3 last:border-transparent"
+        class="relative flex min-h-[max(72px,calc(var(--u)*72))] items-center gap-2 border-b border-line py-2 pr-3 last:border-transparent folded:flex-wrap folded:gap-y-0 folded:pr-0"
         :class="[
           arrange.held() === t.id &&
             'z-10 rounded-sm border-transparent bg-panel shadow-overlay outline-1 outline-line',
@@ -119,19 +125,25 @@ onMounted(() => {
           :carried="carried === t.id"
         />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-(length:--set-text) leading-snug font-semibold break-words text-ink">{{
-            t.name
-          }}</span>
+          <span class="text-(length:--set-text) leading-snug font-semibold break-words text-ink"
+            ><span
+              :class="t.tint && 'border-b-3 border-tracker'"
+              :style="t.tint ? { '--tracker': t.tint } : undefined"
+              data-slot="arrange-name"
+              >{{ t.name }}</span
+            ></span
+          >
           <span class="text-(length:--set-caption) leading-snug text-ink-secondary">{{
             t.line
           }}</span>
         </span>
-        <span
-          v-if="opensFirst === t.id"
-          class="label flex-none rounded-sm bg-tile px-2 py-0.5 text-[max(14px,calc(var(--u)*14.25))] leading-snug whitespace-nowrap text-ink folded:text-[calc(var(--n)*16)]"
-          data-testid="opens-first"
-          >Opens first</span
-        >
+        <ColourSwatches
+          class="folded:basis-full"
+          :label="`Colour for ${t.name}`"
+          :options="COLOURS"
+          :model-value="t.colour"
+          @update:model-value="(value) => pickColour(t.id, value)"
+        />
       </li>
     </ol>
     <!-- A row's moves, said to a screen reader as they happen. -->

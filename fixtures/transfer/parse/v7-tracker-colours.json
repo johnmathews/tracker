@@ -1,0 +1,236 @@
+{
+  "description": "A tracker's colour (K434) is kept when it is one of the seven, blue, teal, violet, pink, orange, yellow or brown. A file without one, with null, or with anything else (green, a capital, a hex value, a number, a list) reads as none, and the tracker stays.",
+  "input": {
+    "format": "tracker-export",
+    "version": 7,
+    "trackers": [
+      {
+        "id": "exercise",
+        "name": "Strength",
+        "kind": "strength",
+        "position": 0,
+        "dailyTarget": 3,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": "violet"
+      },
+      {
+        "id": "cardio",
+        "name": "Cardio",
+        "kind": "cardio",
+        "position": 1,
+        "dailyTarget": null,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": null
+      },
+      {
+        "id": "diet",
+        "name": "Food",
+        "kind": "food",
+        "position": 2,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null
+      },
+      {
+        "id": "kb",
+        "name": "Kettlebells",
+        "kind": "strength",
+        "position": 3,
+        "dailyTarget": 3,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": "brown"
+      },
+      {
+        "id": "green",
+        "name": "Green",
+        "kind": "food",
+        "position": 4,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": "green"
+      },
+      {
+        "id": "case",
+        "name": "Case",
+        "kind": "food",
+        "position": 5,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": "Teal"
+      },
+      {
+        "id": "hex",
+        "name": "Hex",
+        "kind": "food",
+        "position": 6,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": "#2f6fd0"
+      },
+      {
+        "id": "num",
+        "name": "Number",
+        "kind": "food",
+        "position": 7,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": 3
+      },
+      {
+        "id": "list",
+        "name": "List",
+        "kind": "food",
+        "position": 8,
+        "dailyTarget": 2,
+        "startWeek": null,
+        "endWeek": null,
+        "colour": ["blue"]
+      }
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "data": {
+      "trackers": [
+        {
+          "id": "exercise",
+          "name": "Strength",
+          "kind": "strength",
+          "position": 0,
+          "dailyTarget": 3,
+          "startWeek": null,
+          "endWeek": null,
+          "colour": "violet"
+        },
+        {
+          "id": "cardio",
+          "name": "Cardio",
+          "kind": "cardio",
+          "position": 1,
+          "dailyTarget": null,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "diet",
+          "name": "Food",
+          "kind": "food",
+          "position": 2,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "kb",
+          "name": "Kettlebells",
+          "kind": "strength",
+          "position": 3,
+          "dailyTarget": 3,
+          "startWeek": null,
+          "endWeek": null,
+          "colour": "brown"
+        },
+        {
+          "id": "green",
+          "name": "Green",
+          "kind": "food",
+          "position": 4,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "case",
+          "name": "Case",
+          "kind": "food",
+          "position": 5,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "hex",
+          "name": "Hex",
+          "kind": "food",
+          "position": 6,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "num",
+          "name": "Number",
+          "kind": "food",
+          "position": 7,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        },
+        {
+          "id": "list",
+          "name": "List",
+          "kind": "food",
+          "position": 8,
+          "dailyTarget": 2,
+          "startWeek": null,
+          "endWeek": null
+        }
+      ],
+      "sections": {
+        "exercise": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "cardio": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "diet": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "kb": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "green": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "case": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "hex": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "num": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        },
+        "list": {
+          "plans": {},
+          "log": {},
+          "details": {}
+        }
+      },
+      "settings": null
+    }
+  }
+}

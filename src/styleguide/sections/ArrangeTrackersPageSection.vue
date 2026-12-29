@@ -7,16 +7,19 @@ import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
 // The style guide has no store of its own: the page reads one set up here, with an account's first
-// three trackers. The grips work; nothing is saved.
+// three trackers, two with a colour. The grips and the swatches work; nothing is saved.
 setActivePinia(createPinia())
-useTrackersStore().adopt(firstTrackers(null), {})
+const trackers = useTrackersStore()
+trackers.adopt(firstTrackers(null), {})
+trackers.setColour('exercise', 'violet')
+trackers.setColour('cardio', 'orange')
 </script>
 
 <!-- The app's own Arrange trackers (components/ArrangeTrackersPage/preview.html), in a frame on the
      page's margins. -->
 <template>
   <ExampleGroup>
-    <StateExample state="Three trackers, the first one the app opens on" class="w-full">
+    <StateExample state="Three trackers, two with a colour" class="w-full">
       <div class="w-full rounded-lg border border-line px-(--screen-pad-x)">
         <ArrangeTrackersPage example />
       </div>

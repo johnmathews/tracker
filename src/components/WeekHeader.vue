@@ -4,6 +4,7 @@ import { useEventListener, useWindowScroll } from '@vueuse/core'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekTitle } from '@/lib/dates'
+import { trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
 import { TooltipGroup } from '@/components/ui/tooltip'
 import { fitBandName } from '@/composables/barReveal'
@@ -37,8 +38,11 @@ const trackers = useTrackersStore()
 const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
 /** The band names the tracker on show; the week is its h1 for a screen reader. */
 const nameBand = computed(() => !short.value)
+const bandTracker = computed(() => trackers.shown.find((t) => t.id === onShow.value))
 /** The tracker on show's name, the band's title. */
-const bandName = computed(() => trackers.shown.find((t) => t.id === onShow.value)?.name ?? '')
+const bandName = computed(() => bandTracker.value?.name ?? '')
+/** The colour of the line under it (K434); undefined for none. */
+const bandTint = computed(() => bandTracker.value && trackerTint(bandTracker.value))
 /** The band's own: one line, sticky at the top on the planner's screens, the week's h1 in it. */
 const BAND =
   'pb-8 print:sr-only screen:sr-only full:not-sr-only full:sticky full:top-0 full:z-[5] full:h-(--week-band) full:border-b full:border-transparent full:bg-canvas full:pt-(--screen-pad-top) full:pb-(--week-pad-bottom) full:data-under:border-line motion-safe:full:transition-colors short:sr-only'
@@ -199,14 +203,16 @@ defineExpose({
         >
           <!-- The name in the week's type, its padding keeping the tails of g and y in sight,
                above as below so its middle stays the line's; cut with an ellipsis at the section
-               title's size, the whole name in its tooltip. The h2 of its screen names it for a screen reader. -->
+               title's size, the whole name in its tooltip. Under it, the tracker's colour (K434).
+               The h2 of its screen names it for a screen reader. -->
           <p
             ref="nameEl"
             aria-hidden="true"
             data-slot="band-name"
             data-testid="band-name"
             :title="bandName"
-            class="display -my-[0.2em] min-w-0 truncate py-[0.2em] text-(length:--fs-title) leading-[1.1] text-ink"
+            :style="{ '--tracker': bandTint }"
+            class="tint-line display -my-[0.2em] min-w-0 truncate py-[0.2em] text-(length:--fs-title) leading-[1.1] text-ink"
           >
             {{ bandName }}
           </p>

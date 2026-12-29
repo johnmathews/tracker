@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   MAX_POSITION,
   MAX_TRACKERS,
+  TRACKER_COLOURS,
   arrangedPositions,
   firstTrackers,
   inOrder,
   isLive,
   isTrackerId,
   nextPosition,
+  normaliseTracker,
   normaliseTrackerName,
   normaliseTrackers,
   showsIn,
+  trackerTint,
   type TrackerInfo,
 } from '@/lib/trackers'
 
@@ -54,6 +57,20 @@ describe('normaliseTrackers', () => {
       id: `x${i}`,
     }))
     expect(normaliseTrackers(many)).toHaveLength(MAX_TRACKERS)
+  })
+})
+
+describe('a tracker’s colour (K434)', () => {
+  it('is one of seven, with no green or red, each a token; none has no colour', () => {
+    expect(TRACKER_COLOURS).toEqual(['blue', 'teal', 'violet', 'pink', 'orange', 'yellow', 'brown'])
+    for (const colour of TRACKER_COLOURS) {
+      expect(normaliseTracker({ ...T, colour }, 0)!.colour).toBe(colour)
+      expect(trackerTint({ colour })).toBe(`var(--tracker-${colour})`)
+    }
+    for (const colour of [undefined, null, 'green', 'red', 'Blue', '', 3, ['blue']]) {
+      expect(normaliseTracker({ ...T, colour }, 0)).not.toHaveProperty('colour')
+    }
+    expect(trackerTint({})).toBeUndefined()
   })
 })
 

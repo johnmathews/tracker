@@ -6,6 +6,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { Stepper } from '@/components/ui/stepper'
 import { TitleField } from '@/components/ui/title-field'
+import { trackerTint } from '@/lib/trackers'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -81,7 +82,7 @@ const perDay = ref(3)
          one, the line a row with Menu alone at its start, which opens the Sidebar for this line's
          tracker (K374), then the title and the page's title. -->
     <StateExample
-      state="On a phone on its side: Menu, the title, the page's title"
+      state="On a phone on its side: Menu, the title over the tracker's colour (K434), the page's title"
       class="w-full [&_[data-slot=section-header]]:flex [&_[data-slot=section-page]]:ml-auto [&_[data-slot=section-page]]:block"
     >
       <SectionHeader
@@ -90,6 +91,7 @@ const perDay = ref(3)
         title="Strength & Mobility"
         heading-id="sg-section-header-short-title"
         page="Week 52"
+        :tint="trackerTint({ colour: 'violet' })"
       >
         <template #start>
           <div class="-my-2.5 flex flex-none items-center">

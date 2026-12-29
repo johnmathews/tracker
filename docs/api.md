@@ -203,7 +203,7 @@ Every reader keeps these rules:
 | `ask_conversations` | `(user_id, id)`                     | `title` (the first question, trimmed and cut to 80 characters), `created_at`, `updated_at`: Ask's history (§3.2). The id is the account's own                                                                                                                                                                                                                  |
 | `ask_turns`         | `(user_id, conversation_id, seq)`   | `question`, `answer`, `stop` (`end_turn`, `max_tokens`, `refused`, `error` or `cancelled`), `asked_at`: one question and its answer, text only. Only `end_turn` and `max_tokens` keep an answer; any other is `''`                                                                                                                                             |
 | `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?, notesHidden?, recommendedDays?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
-| `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
+| `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `colour` (a tracker's colour, NULL for none, K434), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
 | `programmes`        | `(user_id, id)`                     | `name` (the document's), `doc_json` (the document as sent, compact), `rev`, `created_at`, `updated_at`: the programme library (§3.4)                                                                                                                                                                                                                           |
 | `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
 | `run_changes`       | `(user_id, tracker_id, seq)`        | `made_at`, `from_date`, `change_json`, `reason` (`''` for none), `source` (`app`, or a connection's name), `undone_by` (the undo's `seq`, above `seq`): a run's log                                                                                                                                                                                            |
@@ -428,6 +428,10 @@ Version 36 adds the Labs tab's Wheel clicks to change tracker (K420): `settings.
 nullable integer with no CHECK, as version 32's. NULL, or a count outside 1 to 6, reads as not set.
 It only adds a column, so rolling the code back leaves it unused.
 
+Version 37 adds a tracker's colour (K434): `trackers.colour`, nullable text with no CHECK, as version
+35's. NULL, or a colour this version doesn't know, reads as none. It only adds a column, so rolling
+the code back leaves it unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -473,7 +477,7 @@ but the same `Content-Type` header.
 | `GET /state`                               | session | everything the client renders (below)                                                                                                               |
 | `GET /trackers`                            | session | `{trackers: [...]}`, the account's trackers, ended ones included (below)                                                                            |
 | `POST /trackers`                           | session | `{name, kind, id?, week?}` → 201 the new tracker; 200 and the stored one for an id it has (below)                                                   |
-| `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?}` → the tracker; 409 `conflict` with the server copy                                                          |
+| `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?, colour?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below). `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
@@ -584,7 +588,7 @@ keys. Plan items differ by kind:
 `settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, uiSize?, wheelClicks?, groupLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
-`{id, name, kind, position, dailyTarget, startWeek, endWeek, rev}`:
+`{id, name, kind, position, dailyTarget, startWeek, endWeek, colour?, rev}`:
 
 - `kind` is `strength`, `cardio`, `food`, `mobility` or `habit` (`types.py`). It is set once.
 - `name` is 1 to 60 characters, trimmed, and need not be unique.
@@ -593,6 +597,9 @@ keys. Plan items differ by kind:
   cardio.
 - `startWeek` is the Monday of the week the tracker was created in, null for the first three.
   `endWeek` is the first week it no longer shows in, null while it is live.
+- `colour` is the line under its name (K434): `blue`, `teal`, `violet`, `pink`, `orange`, `yellow` or
+  `brown`. A tracker with none leaves the key out, here and in every reply. A new tracker has none.
+  Restart gives the new tracker the old one's.
 - `rev` counts its changes, as a plan's revision does.
 
 A tracker shows in the week whose Monday is W when `startWeek <= W` (or it is null) and
@@ -609,10 +616,10 @@ An id the account has for another kind gets 409 `exists`, and a create past the 
 `too-many`. Without `id`, the server makes one the same way (`edits.new_id`). A name or kind that
 breaks the rules, a bad `id` or a `week` that isn't a date gets 400 `invalid`.
 
-`PATCH /trackers/{id}` takes `rev` and any of `name`, `position` and `dailyTarget`, by the rules
-above. A matching `rev` stores the change and returns the tracker at `rev + 1`. A stale `rev`
+`PATCH /trackers/{id}` takes `rev` and any of `name`, `position`, `dailyTarget` and `colour`, by the
+rules above; a null `colour` takes it away, and a body without one keeps it. A matching `rev` stores the change and returns the tracker at `rev + 1`. A stale `rev`
 gets 409 `{"error": "conflict", "tracker": t, "rev": n}`, unless the tracker already reads as sent,
-which returns it unchanged. A body with none of the three, a `kind`, or a value outside its rule
+which returns it unchanged. A body with none of the four, a `kind`, or a value outside its rule
 gets 400 `invalid`.
 
 `POST /trackers/{id}/end` is Delete tracker (K122). It sets `endWeek` to the Monday of `week`,
@@ -980,7 +987,8 @@ Import reads:
   registry has (the first three ids their own kind) and a name that isn't blank, cut to 60
   characters. The first of each id is kept, at most 100. A bad position reads as the tracker's
   place in the list, a daily target is clamped to 1 to 8 (null for cardio), and a week that isn't
-  a week key reads as null. Data is read for the first three ids and for each of the file's
+  a week key reads as null. A colour it doesn't know is dropped, and a file without colours reads as
+  none (K434). Data is read for the first three ids and for each of the file's
   trackers, by that tracker's kind; data under any other id is dropped;
 - version 5, whose fixed keys map onto the first three trackers' ids;
 - version 4, whose notes sit on plan items (K43). They lift into `details` by migration 7's rule
@@ -2495,7 +2503,8 @@ Tests sit in `api/tests/`:
   kind (a mobility plan by hold time and by reps, its weight dropped), users kept apart, the daily targets moving with the settings both ways, the state's new
   and older keys, and export version 7 into another account, never changing or ending a tracker,
   the cap, version 5 files, the version 6 sample landing at each tracker's first week, and the
-  version 7 sample.
+  version 7 sample. A tracker's colour (K434): each of the seven and none by PATCH, kept by a write
+  without it, a stale change's 409, its export, and an import that gives it to a new tracker only.
 - `test_auth.py`: hashing one at a time and the busy queue, login, lockout and its window and
   races, sessions sliding and expiring, invite and reset links, races between redemptions;
   sign-up's email rule (254 characters, ASCII), password length, taken emails, `MAX_USERS`, the
@@ -2572,7 +2581,8 @@ Tests sit in `api/tests/`:
   previewed, never with the run's own `rev`), what a change rewrites in the plans, pauses, skips
   and undo, the run's tables in the quota (a full account refusing a change but taking marks and
   sealing), the lock on past days and sealing, a stored run loading after an engine change
-  and an unreadable one leaving the rest answering, End programme, and export and import of the
+  and an unreadable one leaving the rest answering, End programme, the tracker's colour through end,
+  re-open and restart (K434), and export and import of the
   library and the runs.
 - `test_ask.py`: Ask with no network. An `httpx2.MockTransport` behind the SDK replays Messages
   API event streams, built in the documented wire format: a plain answer, a tool round, every
@@ -2619,7 +2629,8 @@ Tests sit in `api/tests/`:
   off), takes 0 and 1 only for the two switches, reads an unknown border as not set, runs again as
   a no-op, and, cut short after its first two columns, leaves schema 30 with none of the three and
   runs whole on the next start. Step 34 keeps every saved setting and leaves `ui_size` NULL,
-  and step 36 leaves `wheel_clicks` NULL the same way.
+  and step 36 leaves `wheel_clicks` NULL the same way. Step 37 keeps every tracker and leaves its
+  `colour` NULL, and one this version doesn't know reads as none.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`
