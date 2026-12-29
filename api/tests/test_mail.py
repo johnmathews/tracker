@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import re
+import sqlite3
 import urllib.error
 import urllib.request
 from dataclasses import replace
@@ -14,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, emails
+from tracker_api import auth, emails, outbox
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -371,6 +372,58 @@ def test_forgot_limits_are_silent(
     clock.advance(60)
     forgot(mail_client, "sam@example.com")
     assert len(mailer.sent) == 2
+
+
+def test_parallel_requests_cannot_pass_a_limit(
+    mail_config: Config, conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The limit is read and the send logged under one write lock: a request that comes between
+    them has to wait for it."""
+    auth.signup(conn, mail_config, "sam@example.com", PASSWORD)
+    second = connect(mail_config.db_path)
+    second.execute("PRAGMA busy_timeout = 20")
+    real = outbox._wait
+    turned_away: list[str] = []
+
+    def another_comes_in(*args: Any) -> int:
+        wait = real(*args)
+        monkeypatch.setattr(outbox, "_wait", real)
+        try:
+            outbox.reset(second, mail_config, "sam@example.com")
+        except sqlite3.OperationalError as e:
+            turned_away.append(str(e))
+        return wait
+
+    monkeypatch.setattr(outbox, "_wait", another_comes_in)
+    assert outbox.reset(conn, mail_config, "sam@example.com") is not None
+    second.close()
+    assert turned_away == ["database is locked"]
+    assert conn.execute("SELECT count(*) FROM mail_log").fetchone()[0] == 1
+
+
+def test_the_reply_goes_out_before_the_mail(mail_config: Config) -> None:
+    """The time a send takes must not show in the reply (docs/api.md §4.1)."""
+    events: list[str] = []
+
+    class Noting:
+        def send(self, _: Message) -> None:
+            events.append("mail")
+
+    app = create_app(mail_config, run_backups=False, mailer=Noting())
+
+    async def noting(scope: Any, receive: Any, send: Any) -> None:
+        async def sending(event: Any) -> None:
+            if event.get("body"):
+                events.append("reply")
+            await send(event)
+
+        await app(scope, receive, sending)
+
+    with TestClient(noting, base_url=ORIGIN, headers={"Origin": ORIGIN}) as c:
+        sign_up(c)
+        assert events == ["reply", "mail"]
+        assert forgot(c, "sam@example.com").status_code == 202
+        assert events == ["reply", "mail"] * 2
 
 
 def test_mail_per_hour_caps_every_kind(

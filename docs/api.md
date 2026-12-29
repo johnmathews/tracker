@@ -2547,7 +2547,8 @@ Tests sit in `api/tests/`:
   hourly limit (invites not counted), parallel sign-ups against the cap and for one email, and a
   reset for an email account; API tokens: lookup and scope, malformed and unknown tokens, disabled
   accounts, revocation by a reset, `disable` and `revoke-sessions`, hash-only storage, and the
-  daily `last_used_at`. For guests: they count towards neither `MAX_USERS` nor the hourly sign-up
+  daily `last_used_at`. The account budget holds again each hour, and over HTTP lets a signed-in
+  browser past. For guests: they count towards neither `MAX_USERS` nor the hourly sign-up
   limit, and nobody signs in to one with a password, the attempt failing without a crash.
 - `test_current_password.py`: a session, a connection and a token are made only for the password,
   or the session, the account has at that moment.
@@ -2568,7 +2569,10 @@ Tests sit in `api/tests/`:
   the email rules) and the EmailLayout card being current, `GET /auth/options`, confirming
   (links, expiry, resend and its limits, invited accounts, mail off, a failed send), forgot
   password (same answer for anyone, the hour's lifetime, confirming by a mailed reset only, silent
-  limits) and `MAIL_PER_HOUR` across kinds.
+  limits), `MAIL_PER_HOUR` across kinds, a limit under parallel requests, and the mail going out after
+  the reply.
+- `test_write_guard.py`: every REST route that writes refuses another origin, found from the app's
+  own route list, so a new route is covered.
 - `test_details.py`: item details: a note belonging to its week and the later weeks without a row,
   a week's write leaving the week before as it was, the week route's checks, the old route writing
   the current week, rows by week keeping a cleared week, a file's document landing at its

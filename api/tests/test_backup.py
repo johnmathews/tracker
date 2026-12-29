@@ -50,6 +50,35 @@ def test_replaces_a_partial_copy_left_by_a_crash(
     assert not (config.backup_dir / "fitness-20261023.partial").exists()
 
 
+def test_a_copy_cut_short_is_never_taken_for_the_day_s_copy(
+    config: Config, conn: sqlite3.Connection, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """It stays under another name, so the next pass still writes the day's copy."""
+    conn.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('a', 'h', 0)")
+    real = sqlite3.connect
+
+    def cut_short(path: Path) -> sqlite3.Connection:
+        c = real(path)
+        config.backup_dir.mkdir(exist_ok=True)
+        # Stops the copy once its file has something in it, as a full disk or a kill would.
+        c.set_progress_handler(
+            lambda: int(any(p.stat().st_size for p in config.backup_dir.iterdir())), 1
+        )
+        return c
+
+    with monkeypatch.context() as patch:
+        patch.setattr(sqlite3, "connect", cut_short)
+        with pytest.raises(sqlite3.OperationalError, match="interrupted"):
+            backup_once(config.db_path, config.backup_dir, clock(), keep=7)
+    assert list(config.backup_dir.iterdir()) != []  # part of a copy is there
+    assert list(config.backup_dir.glob("*.db")) == []
+    written = backup_once(config.db_path, config.backup_dir, clock(), keep=7)
+    assert written is not None
+    copy = sqlite3.connect(written)
+    assert copy.execute("SELECT username FROM users").fetchall() == [("a",)]
+    copy.close()
+
+
 def test_thread_backs_up_at_start_and_stops(config: Config, conn: sqlite3.Connection) -> None:
     thread = BackupThread(config, interval=60)
     thread.start()
@@ -104,6 +133,23 @@ def test_thread_deletes_ended_guests_before_its_copy(
     copy = sqlite3.connect(copy_path)
     assert {r[0] for r in copy.execute("SELECT username FROM users")} == names
     copy.close()
+
+
+def test_thread_goes_on_backing_up_and_sweeping(
+    config: Config, conn: sqlite3.Connection, clock: Clock
+) -> None:
+    thread = BackupThread(config, interval=0.01)
+    thread.start()
+    wait_for_copy(config)
+    insert_guest(conn, "guest-ended", clock.now + DAY)
+    clock.advance(DAY)
+    second = config.backup_dir / "fitness-20261024.db"
+    deadline = time.monotonic() + 5
+    while not second.exists() and time.monotonic() < deadline:
+        time.sleep(0.01)
+    thread.stop()
+    assert second.exists()
+    assert conn.execute("SELECT count(*) FROM users").fetchone()[0] == 0
 
 
 def test_a_failed_sweep_does_not_stop_the_backup(

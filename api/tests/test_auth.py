@@ -150,6 +150,18 @@ def test_a_disabled_user_cannot_log_in_and_loses_sessions(
     assert auth.login(conn, config, "alice@example.com", PASSWORD).user_id == uid
 
 
+def test_a_session_made_for_a_disabled_account_is_refused(
+    conn: sqlite3.Connection, config: Config
+) -> None:
+    """Disabling deletes the account's sessions; the flag alone refuses one made after that."""
+    uid = make_user(conn, config)
+    auth.set_disabled(conn, "alice@example.com", True)
+    token = auth.create_session(conn, config, uid)
+    assert auth.session_user(conn, config, token) is None
+    auth.set_disabled(conn, "alice@example.com", False)
+    assert auth.session_user(conn, config, token) is None  # the refusal ended it
+
+
 def test_sessions_slide_and_expire(conn: sqlite3.Connection, config: Config, clock: Clock) -> None:
     uid = make_user(conn, config)
     token = auth.create_session(conn, config, uid)
@@ -296,14 +308,28 @@ def test_a_name_taken_after_the_invite_was_minted(conn: sqlite3.Connection, conf
     assert auth.link_info(conn, config, token) is not None  # rolled back, link still live
 
 
-def test_two_redemptions_race_and_only_one_wins(conn: sqlite3.Connection, config: Config) -> None:
+def meet_at_the_hash(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hold two requests at the hash until both are there, so both have passed the checks before
+    it, and only the checks under the write lock are left to stop one."""
+    barrier = threading.Barrier(2)
+    real = auth.hash_password
+
+    def hash_together(password: str) -> str:
+        barrier.wait(timeout=10)
+        return real(password)
+
+    monkeypatch.setattr(auth, "hash_password", hash_together)
+
+
+def test_two_redemptions_race_and_only_one_wins(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
     token = auth.mint_link(conn, config, "invite", "bob@example.com")
     second = connect(config.db_path)
     results: list[Any] = []
-    barrier = threading.Barrier(2)
+    meet_at_the_hash(monkeypatch)
 
     def go(c: sqlite3.Connection) -> None:
-        barrier.wait()
         try:
             results.append(auth.redeem(c, config, token, PASSWORD).user_id)
         except AuthError as e:
@@ -773,6 +799,17 @@ def test_past_the_account_budget_a_new_client_is_refused(
         assert auth.login(conn, budget, "alice@example.com", PASSWORD)
 
 
+def test_the_budget_holds_again_after_its_first_hour(
+    conn: sqlite3.Connection, budget: Config, clock: Clock
+) -> None:
+    make_user(conn, budget)
+    for _ in range(3):
+        spend_budget(conn, budget)
+        with from_client("x3"), pytest.raises(AuthError, match="locked"):
+            auth.login(conn, budget, "alice@example.com", PASSWORD)
+        clock.advance(3600)
+
+
 def test_past_the_budget_a_client_that_signed_in_before_still_can(
     conn: sqlite3.Connection, budget: Config
 ) -> None:
@@ -800,8 +837,33 @@ def test_past_the_budget_a_browser_signed_in_to_the_account_still_can(
     spend_budget(conn, budget)
     with from_client("new"), with_session(others), pytest.raises(AuthError, match="locked"):
         auth.login(conn, budget, "alice@example.com", PASSWORD)
+    lapsed = auth.create_session(conn, budget, uid)
+    conn.execute(
+        "UPDATE sessions SET expires_at = ? WHERE token_hash = ?",
+        (budget.clock(), auth.token_hash(lapsed)),
+    )
+    with from_client("new"), with_session(lapsed), pytest.raises(AuthError, match="locked"):
+        auth.login(conn, budget, "alice@example.com", PASSWORD)
     with from_client("new"), with_session(session):
         assert auth.login(conn, budget, "alice@example.com", PASSWORD).user_id == uid
+
+
+def test_http_a_signed_in_browser_gets_past_a_spent_budget(budget: Config) -> None:
+    """The cookie reaches the check: signed out, the same browser is refused."""
+    app = create_app(budget, run_backups=False)
+    headers = {"Origin": ORIGIN}
+    right = {"username": "alice@example.com", "password": PASSWORD}
+    with TestClient(app, base_url=ORIGIN, headers=headers, client=("10.0.0.1", 1)) as browser:
+        sign_up = {"email": "alice@example.com", "password": PASSWORD}
+        assert browser.post("/api/auth/signup", json=sign_up).status_code == 200
+        wrong = right | {"password": "wrong password!"}
+        for address in ("10.0.0.2", "10.0.0.3"):
+            stranger = TestClient(app, base_url=ORIGIN, headers=headers, client=(address, 1))
+            for _ in range(3):
+                assert stranger.post("/api/auth/login", json=wrong).status_code == 401
+        signed_out = TestClient(app, base_url=ORIGIN, headers=headers, client=("10.0.0.1", 1))
+        assert signed_out.post("/api/auth/login", json=right).status_code == 423
+        assert browser.post("/api/auth/login", json=right).status_code == 200
 
 
 def test_a_reset_restores_the_budget(conn: sqlite3.Connection, budget: Config) -> None:
@@ -981,14 +1043,15 @@ def test_a_guest_cannot_sign_in_and_the_attempt_does_not_crash(
             assert e.value.code == "invalid"
 
 
-def test_parallel_signups_cannot_pass_the_cap(conn: sqlite3.Connection, config: Config) -> None:
+def test_parallel_signups_cannot_pass_the_cap(
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
     config = replace(config, max_users=1)
     second = connect(config.db_path)
     results: list[Any] = []
-    barrier = threading.Barrier(2)
+    meet_at_the_hash(monkeypatch)
 
     def go(c: sqlite3.Connection, email: str) -> None:
-        barrier.wait()
         try:
             results.append(auth.signup(c, config, email, PASSWORD))
         except AuthError as e:
@@ -1008,14 +1071,13 @@ def test_parallel_signups_cannot_pass_the_cap(conn: sqlite3.Connection, config: 
 
 
 def test_parallel_signups_for_one_email_make_one_account(
-    conn: sqlite3.Connection, config: Config
+    conn: sqlite3.Connection, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     second = connect(config.db_path)
     results: list[Any] = []
-    barrier = threading.Barrier(2)
+    meet_at_the_hash(monkeypatch)
 
     def go(c: sqlite3.Connection) -> None:
-        barrier.wait()
         try:
             results.append(auth.signup(c, config, "bob@example.com", PASSWORD))
         except AuthError as e:
