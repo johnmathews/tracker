@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from fractions import Fraction
 from typing import Any, Literal, NotRequired, TypedDict, TypeIs, cast
 
-from .item_sections import ItemSections, normalise_item_sections
+from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK, Portable, normalise_portable
 
 # Re-exported: the rest of the API reads the sections from here, beside the normalisers.
 from .types import CARDIO, FOOD, HABIT, MOBILITY, SECTION_TYPES, STRENGTH, TYPES, TypeId
@@ -77,7 +77,6 @@ READ_VERSIONS = (
 )
 
 MIN_TARGET, MAX_TARGET = 0, 7
-MIN_DAILY_PICK, MAX_DAILY_PICK = 1, 8
 NEW_EXERCISE_TARGET = STRENGTH.new_target
 NEW_CARDIO_TARGET = CARDIO.new_target
 NEW_FOOD_TARGET = FOOD.new_target
@@ -91,10 +90,6 @@ MAX_CARDIO_DURATION = 86_400
 MAX_DISTANCE = 1000
 #: A plan item's note's length, in characters, from export version 4 (K43).
 MAX_NOTES = 500
-#: My goals' length, in characters (code points).
-MAX_GOALS = 1000
-#: The limits note's length, in characters (code points), as My goals'.
-MAX_LIMITS = 1000
 #: An item's name, in characters, for `strict_kind_item` (MCP writes) and an activity's in a
 #: programme. REST and the web app set no cap.
 MAX_NAME = 80
@@ -110,10 +105,6 @@ MAX_DETAILS_NOTES = 20_000
 MAX_FIELD = 500
 MAX_FIELDS = 32
 MAX_DETAILS_BYTES = 32 * 1024
-DEFAULT_ACCENT = "#30d158"
-DEFAULT_DAILY_PICK = 3
-#: Foods a day (K57), in the same bounds as the daily pick.
-DEFAULT_FOOD_PICK = 2
 #: Ask's history, in characters (code points): a conversation's title, a question, an answer.
 MAX_TITLE = 80
 MAX_QUESTION = 2000
@@ -133,7 +124,6 @@ MAX_POSITION = 10_000
 # `[0-9]` rather than `\d`, which in Python also matches non-ASCII digits; fullmatch rather than
 # `$`, which in Python also matches before a trailing newline.
 WEEK_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
-ACCENT_RE = re.compile(r"#[0-9a-fA-F]{6}")
 #: A conversation's id: URL-safe, as `secrets.token_urlsafe` makes them, so it can sit in a path.
 CONVERSATION_ID_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 #: A details field's key: lower case, a letter first, at most 32 characters.
@@ -323,175 +313,6 @@ class Tracker(TrackerInfo):
     rev: int
 
 
-#: How the app titles a week (K131): by its dates, or by its ISO week number.
-type WeekTitle = Literal["dates", "number"]
-WEEK_TITLES: tuple[WeekTitle, ...] = ("dates", "number")
-DEFAULT_WEEK_TITLE: WeekTitle = "dates"
-
-#: What a press plays on a day box (K204): one of nine animations, Random or None. Saved with the
-#: account (K206), with no default: unpicked, each device plays Pop, or None under reduced motion.
-type PressAnimation = Literal[
-    "pop",
-    "wiggle",
-    "stardust",
-    "explosion",
-    "fireworks",
-    "whirlpool",
-    "stamp",
-    "splat",
-    "ripple",
-    "random",
-    "none",
-]
-PRESS_ANIMATIONS: tuple[PressAnimation, ...] = (
-    "pop",
-    "wiggle",
-    "stardust",
-    "explosion",
-    "fireworks",
-    "whirlpool",
-    "stamp",
-    "splat",
-    "ripple",
-    "random",
-    "none",
-)
-
-#: How the week shows a rest day (K218): a band down the day, or the day's name alone. Saved with
-#: the account; Band until it is set.
-type RestLook = Literal["band", "name"]
-REST_LOOKS: tuple[RestLook, ...] = ("band", "name")
-DEFAULT_REST_LOOK: RestLook = "band"
-
-#: The colour of a rest day (K218), one of four measured pairs. Saved with the account; Green
-#: until it is set.
-type RestColour = Literal["green", "blue", "violet", "sand"]
-REST_COLOURS: tuple[RestColour, ...] = ("green", "blue", "violet", "sand")
-DEFAULT_REST_COLOUR: RestColour = "green"
-
-#: The days the week shows: Mon-Sun (`week`), or today and the 6 or 13 days before it (`last7`,
-#: `last14`). Saved with the account; Mon-Sun until it is set. Only the app reads it.
-type WeekView = Literal["week", "last7", "last14"]
-WEEK_VIEWS: tuple[WeekView, ...] = ("week", "last7", "last14")
-DEFAULT_WEEK_VIEW: WeekView = "week"
-type SectionLook = Literal["tiles", "dividers", "bands"]
-SECTION_LOOKS: tuple[SectionLook, ...] = ("tiles", "dividers", "bands")
-#: Where the activity page shows an activity's group (the Labs tab, K407, K408): in brackets after
-#: its name (`name`), or as a Group section of its own (`section`). Saved with the account; the
-#: name line until it is set. Only the app reads it.
-type GroupLayout = Literal["name", "section"]
-GROUP_LAYOUTS: tuple[GroupLayout, ...] = ("name", "section")
-#: The most of the page Today's tiles take, in percent (the Labs tab, K440). Saved with the
-#: account; the app's default until it is set. Only the app reads it.
-type TodayWidth = Literal[50, 75, 100]
-TODAY_WIDTHS: tuple[TodayWidth, ...] = (50, 75, 100)
-#: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
-#: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
-type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
-TODAY_BORDERS: tuple[TodayBorder, ...] = ("none", "orange", "pale-red", "ink", "violet", "sand")
-#: Recommended days' colour (the Labs tab, K416): None, or the border of a box still to do on one
-#: of its item's recommended days. Saved with the account; Violet until it is set. Only the app
-#: reads it.
-type RecommendedColour = Literal[
-    "none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"
-]
-RECOMMENDED_COLOURS: tuple[RecommendedColour, ...] = (
-    "none",
-    "violet",
-    "orange",
-    "amber",
-    "ink",
-    "blue",
-    "dark-green",
-    "light-green",
-)
-#: A text size (the Labs tab, K391): a whole percent of the size the text had, from 70 to 110.
-MIN_TEXT_SIZE = 70
-MAX_TEXT_SIZE = 110
-#: The clicks of a mouse wheel that move on to the next tracker (K420), the app's range.
-MIN_WHEEL_CLICKS = 1
-MAX_WHEEL_CLICKS = 6
-
-
-class Portable(TypedDict):
-    """The settings that belong to the person rather than the device: everything but the theme."""
-
-    accent: str
-    dailyPick: int
-    foodPick: int
-    #: My goals, in the person's words; "" when there are none.
-    goals: str
-    #: The limits note (K107): what the person has to work around; "" when there is none.
-    limits: str
-    #: Daily goal (K85): whether exercises a day and foods a day apply. Off, they are kept but
-    #: nothing reads them: no day is met, and the insights give no daily target. Left out where it
-    #: isn't known (a file or a tab from before it), which reads as on; settings the API has saved
-    #: always have it.
-    dailyGoal: NotRequired[bool]
-    #: The week title (K131): each week titled by its dates ("9 to 15 November") or by its ISO week
-    #: number ("Week 46"). Saved with the account (K132). Left out where it isn't known (a file or
-    #: a tab from before it), which reads as dates; settings the API has saved always have it.
-    weekTitle: NotRequired[WeekTitle]
-    #: The press animation (K204), saved with the account (K206). Left out while it is unpicked,
-    #: even in settings the API has saved: unpicked lets each device choose by reduced motion.
-    pressAnimation: NotRequired[PressAnimation]
-    #: Rest days (K218): Band or Name only. Left out where it isn't known (a file or a tab from
-    #: before it), which reads as Band; settings the API has saved always have it.
-    restLook: NotRequired[RestLook]
-    #: Rest day colour (K218). Left out where it isn't known, which reads as Green; settings the
-    #: API has saved always have it.
-    restColour: NotRequired[RestColour]
-    #: The week view: Mon-Sun, Last 7 days or Last 14 days. Left out where it isn't known (a file
-    #: or a tab from before it), which reads as Mon-Sun; settings the API has saved always have it.
-    weekView: NotRequired[WeekView]
-    #: Shade even weeks: whether Last 7 days, Last 14 days and the phone's strip give even-numbered
-    #: weeks a darker background. Left out where it isn't known (a file or a tab from before it, or
-    #: an account that never set it), which reads as off.
-    shadeWeeks: NotRequired[bool]
-    #: How the activity page sets its sections apart (the Labs tab): tiles, dividers or bands.
-    #: Left out where it isn't known (a file or a tab from before it, or an account that never
-    #: set it), which reads as tiles.
-    sectionLook: NotRequired[SectionLook]
-    #: Where the activity page shows an activity's group (the Labs tab, K407, K408): the name
-    #: line or a section. Left out where it isn't known (a file or a tab from before it, or an
-    #: account that never set it), which reads as the name line.
-    groupLayout: NotRequired[GroupLayout]
-    #: The most of the page Today's tiles take, in percent (the Labs tab, K440). Left out where it
-    #: isn't known, which the app reads as its own default.
-    todayWidth: NotRequired[TodayWidth]
-    #: Names under the icons (the Labs tab): whether the bar's and the week band's icons show
-    #: their names under them. Left out where it isn't known (a file or a tab from before it, or
-    #: an account that never set it), which reads as off: icons only.
-    iconNames: NotRequired[bool]
-    #: Tracker name as the title (the Labs tab, K350): whether the week's band shows the tracker
-    #: on show's name in place of the week. Left out where it isn't known (a file or a tab from
-    #: before it, or an account that never set it), which reads as off.
-    nameTitle: NotRequired[bool]
-    #: Today's border (the Labs tab, K352): None or one of its colours. Left out where it isn't
-    #: known, which reads as None.
-    todayBorder: NotRequired[TodayBorder]
-    #: Recommended days' colour (the Labs tab, K416). Left out where it isn't known, which reads
-    #: as Violet.
-    recommendedColour: NotRequired[RecommendedColour]
-    #: Fill today's name (the Labs tab, K353): whether today's name is filled in the border's
-    #: colour. Left out where it isn't known, which reads as off.
-    todayFill: NotRequired[bool]
-    #: The activity names' and the sidebar's text on a laptop or desktop (the Labs tab, K391): each
-    #: a whole percent of the size it had, 70 to 110. Left out where it isn't known (a file or a
-    #: tab from before it, or an account that never set it): the app then uses its
-    #: default, 90 for the names and 75 for the sidebar.
-    nameSize: NotRequired[int]
-    sidebarSize: NotRequired[int]
-    #: The size of the whole interface on a laptop or desktop (the Labs tab, K410): a whole percent,
-    #: in the text sizes' range. Left out where it isn't known: the app then uses 100.
-    uiSize: NotRequired[int]
-    #: How many clicks of a mouse wheel, at a tracker's edge, move on to the next (the Labs tab,
-    #: K420): a whole number, 1 to 6. Left out where it isn't known: the app then uses 2 (K436).
-    wheelClicks: NotRequired[int]
-    #: Each type's item-page arrangement (K66, P29); left out while every page has the default.
-    itemSections: NotRequired[ItemSections]
-
-
 #: How an Ask turn ended: with an answer (`end_turn`, or `max_tokens` cut short), or without one.
 type AskStop = Literal["end_turn", "max_tokens", "refused", "error", "cancelled"]
 STOPS: tuple[AskStop, ...] = ("end_turn", "max_tokens", "refused", "error", "cancelled")
@@ -640,18 +461,6 @@ def normalise_notes(v: object) -> str | None:
     """A plan item's note from export version 4 (K43): text cut to MAX_NOTES characters. The web
     app's `normaliseNotes` does the same."""
     return normalise_text(v, MAX_NOTES)
-
-
-def normalise_goals(v: object) -> str:
-    """My goals: text cut to MAX_GOALS characters; "" for anything that isn't a string or for
-    nothing left. The web app's `normaliseGoals` does the same."""
-    return normalise_text(v, MAX_GOALS) or ""
-
-
-def normalise_limits(v: object) -> str:
-    """The limits note, by My goals' rule: text cut to MAX_LIMITS characters; "" for anything
-    that isn't a string or for nothing left. The web app's `normaliseLimits` does the same."""
-    return normalise_text(v, MAX_LIMITS) or ""
 
 
 def normalise_fields(v: object) -> dict[str, str]:
@@ -1811,147 +1620,8 @@ def encode_plan_days(days: PlanDays) -> str | None:
     return json.dumps(days) if days else None
 
 
-def is_week_title(v: object) -> TypeIs[WeekTitle]:
-    return v in WEEK_TITLES
-
-
-def is_press_animation(v: object) -> TypeIs[PressAnimation]:
-    return isinstance(v, str) and v in PRESS_ANIMATIONS
-
-
-def is_rest_look(v: object) -> TypeIs[RestLook]:
-    return isinstance(v, str) and v in REST_LOOKS
-
-
-def is_rest_colour(v: object) -> TypeIs[RestColour]:
-    return isinstance(v, str) and v in REST_COLOURS
-
-
-def is_week_view(v: object) -> TypeIs[WeekView]:
-    return isinstance(v, str) and v in WEEK_VIEWS
-
-
-def is_section_look(v: object) -> TypeIs[SectionLook]:
-    return isinstance(v, str) and v in SECTION_LOOKS
-
-
-def is_group_layout(v: object) -> TypeIs[GroupLayout]:
-    return isinstance(v, str) and v in GROUP_LAYOUTS
-
-
-def is_today_width(v: object) -> TypeIs[TodayWidth]:
-    return isinstance(v, int) and not isinstance(v, bool) and v in TODAY_WIDTHS
-
-
-def is_text_size(v: object) -> TypeIs[int]:
-    """A whole percent from MIN_TEXT_SIZE to MAX_TEXT_SIZE; a boolean is not a number here."""
-    return isinstance(v, int) and not isinstance(v, bool) and MIN_TEXT_SIZE <= v <= MAX_TEXT_SIZE
-
-
-def is_wheel_clicks(v: object) -> TypeIs[int]:
-    """A whole number from MIN_WHEEL_CLICKS to MAX_WHEEL_CLICKS; a boolean is not a number here."""
-    return (
-        isinstance(v, int) and not isinstance(v, bool) and MIN_WHEEL_CLICKS <= v <= MAX_WHEEL_CLICKS
-    )
-
-
-def is_today_border(v: object) -> TypeIs[TodayBorder]:
-    return isinstance(v, str) and v in TODAY_BORDERS
-
-
 def is_tracker_colour(v: object) -> TypeIs[TrackerColour]:
     return isinstance(v, str) and v in TRACKER_COLOURS
-
-
-def is_recommended_colour(v: object) -> TypeIs[RecommendedColour]:
-    return isinstance(v, str) and v in RECOMMENDED_COLOURS
-
-
-def normalise_portable(v: dict[str, Any]) -> Portable:
-    accent = v.get("accent")
-    out: Portable = {
-        "accent": accent
-        if isinstance(accent, str) and ACCENT_RE.fullmatch(accent)
-        else DEFAULT_ACCENT,
-        "dailyPick": clamp(
-            to_int(v.get("dailyPick"), DEFAULT_DAILY_PICK), MIN_DAILY_PICK, MAX_DAILY_PICK
-        ),
-        "foodPick": clamp(
-            to_int(v.get("foodPick"), DEFAULT_FOOD_PICK), MIN_DAILY_PICK, MAX_DAILY_PICK
-        ),
-        "goals": normalise_goals(v.get("goals")),
-        "limits": normalise_limits(v.get("limits")),
-    }
-    # Kept only when it is a boolean, as storage.ts keeps it: anything else is not known.
-    daily_goal = v.get("dailyGoal")
-    if isinstance(daily_goal, bool):
-        out["dailyGoal"] = daily_goal
-    # Kept only when it is one of the two titles: anything else is not known.
-    week_title = v.get("weekTitle")
-    if is_week_title(week_title):
-        out["weekTitle"] = week_title
-    # Kept only when it is one of the eleven choices: anything else is not picked.
-    press_animation = v.get("pressAnimation")
-    if is_press_animation(press_animation):
-        out["pressAnimation"] = press_animation
-    # Kept only when each is one of its choices (K218): anything else is not known.
-    rest_look, rest_colour = v.get("restLook"), v.get("restColour")
-    if is_rest_look(rest_look):
-        out["restLook"] = rest_look
-    if is_rest_colour(rest_colour):
-        out["restColour"] = rest_colour
-    # Kept only when it is one of the three views: anything else is not known.
-    week_view = v.get("weekView")
-    if is_week_view(week_view):
-        out["weekView"] = week_view
-    # Kept only when it is a boolean, as `dailyGoal` is: anything else is not known.
-    shade_weeks = v.get("shadeWeeks")
-    if isinstance(shade_weeks, bool):
-        out["shadeWeeks"] = shade_weeks
-    # Kept only when it is one of the three looks: anything else is not known.
-    section_look = v.get("sectionLook")
-    if is_section_look(section_look):
-        out["sectionLook"] = section_look
-    # Kept only when it is one of the two layouts, as `sectionLook` is: anything else is not known.
-    group_layout = v.get("groupLayout")
-    if is_group_layout(group_layout):
-        out["groupLayout"] = group_layout
-    today_width = v.get("todayWidth")
-    if is_today_width(today_width):
-        out["todayWidth"] = today_width
-    # Kept only when it is a boolean, as `shadeWeeks` is: anything else is not known.
-    icon_names = v.get("iconNames")
-    if isinstance(icon_names, bool):
-        out["iconNames"] = icon_names
-    # The header experiment's switches the same way, and Today's border only when it is one of
-    # its choices: anything else is not known.
-    name_title, today_fill = v.get("nameTitle"), v.get("todayFill")
-    if isinstance(name_title, bool):
-        out["nameTitle"] = name_title
-    if isinstance(today_fill, bool):
-        out["todayFill"] = today_fill
-    today_border = v.get("todayBorder")
-    if is_today_border(today_border):
-        out["todayBorder"] = today_border
-    recommended_colour = v.get("recommendedColour")
-    if is_recommended_colour(recommended_colour):
-        out["recommendedColour"] = recommended_colour
-    # The text sizes the same way, each on its own.
-    name_size, sidebar_size = v.get("nameSize"), v.get("sidebarSize")
-    if is_text_size(name_size):
-        out["nameSize"] = name_size
-    if is_text_size(sidebar_size):
-        out["sidebarSize"] = sidebar_size
-    ui_size = v.get("uiSize")
-    if is_text_size(ui_size):
-        out["uiSize"] = ui_size
-    wheel_clicks = v.get("wheelClicks")
-    if is_wheel_clicks(wheel_clicks):
-        out["wheelClicks"] = wheel_clicks
-    item_sections = normalise_item_sections(v.get("itemSections"))
-    if item_sections:
-        out["itemSections"] = item_sections
-    return out
 
 
 def is_conversation_id(v: object) -> TypeIs[str]:
@@ -2431,24 +2101,6 @@ def merge_summary(existing: SectionData, incoming: SectionData) -> Summary:
             (days & ~had.get(week, 0)).bit_count() for week, days in incoming["rest"].items()
         )
     return out
-
-
-def merge_settings(existing: Portable | None, incoming: Portable | None) -> Portable | None:
-    """Saved settings win; the file's apply only where none are saved, the rest look and colour
-    (K218) and the week view included. The exceptions are My goals and the limits note: each of
-    the file's fills a saved one that is empty, and never replaces one that isn't."""
-    if existing is None:
-        return incoming
-    merged = existing
-    # A file read without a note has none to give, as in the web app. Settings from before the
-    # limits note may lack its key, which reads as empty.
-    goals = incoming.get("goals") if incoming is not None else None
-    if not existing["goals"] and goals:
-        merged = {**merged, "goals": goals}
-    limits = incoming.get("limits") if incoming is not None else None
-    if not existing.get("limits") and limits:
-        merged = {**merged, "limits": limits}
-    return merged
 
 
 def merge_conversations(

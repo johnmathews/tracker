@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from .config import DEFAULT_TIMEZONE
 from .db import need_transaction, reading, transaction
-from .item_sections import normalise_item_sections, with_old_keys
+from .item_sections import with_old_keys
 from .programme import (
     MAX_ACTIVITIES,
     MAX_SPAN,
@@ -55,13 +55,17 @@ from .programme_replay import (
     week_goal,
     week_items,
 )
+from .settings import (
+    SETTINGS,
+    Portable,
+    merge_settings,
+    settings_columns,
+    settings_from_row,
+    settings_to_save,
+)
 from .types import SECTION_TYPES, TYPES, PickKey, TypeId
 from .validate import (
     COUNT_BITS,
-    DEFAULT_REST_COLOUR,
-    DEFAULT_REST_LOOK,
-    DEFAULT_WEEK_TITLE,
-    DEFAULT_WEEK_VIEW,
     EXPORT_FORMAT,
     EXPORT_VERSION,
     MAX_PLAN_ITEMS,
@@ -89,7 +93,6 @@ from .validate import (
     PlanDaysByWeek,
     Plans,
     PlanTooLong,
-    Portable,
     ProgrammeFile,
     RestLog,
     RunChangeFile,
@@ -114,19 +117,7 @@ from .validate import (
     encode_plan_days,
     first_week,
     is_date,
-    is_group_layout,
-    is_press_animation,
-    is_recommended_colour,
-    is_rest_colour,
-    is_rest_look,
-    is_section_look,
-    is_text_size,
-    is_today_border,
-    is_today_width,
     is_tracker_colour,
-    is_week_title,
-    is_week_view,
-    is_wheel_clicks,
     keep_counted,
     keep_measures,
     keep_per_day,
@@ -134,13 +125,11 @@ from .validate import (
     masks_to_days,
     merge_conversations,
     merge_counts,
-    merge_settings,
     merge_summary,
     monday_key,
     normalise_details,
     normalise_kind_items,
     normalise_plan_days,
-    normalise_portable,
     normalise_reason,
     pack_counts,
     plan_source,
@@ -767,80 +756,22 @@ def load_rest(conn: sqlite3.Connection, user_id: int, section: str) -> RestLog:
     }
 
 
+#: The settings' columns, as the table of them names each (settings.py), never a caller's words.
+_SETTING_COLUMNS = tuple(s.column for s in SETTINGS)
+_SAVE_SETTINGS = (
+    f"INSERT INTO settings (user_id, {', '.join(_SETTING_COLUMNS)})"  # noqa: S608
+    f" VALUES (:user_id, {', '.join(f':{c}' for c in _SETTING_COLUMNS)})"
+    " ON CONFLICT (user_id) DO UPDATE SET "
+    + ", ".join(f"{c} = excluded.{c}" for c in _SETTING_COLUMNS)
+)
+
+
 def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     row = conn.execute(
-        "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks, today_width"
-        " FROM settings"
-        " WHERE user_id = ?",
+        f"SELECT {', '.join(_SETTING_COLUMNS)} FROM settings WHERE user_id = ?",  # noqa: S608
         (user_id,),
     ).fetchone()
-    if row is None:
-        return None
-    settings: Portable = {
-        "accent": row["accent"],
-        "dailyPick": row["daily_pick"],
-        "foodPick": row["food_pick"],
-        "goals": row["goals"],
-        "limits": row["limits"],
-        "dailyGoal": bool(row["daily_goal"]),
-        "weekTitle": row["week_title"],
-        # The columns have no CHECK (K222): a value this version doesn't know reads as the default.
-        "restLook": row["rest_look"] if is_rest_look(row["rest_look"]) else DEFAULT_REST_LOOK,
-        "restColour": (
-            row["rest_colour"] if is_rest_colour(row["rest_colour"]) else DEFAULT_REST_COLOUR
-        ),
-        # The column's CHECK takes the three views only, as `week_title`'s takes its two.
-        "weekView": row["week_view"],
-    }
-    # NULL is not set: the key is left out, which the app reads as off.
-    if row["shade_weeks"] is not None:
-        settings["shadeWeeks"] = bool(row["shade_weeks"])
-    # NULL is not set: the key is left out, which the app reads as tiles.
-    if row["section_look"] is not None:
-        settings["sectionLook"] = row["section_look"]
-    # NULL is not set: the key is left out, which the app reads as the name line (K407).
-    if row["group_layout"] is not None:
-        settings["groupLayout"] = row["group_layout"]
-    # NULL is not set: the key is left out, which the app reads as off (icons only).
-    if row["icon_names"] is not None:
-        settings["iconNames"] = bool(row["icon_names"])
-    # The header experiment (K350, K352, K353) the same way: NULL is off, None and off. The
-    # border's column has no CHECK (K222), so a value this version doesn't know is not set.
-    if row["name_title"] is not None:
-        settings["nameTitle"] = bool(row["name_title"])
-    if is_today_border(row["today_border"]):
-        settings["todayBorder"] = row["today_border"]
-    # Recommended days' colour (K416) the same way: NULL is Violet, the app's own default.
-    if is_recommended_colour(row["recommended_colour"]):
-        settings["recommendedColour"] = row["recommended_colour"]
-    if row["today_fill"] is not None:
-        settings["todayFill"] = bool(row["today_fill"])
-    # The text sizes (K391): NULL, or a size this version doesn't take, is not set.
-    if is_text_size(row["name_size"]):
-        settings["nameSize"] = row["name_size"]
-    if is_text_size(row["sidebar_size"]):
-        settings["sidebarSize"] = row["sidebar_size"]
-    # The interface's size (K410) the same way.
-    if is_text_size(row["ui_size"]):
-        settings["uiSize"] = row["ui_size"]
-    # The wheel's clicks (K420) the same way.
-    if is_wheel_clicks(row["wheel_clicks"]):
-        settings["wheelClicks"] = row["wheel_clicks"]
-    # NULL is not set, and so is a width this version doesn't know (K440).
-    if is_today_width(row["today_width"]):
-        settings["todayWidth"] = row["today_width"]
-    # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
-    if is_press_animation(row["press_animation"]):
-        settings["pressAnimation"] = row["press_animation"]
-    # Normalised on the way out too, so a type this version's registry lacks drops (P29).
-    stored = row["item_sections"]
-    item_sections = normalise_item_sections(parse_json(stored) if stored is not None else None)
-    if item_sections:
-        settings["itemSections"] = item_sections
-    return settings
+    return None if row is None else settings_from_row(row)
 
 
 def _revs(
@@ -1485,141 +1416,12 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
 
 
 def _write_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) -> Portable:
-    # A daily target left out is not a change: it stays as the trackers have it, whichever device
-    # or agent set it last, with or without settings saved. A missing accent keeps the saved one.
-    # A tab from before arranging the item page (K66) sends no itemSections, one from before My
-    # goals no goals, one from before Daily goal (K85) no dailyGoal, one from before the limits
-    # note (K107) no limits, and one from before the week title (K131) no weekTitle; keep the
-    # saved ones rather than reset them. The app sends `itemSections: {}` for the default
-    # arrangement. Goals or limits
-    # that aren't a string count as not sent, and a tab never sends a note it hasn't read (F1); a
-    # dailyGoal that isn't a boolean likewise (F2), and a weekTitle that isn't "dates" or
-    # "number". The result always has dailyGoal, on when nothing gave one, and weekTitle, dates
-    # when nothing gave one. A pressAnimation (K206) that isn't one of the choices keeps the saved
-    # one too, but nothing gives it a default: unpicked stays unpicked (NULL). A restLook or
-    # restColour (K218) that isn't one of its choices keeps the saved one (K222), each on its own;
-    # the result always has both, Band and Green when nothing gave them. A weekView that isn't
-    # one of the three views keeps the saved one too; the result always has it, Mon-Sun when
-    # nothing gave one. A shadeWeeks that isn't a boolean keeps the saved one too, but nothing
-    # gives it a default: unset stays unset (NULL), which reads as off. A sectionLook that isn't
-    # one of the three looks keeps the saved one the same way; unset reads as tiles. A groupLayout
-    # that isn't one of the two layouts keeps the saved one too; unset reads as the name line
-    # (K407). An iconNames
-    # that isn't a boolean keeps the saved one as shadeWeeks does; unset reads as icons only.
-    # A nameTitle or todayFill that isn't a boolean, or a todayBorder that isn't one of its
-    # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
-    # A recommendedColour (K416) that isn't one of its choices does too; unset reads as Violet.
-    # A nameSize, sidebarSize or uiSize that isn't a whole percent in range keeps the saved one too,
-    # as does a wheelClicks (K420) that isn't a whole number in range, and a todayWidth (K440) that
-    # isn't one of its three.
+    targets: dict[str, int | None] = {}
     for tracker_id, (key, _) in TARGET_SETTINGS.items():
-        if key not in raw:
-            tracker = load_tracker(conn, user_id, tracker_id)
-            raw = {**raw, key: None if tracker is None else tracker["dailyTarget"]}
-    saved = load_settings(conn, user_id)
-    if saved is not None:
-        if "accent" not in raw:
-            raw = {**raw, "accent": saved["accent"]}
-        if not isinstance(raw.get("dailyGoal"), bool):
-            raw = {**raw, "dailyGoal": saved["dailyGoal"]}
-        if not is_week_title(raw.get("weekTitle")):
-            raw = {**raw, "weekTitle": saved["weekTitle"]}
-        if not is_press_animation(raw.get("pressAnimation")):
-            raw = {**raw, "pressAnimation": saved.get("pressAnimation")}
-        if not is_rest_look(raw.get("restLook")):
-            raw = {**raw, "restLook": saved.get("restLook")}
-        if not is_rest_colour(raw.get("restColour")):
-            raw = {**raw, "restColour": saved.get("restColour")}
-        if not is_week_view(raw.get("weekView")):
-            raw = {**raw, "weekView": saved.get("weekView")}
-        if not isinstance(raw.get("shadeWeeks"), bool):
-            raw = {**raw, "shadeWeeks": saved.get("shadeWeeks")}
-        if not is_section_look(raw.get("sectionLook")):
-            raw = {**raw, "sectionLook": saved.get("sectionLook")}
-        if not is_group_layout(raw.get("groupLayout")):
-            raw = {**raw, "groupLayout": saved.get("groupLayout")}
-        if not isinstance(raw.get("iconNames"), bool):
-            raw = {**raw, "iconNames": saved.get("iconNames")}
-        if not isinstance(raw.get("nameTitle"), bool):
-            raw = {**raw, "nameTitle": saved.get("nameTitle")}
-        if not is_today_border(raw.get("todayBorder")):
-            raw = {**raw, "todayBorder": saved.get("todayBorder")}
-        if not is_recommended_colour(raw.get("recommendedColour")):
-            raw = {**raw, "recommendedColour": saved.get("recommendedColour")}
-        if not isinstance(raw.get("todayFill"), bool):
-            raw = {**raw, "todayFill": saved.get("todayFill")}
-        if not is_text_size(raw.get("nameSize")):
-            raw = {**raw, "nameSize": saved.get("nameSize")}
-        if not is_text_size(raw.get("sidebarSize")):
-            raw = {**raw, "sidebarSize": saved.get("sidebarSize")}
-        if not is_text_size(raw.get("uiSize")):
-            raw = {**raw, "uiSize": saved.get("uiSize")}
-        if not is_wheel_clicks(raw.get("wheelClicks")):
-            raw = {**raw, "wheelClicks": saved.get("wheelClicks")}
-        if not is_today_width(raw.get("todayWidth")):
-            raw = {**raw, "todayWidth": saved.get("todayWidth")}
-        if "itemSections" not in raw:
-            raw = {**raw, "itemSections": saved.get("itemSections", {})}
-        if not isinstance(raw.get("goals"), str):
-            raw = {**raw, "goals": saved["goals"]}
-        if not isinstance(raw.get("limits"), str):
-            raw = {**raw, "limits": saved["limits"]}
-    settings = normalise_portable(raw)
-    settings.setdefault("dailyGoal", True)
-    settings.setdefault("weekTitle", DEFAULT_WEEK_TITLE)
-    settings.setdefault("restLook", DEFAULT_REST_LOOK)
-    settings.setdefault("restColour", DEFAULT_REST_COLOUR)
-    settings.setdefault("weekView", DEFAULT_WEEK_VIEW)
-    item_sections = settings.get("itemSections")
-    conn.execute(
-        "INSERT INTO settings"
-        " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
-        " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
-        " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks, today_width)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
-        " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
-        " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
-        " week_title = excluded.week_title, press_animation = excluded.press_animation,"
-        " rest_look = excluded.rest_look, rest_colour = excluded.rest_colour,"
-        " week_view = excluded.week_view, shade_weeks = excluded.shade_weeks,"
-        " section_look = excluded.section_look, icon_names = excluded.icon_names,"
-        " name_title = excluded.name_title, today_border = excluded.today_border,"
-        " today_fill = excluded.today_fill, name_size = excluded.name_size,"
-        " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections,"
-        " group_layout = excluded.group_layout, ui_size = excluded.ui_size,"
-        " recommended_colour = excluded.recommended_colour,"
-        " wheel_clicks = excluded.wheel_clicks, today_width = excluded.today_width",
-        (
-            user_id,
-            settings["accent"],
-            settings["dailyPick"],
-            settings["foodPick"],
-            settings["goals"],
-            settings["limits"],
-            int(settings["dailyGoal"]),
-            settings["weekTitle"],
-            settings.get("pressAnimation"),
-            settings["restLook"],
-            settings["restColour"],
-            settings["weekView"],
-            None if "shadeWeeks" not in settings else int(settings["shadeWeeks"]),
-            settings.get("sectionLook"),
-            None if "iconNames" not in settings else int(settings["iconNames"]),
-            None if "nameTitle" not in settings else int(settings["nameTitle"]),
-            settings.get("todayBorder"),
-            None if "todayFill" not in settings else int(settings["todayFill"]),
-            settings.get("nameSize"),
-            settings.get("sidebarSize"),
-            json.dumps(item_sections, separators=(",", ":")) if item_sections else None,
-            settings.get("groupLayout"),
-            settings.get("uiSize"),
-            settings.get("recommendedColour"),
-            settings.get("wheelClicks"),
-            settings.get("todayWidth"),
-        ),
-    )
+        tracker = load_tracker(conn, user_id, tracker_id)
+        targets[key] = None if tracker is None else tracker["dailyTarget"]
+    settings = settings_to_save(raw, load_settings(conn, user_id), targets)
+    conn.execute(_SAVE_SETTINGS, {"user_id": user_id, **settings_columns(settings)})
     # The `exercise` and `diet` trackers hold the daily targets now; a tab on older code still
     # sends them here, so they move in step (spec §3). A change moves the revision on.
     for tracker_id, (key, _) in TARGET_SETTINGS.items():

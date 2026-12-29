@@ -26,10 +26,10 @@ from tracker_api.app import (
 )
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MARKS, RECOMMENDED_COLOURS, Mark, first_week
+from tracker_api.validate import MARKS, Mark, first_week
 
 from .conftest import ORIGIN, Clock
-from .fixtures import read_fixture
+from .fixtures import read_fixture, setting_values
 
 PASSWORD = "correct horse battery"
 DAY = 86_400
@@ -1560,7 +1560,7 @@ def test_settings_carry_the_recommended_colour_and_keep_it_when_none_is_sent(
     for other in others:
         put = client.put("/api/settings", json={**mine, "recommendedColour": other}).json()
         assert "recommendedColour" not in put, other
-    for colour in RECOMMENDED_COLOURS:
+    for colour in setting_values("recommendedColour"):
         put = client.put("/api/settings", json={**mine, "recommendedColour": colour}).json()
         assert put["recommendedColour"] == colour
         assert client.get("/api/state").json()["settings"]["recommendedColour"] == colour

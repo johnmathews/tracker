@@ -5,11 +5,9 @@ from typing import Any
 
 import pytest
 
+from tracker_api.settings import merge_settings, normalise_portable
 from tracker_api.types import CARDIO, FOOD, MOBILITY, STRENGTH
 from tracker_api.validate import (
-    RECOMMENDED_COLOURS,
-    TODAY_BORDERS,
-    TODAY_WIDTHS,
     Invalid,
     PlanDaysInvalid,
     SectionData,
@@ -22,7 +20,6 @@ from tracker_api.validate import (
     keep_counted,
     keeps_count,
     merge_counts,
-    merge_settings,
     merge_summary,
     normalise_cardio,
     normalise_count,
@@ -31,7 +28,6 @@ from tracker_api.validate import (
     normalise_exercise,
     normalise_group,
     normalise_mobility,
-    normalise_portable,
     pack_counts,
     parse_export,
     recovery_days,
@@ -203,121 +199,6 @@ def test_normalise_distance_rounds_and_caps_like_a_weight() -> None:
     assert normalise_distance(2e300) == 1000
 
 
-def test_daily_goal_is_kept_only_as_a_boolean() -> None:
-    """K85, as storage.ts's normalisePortableSettings reads it: a boolean is kept, and anything
-    else, or nothing, leaves the key out (not known), which reads as on."""
-    assert normalise_portable({"dailyGoal": True})["dailyGoal"] is True
-    assert normalise_portable({"dailyGoal": False})["dailyGoal"] is False
-    assert "dailyGoal" not in normalise_portable({})
-    others: list[Any] = [None, 0, 1, "false", "", [], {}]
-    for other in others:
-        assert "dailyGoal" not in normalise_portable({"dailyGoal": other}), other
-
-
-def test_icon_names_is_kept_only_as_a_boolean() -> None:
-    """Names under the icons (K336), as storage.ts's normalisePortableSettings reads it: a
-    boolean is kept, and anything else, or nothing, leaves the key out (not known), which reads
-    as icons only. A file carries it through the parse."""
-    assert normalise_portable({"iconNames": True})["iconNames"] is True
-    assert normalise_portable({"iconNames": False})["iconNames"] is False
-    assert "iconNames" not in normalise_portable({})
-    others: list[Any] = [None, 0, 1, "true", "", [], {}]
-    for other in others:
-        assert "iconNames" not in normalise_portable({"iconNames": other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {"iconNames": True}}
-    named = parse_export(json.dumps(file))["settings"]
-    assert named is not None and named["iconNames"] is True
-
-
-def test_header_labs_switches_are_kept_only_as_booleans() -> None:
-    """Tracker name as the title and Fill today's name (K350, K353), as storage.ts's
-    normalisePortableSettings reads them: a boolean is kept, and anything else, or nothing,
-    leaves the key out (not known), which reads as off. A file carries each through the parse."""
-    for key in ("nameTitle", "todayFill"):
-        assert normalise_portable({key: True})[key] is True, key
-        assert normalise_portable({key: False})[key] is False, key
-        assert key not in normalise_portable({}), key
-        others: list[Any] = [None, 0, 1, "true", "", [], {}]
-        for other in others:
-            assert key not in normalise_portable({key: other}), (key, other)
-        file = {"format": "tracker-export", "version": 7, "settings": {key: True}}
-        on = parse_export(json.dumps(file))["settings"]
-        assert on is not None and on[key] is True, key
-
-
-@pytest.mark.parametrize("key", ["nameSize", "sidebarSize", "uiSize"])
-def test_a_text_size_is_kept_only_as_a_whole_percent_in_range(key: str) -> None:
-    """The text sizes (K391) and the interface's size (K410): a whole percent from 70
-    to 110. Anything else, or nothing, leaves the key out (not known), which the app reads as its
-    default. A file carries it through."""
-    for size in (70, 85, 90, 110):
-        assert normalise_portable({key: size}).get(key) == size
-    assert key not in normalise_portable({})
-    others: list[Any] = [None, 69, 111, 0, -90, 90.5, "90", True, False, "", [], {}]
-    for other in others:
-        assert key not in normalise_portable({key: other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {key: 80}}
-    sized = parse_export(json.dumps(file))["settings"]
-    assert sized is not None and sized.get(key) == 80
-
-
-def test_wheel_clicks_are_kept_only_as_a_whole_number_in_range() -> None:
-    """The mouse wheel's clicks to the next tracker (K420): a whole number from 1 to 6. Anything
-    else, or nothing, leaves the key out, which the app reads as 3. A file carries it through."""
-    for clicks in range(1, 7):
-        assert normalise_portable({"wheelClicks": clicks}).get("wheelClicks") == clicks
-    assert "wheelClicks" not in normalise_portable({})
-    others: list[Any] = [None, 0, 7, -1, 2.5, "3", True, False, "", [], {}]
-    for other in others:
-        assert "wheelClicks" not in normalise_portable({"wheelClicks": other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {"wheelClicks": 2}}
-    kept = parse_export(json.dumps(file))["settings"]
-    assert kept is not None and kept.get("wheelClicks") == 2
-
-
-def test_today_width_is_kept_only_as_one_of_its_three() -> None:
-    """The most of the page Today's tiles take (K440): 50, 75 or 100. Anything else, or nothing,
-    leaves the key out, a `todayLayout` from before it too. A file carries it through."""
-    assert list(TODAY_WIDTHS) == [50, 75, 100]
-    for width in TODAY_WIDTHS:
-        assert normalise_portable({"todayWidth": width}).get("todayWidth") == width
-    assert "todayLayout" not in normalise_portable({"todayLayout": "above"})
-    others: list[Any] = [None, 0, 60, 125, 75.5, "75", "above", "", True, [], {}]
-    for other in others:
-        assert "todayWidth" not in normalise_portable({"todayWidth": other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {"todayWidth": 75}}
-    kept = parse_export(json.dumps(file))["settings"]
-    assert kept is not None and kept.get("todayWidth") == 75
-
-
-def test_recommended_colour_is_kept_only_as_one_of_its_choices() -> None:
-    """Recommended days' colour (K416): None or one of the seven colours, Violet first. Anything
-    else, or nothing, leaves the key out, which reads as Violet."""
-    choices = ["none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"]
-    assert list(RECOMMENDED_COLOURS) == choices
-    for choice in choices:
-        assert normalise_portable({"recommendedColour": choice})["recommendedColour"] == choice
-    others: list[Any] = [None, "green", "Violet", "dark green", "", 1, True, [], {}]
-    for other in others:
-        assert "recommendedColour" not in normalise_portable({"recommendedColour": other}), other
-
-
-def test_today_border_is_kept_only_as_one_of_its_choices() -> None:
-    """Today's border (K352): None or one of the five colours, Orange first. Anything else, or
-    nothing, leaves the key out (not known), which reads as None. A file carries it through."""
-    choices = ["none", "orange", "pale-red", "ink", "violet", "sand"]
-    assert list(TODAY_BORDERS) == choices
-    for choice in choices:
-        assert normalise_portable({"todayBorder": choice})["todayBorder"] == choice
-    assert "todayBorder" not in normalise_portable({})
-    others: list[Any] = [None, "green", "Orange", "pale red", "", 1, True, [], {}]
-    for other in others:
-        assert "todayBorder" not in normalise_portable({"todayBorder": other}), other
-    file = {"format": "tracker-export", "version": 7, "settings": {"todayBorder": "ink"}}
-    bordered = parse_export(json.dumps(file))["settings"]
-    assert bordered is not None and bordered["todayBorder"] == "ink"
-
-
 def test_an_export_carries_daily_goal_and_saved_settings_keep_theirs() -> None:
     """A file with Daily goal off reads as off; one from before it has none. An import keeps
     the account's saved value, as it keeps the targets."""
@@ -331,17 +212,6 @@ def test_an_export_carries_daily_goal_and_saved_settings_keep_theirs() -> None:
     assert merge_settings(saved, off) == saved
 
 
-def test_week_title_is_kept_only_as_dates_or_number() -> None:
-    """K131: "dates" or "number" is kept, and anything else, or nothing, leaves the key out (not
-    known), which reads as dates."""
-    assert normalise_portable({"weekTitle": "dates"})["weekTitle"] == "dates"
-    assert normalise_portable({"weekTitle": "number"})["weekTitle"] == "number"
-    assert "weekTitle" not in normalise_portable({})
-    others: list[Any] = [None, "weeks", "Number", " number", "", 46, True, [], {}]
-    for other in others:
-        assert "weekTitle" not in normalise_portable({"weekTitle": other}), other
-
-
 def test_an_export_carries_the_week_title_and_saved_settings_keep_theirs() -> None:
     """K132: a file's week title reads as it was; one from before it has none. An import keeps
     the account's saved value."""
@@ -353,34 +223,6 @@ def test_an_export_carries_the_week_title_and_saved_settings_keep_theirs() -> No
     assert merge_settings(None, number) == number
     saved = normalise_portable({"dailyPick": 4, "weekTitle": "dates"})
     assert merge_settings(saved, number) == saved
-
-
-def test_the_press_animation_is_kept_only_as_one_of_its_eleven_choices() -> None:
-    """K206: the nine animations, Random and None are kept; anything else, or nothing, leaves the
-    key out (unpicked), which plays Pop, or None under reduced motion. No default is written."""
-    from tracker_api.validate import PRESS_ANIMATIONS, is_press_animation
-
-    assert PRESS_ANIMATIONS == (
-        "pop",
-        "wiggle",
-        "stardust",
-        "explosion",
-        "fireworks",
-        "whirlpool",
-        "stamp",
-        "splat",
-        "ripple",
-        "random",
-        "none",
-    )
-    for choice in PRESS_ANIMATIONS:
-        assert is_press_animation(choice)
-        assert normalise_portable({"pressAnimation": choice})["pressAnimation"] == choice
-    assert "pressAnimation" not in normalise_portable({})
-    others: list[Any] = [None, "confetti", "Pop", " pop", "", 1, True, [], {}]
-    for other in others:
-        assert not is_press_animation(other), other
-        assert "pressAnimation" not in normalise_portable({"pressAnimation": other}), other
 
 
 def test_an_export_carries_the_press_animation_and_saved_settings_keep_theirs() -> None:
@@ -399,14 +241,14 @@ def test_an_export_carries_the_press_animation_and_saved_settings_keep_theirs() 
 def test_the_limits_note_normalises_and_merges_like_my_goals() -> None:
     """K107: up to 1,000 code points, trimmed, "" for blank or anything that isn't a string. A file
     from before it reads as none. An import fills a saved empty note and never replaces one."""
-    from tracker_api import validate
+    from tracker_api import settings
 
-    assert validate.MAX_LIMITS == 1000
-    assert validate.normalise_limits(" \n\tNo running.\n") == "No running."
-    assert validate.normalise_limits("🦵" * 1001) == "🦵" * 1000
+    assert settings.MAX_LIMITS == 1000
+    assert settings.normalise_limits(" \n\tNo running.\n") == "No running."
+    assert settings.normalise_limits("🦵" * 1001) == "🦵" * 1000
     others: list[Any] = [None, 0, True, [], {}, "  \n"]
     for other in others:
-        assert validate.normalise_limits(other) == "", other
+        assert settings.normalise_limits(other) == "", other
     assert normalise_portable({})["limits"] == ""
     assert normalise_portable({"limits": " Knees. "})["limits"] == "Knees."
     file = {"format": "tracker-export", "version": 5, "settings": {"limits": "Knees."}}
@@ -677,43 +519,6 @@ def test_a_merge_takes_each_days_count_with_its_mark() -> None:
     # A row whose counts all sit under the account's own uncounted marks drops.
     under: SectionData = {**theirs, "counts": {week: {"pu": [1, 0, 0, 0, 0, 0, 0]}}}
     assert merge_counts(plain, under) == {}
-
-
-def test_the_rest_look_and_colour_are_kept_only_as_their_choices() -> None:
-    """K218: Band or Name only, and Green, Blue, Violet or Sand, in those words. Anything else,
-    or nothing, leaves the key out (not known), so saved settings keep theirs."""
-    from tracker_api.validate import REST_COLOURS, REST_LOOKS
-
-    assert REST_LOOKS == ("band", "name")
-    assert REST_COLOURS == ("green", "blue", "violet", "sand")
-    for look in REST_LOOKS:
-        assert normalise_portable({"restLook": look})["restLook"] == look
-    for colour in REST_COLOURS:
-        assert normalise_portable({"restColour": colour})["restColour"] == colour
-    assert "restLook" not in normalise_portable({})
-    assert "restColour" not in normalise_portable({})
-    others: list[Any] = [None, "Band", " band", "", "stripe", "teal", "Green", 1, True, [], {}]
-    for other in others:
-        out = normalise_portable({"restLook": other, "restColour": other})
-        assert "restLook" not in out and "restColour" not in out, other
-
-
-def test_the_week_view_is_kept_only_as_one_of_its_three_choices() -> None:
-    """Mon-Sun (`week`), Last 7 days (`last7`) or Last 14 days (`last14`), in those words, Mon-Sun
-    until it is set. Anything else, or nothing, leaves the key out (not known), so saved settings
-    keep theirs."""
-    from tracker_api.validate import DEFAULT_WEEK_VIEW, WEEK_VIEWS, is_week_view
-
-    assert WEEK_VIEWS == ("week", "last7", "last14")
-    assert DEFAULT_WEEK_VIEW == "week"
-    for view in WEEK_VIEWS:
-        assert is_week_view(view)
-        assert normalise_portable({"weekView": view})["weekView"] == view
-    assert "weekView" not in normalise_portable({})
-    others: list[Any] = [None, "Week", " week", "", "last", "last21", "7", 7, 14, True, [], {}]
-    for other in others:
-        assert not is_week_view(other), other
-        assert "weekView" not in normalise_portable({"weekView": other}), other
 
 
 def test_check_rest_body_takes_true_or_false_only() -> None:

@@ -18,3 +18,19 @@ def fixture_cases(directory: str) -> list[tuple[str, Any]]:
         (p.name, read_fixture(f"{directory}/{p.name}"))
         for p in sorted((FIXTURES / directory).glob("*.json"))
     ]
+
+
+#: The account's settings as both sides must know them (fixtures/settings.json).
+SETTINGS_FILE: dict[str, Any] = json.loads(
+    (FIXTURES.parent / "settings.json").read_text(encoding="utf-8")
+)
+
+
+def setting_values(key: str) -> list[Any]:
+    """Every value a listed setting takes."""
+    rule = SETTINGS_FILE["settings"][key]
+    if "flag" in rule:
+        return [True, False]
+    if "choices" in rule:
+        return list(rule["choices"])
+    return list(range(rule["from"], rule["to"] + 1))

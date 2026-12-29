@@ -16,6 +16,7 @@ from tracker_api import data, edits
 from tracker_api.config import Config
 from tracker_api.edits import counted_mark
 from tracker_api.insights import details_source
+from tracker_api.settings import merge_settings
 from tracker_api.validate import (
     MARKS,
     RECOVERY_MAX,
@@ -32,7 +33,6 @@ from tracker_api.validate import (
     keeps_count,
     masks_to_days,
     merge_conversations,
-    merge_settings,
     merge_summary,
     normalise_mark,
     parse_export,

@@ -21,6 +21,8 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `types.py`         | the tracker-kind registry, the port of `src/lib/trackerTypes.ts`: kinds, their fields, the first three trackers' ids  |
 | `item_sections.py` | the item pages' arrangement per type (K66), the port of `src/lib/itemSections.ts`                                     |
 | `validate.py`      | the port of `src/lib/storage.ts` and `src/lib/transfer.ts`, the write checks REST and MCP share, `plan_source` (re-exported by `insights.py`) and the count rules `counted_sets` and `keep_counted` (K200) |
+| `settings.py`      | the account's settings in one table, `SETTINGS`: what each may be, its column and its default. Reading a body or a file, the database and the keep-saved rule all follow it, and `fixtures/settings.json` holds it to the app's |
+| `values.py`        | numbers, text and JSON from outside, read as JavaScript reads them |
 | `programme.py`     | the `tracker-programme/1` format: its check (every problem with its path), the parameters, each field's expansion, and the JSON Schema it writes to `programme.schema.json` ([programmes.md](programmes.md)) |
 | `programme_replay.py` | a run's change log and its replay into dated weeks: the clocks, each change type, hand-edits, the preview and its `rev`, and a sealed day's form (§3.4) |
 | `work.py`          | the Work charts' amounts, planned and done week by week: a run's `work` and a plain tracker's (K179, K289), from one per-day core |
@@ -2764,11 +2766,12 @@ Tests sit in `api/tests/`:
   changes.
 - `test_validate.py`: the write checks REST and MCP share: week keys, plan bodies, item ids, days,
   marks, the stricter item shape for MCP writes, cardio's normaliser, `counted_sets` per kind and
-  item, and `keep_counted` reading each week's `plan_source` (K200); the header Labs settings:
-  `test_header_labs_switches_are_kept_only_as_booleans` (Tracker name as the title, K350, and the
-  unused `todayFill`, K353) and `test_today_border_is_kept_only_as_one_of_its_choices` (K352), each also
-  through `parse_export`; and recommended days (K415) and their colour (K416).
+  item, `keep_counted` reading each week's `plan_source` (K200), and recommended days (K415).
+- `test_settings.py`: the table of settings against `fixtures/settings.json`, the settings' type and
+  the database's columns, so none can be left out of one; each setting takes its choices and
+  nothing else; and each is saved, then kept by a write that leaves it out or gives a value it
+  doesn't take. The app's half is `src/lib/__tests__/accountSettings.spec.ts`.
 - `conftest.py` gives each test a temporary database, a controllable clock, a cheap hasher and a
   mailer that records instead of sending (`mail_client`), and puts the package logger back after
   each test;
-  `fixtures.py` reads `fixtures/transfer/`.
+  `fixtures.py` reads `fixtures/transfer/` and `fixtures/settings.json`.

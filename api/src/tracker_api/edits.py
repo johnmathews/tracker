@@ -83,6 +83,7 @@ from .insights import (
     rest_in,
     week_items,
 )
+from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK
 from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     ANSWER_MEASURES,
@@ -91,7 +92,6 @@ from .validate import (
     MARK_KINDS,
     MAX_CARDIO_DURATION,
     MAX_COUNT,
-    MAX_DAILY_PICK,
     MAX_DETAILS_NOTES,
     MAX_DISTANCE,
     MAX_DURATION,
@@ -105,7 +105,6 @@ from .validate import (
     MAX_WEIGHT,
     MEASURED_KINDS,
     MEASURES,
-    MIN_DAILY_PICK,
     MIN_PER_DAY,
     MIN_TARGET,
     RECOVERY_MAX,

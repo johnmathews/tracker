@@ -6,6 +6,8 @@ import pytest
 
 from tracker_api.db import SCHEMA_VERSION, connect, migrate, transaction
 
+from .fixtures import setting_values
+
 
 def test_migrates_a_fresh_database_once(tmp_path: Path) -> None:
     c = connect(tmp_path / "f.db")
@@ -2653,7 +2655,6 @@ def test_recommended_colour_migration_keeps_every_saved_setting_and_leaves_it_un
     schema 34 keeps every row of every table, saved settings read with no `recommendedColour`
     (Violet), each colour reads back once set, and one this version doesn't know is not set."""
     from tracker_api.data import load_settings
-    from tracker_api.validate import RECOMMENDED_COLOURS
 
     c = before_header_labs(tmp_path / "f.db", monkeypatch)
     migrate_through(c, UI_SIZE_STEP, monkeypatch)
@@ -2671,7 +2672,7 @@ def test_recommended_colour_migration_keeps_every_saved_setting_and_leaves_it_un
     assert columns_of(c, "settings")[-4] == ("recommended_colour", "TEXT", 0)
     saved = load_settings(c, 1)
     assert saved is not None and "recommendedColour" not in saved
-    for colour in RECOMMENDED_COLOURS:
+    for colour in setting_values("recommendedColour"):
         c.execute("UPDATE settings SET recommended_colour = ? WHERE user_id = 1", (colour,))
         picked = load_settings(c, 1)
         assert picked is not None and picked["recommendedColour"] == colour
@@ -2757,7 +2758,6 @@ def test_today_width_migration_keeps_every_saved_setting_and_leaves_it_unset(
     Saved settings read with no `todayWidth` (the app's default), each width reads back once set,
     and an unknown one reads as not set."""
     from tracker_api.data import load_settings
-    from tracker_api.validate import TODAY_WIDTHS
 
     c = before_header_labs(tmp_path / "f.db", monkeypatch)
     migrate_through(c, TODAY_LAYOUT_STEP, monkeypatch)
@@ -2776,7 +2776,7 @@ def test_today_width_migration_keeps_every_saved_setting_and_leaves_it_unset(
     assert columns_of(c, "settings")[-1] == ("today_width", "INTEGER", 0)
     saved = load_settings(c, 1)
     assert saved is not None and not {"todayLayout", "todayWidth"} & set(saved)
-    for width in TODAY_WIDTHS:
+    for width in setting_values("todayWidth"):
         c.execute("UPDATE settings SET today_width = ? WHERE user_id = 1", (width,))
         picked = load_settings(c, 1)
         assert picked is not None and picked["todayWidth"] == width

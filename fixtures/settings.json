@@ -1,0 +1,72 @@
+{
+  "description": "The account's settings, as both sides must know them: api/tests/test_settings.py and src/lib/__tests__/accountSettings.spec.ts each hold their table to this list. A setting takes its `choices`, a `flag`'s true or false, or a whole number `from` one end `to` the other, and refuses the rest. `default` is what the app shows for an account that has none, null where the device decides. `saved`: the API's saved settings always have the key, with that default. `retired`: the API keeps it for older tabs and the app no longer reads it. `plain`: the settings with rules of their own, which fixtures/transfer/parse/ and fixtures/item-sections/ hold.",
+  "plain": ["accent", "dailyPick", "foodPick", "goals", "limits", "itemSections"],
+  "settings": {
+    "dailyGoal": { "flag": true, "default": true, "saved": true },
+    "weekTitle": { "choices": ["dates", "number"], "default": "dates", "saved": true },
+    "pressAnimation": {
+      "choices": [
+        "pop",
+        "wiggle",
+        "stardust",
+        "explosion",
+        "fireworks",
+        "whirlpool",
+        "stamp",
+        "splat",
+        "ripple",
+        "random",
+        "none"
+      ],
+      "default": null
+    },
+    "restLook": { "choices": ["band", "name"], "default": "band", "saved": true },
+    "restColour": {
+      "choices": ["green", "blue", "violet", "sand"],
+      "default": "green",
+      "saved": true
+    },
+    "weekView": { "choices": ["week", "last7", "last14"], "default": "week", "saved": true },
+    "shadeWeeks": { "flag": true, "default": false },
+    "sectionLook": { "choices": ["tiles", "dividers", "bands"], "default": "tiles" },
+    "groupLayout": { "choices": ["name", "section"], "default": "name" },
+    "todayWidth": { "choices": [50, 75, 100], "default": 75 },
+    "iconNames": { "flag": true, "default": false },
+    "nameTitle": { "flag": true, "default": false, "retired": true },
+    "todayBorder": {
+      "choices": ["none", "orange", "pale-red", "ink", "violet", "sand"],
+      "default": "none"
+    },
+    "todayFill": { "flag": true, "default": false, "retired": true },
+    "recommendedColour": {
+      "choices": ["none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"],
+      "default": "violet"
+    },
+    "nameSize": { "from": 70, "to": 110, "default": 90 },
+    "sidebarSize": { "from": 70, "to": 110, "default": 75 },
+    "uiSize": { "from": 70, "to": 110, "default": 100 },
+    "wheelClicks": { "from": 1, "to": 6, "default": 2 }
+  },
+  "refused": [
+    null,
+    "",
+    " band",
+    "Band",
+    "Green",
+    "teal",
+    "tile",
+    "true",
+    "75",
+    0,
+    -1,
+    7,
+    60,
+    69,
+    75.5,
+    111,
+    true,
+    false,
+    [],
+    {}
+  ]
+}

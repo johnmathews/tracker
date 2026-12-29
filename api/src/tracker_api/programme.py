@@ -40,10 +40,10 @@ from decimal import (
 from pathlib import Path
 from typing import Any, Literal, TypeGuard, cast
 
+from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK
 from .types import TYPES
 from .validate import (
     MAX_CARDIO_DURATION,
-    MAX_DAILY_PICK,
     MAX_DETAILS_NOTES,
     MAX_DISTANCE,
     MAX_DURATION,
@@ -54,7 +54,6 @@ from .validate import (
     MAX_TRACKER_NAME,
     MAX_WEIGHT,
     MEASURES,
-    MIN_DAILY_PICK,
     MIN_TARGET,
     WEEKDAYS,
     Measure,

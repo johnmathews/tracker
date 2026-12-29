@@ -59,6 +59,7 @@ from .data import (
     recommended_days_of,
     shows_in,
 )
+from .settings import Portable
 from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     COUNTED_KINDS,
@@ -73,7 +74,6 @@ from .validate import (
     Measure,
     PlanDays,
     PlanDaysByWeek,
-    Portable,
     Tracked,
     Tracker,
     Weekday,
