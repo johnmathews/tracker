@@ -137,12 +137,42 @@ MAX_TOKENS = 20
 _TOKEN_RE = re.compile(r"trk_[A-Za-z0-9_-]{43}")
 
 
-class AuthError(Exception):
-    """A refused auth step. `code` is what the API returns as `{"error": code}`."""
+#: Every refusal an auth step can raise. `app.AUTH_STATUS` gives each its HTTP status.
+AuthCode = Literal[
+    "auth",
+    "busy",
+    "closed",
+    "confirmed",
+    "demo-full",
+    "demo-off",
+    "disabled",
+    "email",
+    "exists",
+    "gone",
+    "guest",
+    "invalid",
+    "locked",
+    "no-connection",
+    "no-email",
+    "no-request",
+    "no-token",
+    "no-user",
+    "not-guest",
+    "password",
+    "token-name",
+    "too-many",
+    "too-many-connections",
+    "too-many-tokens",
+    "too-soon",
+]
 
-    def __init__(self, code: str, retry_after: int | None = None) -> None:
+
+class AuthError(Exception):
+    """A refused auth step. The API answers it as `{"error": code}` (`app.on_auth_error`)."""
+
+    def __init__(self, code: AuthCode, retry_after: int | None = None) -> None:
         super().__init__(code)
-        self.code = code
+        self.code: AuthCode = code
         self.retry_after = retry_after
 
 
@@ -884,6 +914,14 @@ def _token_info(row: sqlite3.Row) -> TokenInfo:
     )
 
 
+def token_info(conn: sqlite3.Connection, token: str) -> TokenInfo:
+    """A token just made, as the lists show it; AuthError `no-token` if it is gone already."""
+    row = conn.execute(f"{_LISTING} WHERE token_hash = ?", (token_hash(token),)).fetchone()
+    if row is None:
+        raise AuthError("no-token")
+    return _token_info(row)
+
+
 def list_tokens(conn: sqlite3.Connection, username: str) -> list[TokenInfo]:
     """The user's tokens, oldest first."""
     rows = conn.execute(
@@ -917,6 +955,13 @@ def revoke_tokens(conn: sqlite3.Connection, username: str) -> int:
     return cur.rowcount
 
 
+def link_lifetime(config: Config, kind: LinkKind, *, mailed: bool = False) -> int:
+    """How long a new link works, in seconds."""
+    if kind == "invite":
+        return config.invite_days * DAY
+    return config.mail_reset_minutes * 60 if mailed else config.reset_hours * HOUR
+
+
 def mint_link(
     conn: sqlite3.Connection,
     config: Config,
@@ -948,10 +993,6 @@ def mint_link(
                 (username, kind),
             )
         token = secrets.token_urlsafe(32)
-        if kind == "invite":
-            lifetime = config.invite_days * DAY
-        else:
-            lifetime = config.mail_reset_minutes * 60 if mailed else config.reset_hours * 3600
         conn.execute(
             "INSERT INTO invites"
             " (token_hash, kind, username, user_id, created_at, expires_at, mailed)"
@@ -962,7 +1003,7 @@ def mint_link(
                 username,
                 existing["id"] if existing else None,
                 now,
-                now + lifetime,
+                now + link_lifetime(config, kind, mailed=mailed),
                 int(mailed),
             ),
         )

@@ -201,7 +201,7 @@ def with_database(config: Config, work: Callable[[sqlite3.Connection], JSONRespo
 @dataclass(frozen=True)
 class Routing:
     """What `app.py` lends the routes here: its dependencies, and its error, so every refusal
-    has the API's one shape and status table."""
+    has the API's one shape. An AuthError goes up to its handler (`app.on_auth_error`)."""
 
     #: A database connection for the request.
     conn: Callable[..., Any]
@@ -211,8 +211,6 @@ class Routing:
     body: Callable[..., Any]
     #: `ApiError(status, code, headers=None, **extra)`.
     fail: Callable[..., Exception]
-    #: An AuthError as the API's error, through `AUTH_STATUS`.
-    refused: Callable[[auth.AuthError], Exception]
 
 
 def register(
@@ -224,7 +222,7 @@ def register(
     Conn = Annotated[sqlite3.Connection, Depends(routing.conn)]
     User = Annotated[auth.SessionUser, Depends(routing.user)]
     Body = Annotated[dict[str, Any], Depends(routing.body)]
-    fail, refused = routing.fail, routing.refused
+    fail = routing.fail
 
     @app.exception_handler(FormRefused)
     async def on_form_refused(_: Request, e: FormRefused) -> JSONResponse:
@@ -357,7 +355,7 @@ def register(
     def pending(conn: sqlite3.Connection, request_id: str) -> oauth.PendingRequest:
         found = oauth.get_request(conn, config, request_id)
         if found is None:
-            raise refused(auth.AuthError("no-request"))
+            raise auth.AuthError("no-request")
         return found
 
     @app.get("/api/oauth/requests/{request_id}")
@@ -383,22 +381,14 @@ def register(
         if not isinstance(write, bool):
             raise fail(400, "invalid")
         pending(conn, request_id)  # before the hash: a dead request costs no guess
-        try:
-            who = auth.login(conn, config, email.strip(), password)
-            approval = oauth.approve(conn, config, request_id, who, write=write)
-        except auth.AuthError as e:
-            if e.code == "too-many-connections":
-                raise fail(409, "too-many") from None
-            raise refused(e) from None
+        who = auth.login(conn, config, email.strip(), password)
+        approval = oauth.approve(conn, config, request_id, who, write=write)
         redirect = back(approval.redirect_uri, approval.state, code=approval.code)
         return {"redirectTo": redirect}
 
     @app.post("/api/oauth/requests/{request_id}/deny")
     def deny(request_id: str, conn: Conn) -> dict[str, str]:
-        try:
-            found = oauth.deny_request(conn, config, request_id)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        found = oauth.deny_request(conn, config, request_id)
         log.info("oauth request from %s denied", found.client_host)
         return {"redirectTo": back(found.redirect_uri, found.state, error="access_denied")}
 
@@ -516,7 +506,4 @@ def register(
 
     @app.delete("/api/connections/{grant_id}", status_code=204)
     def end_connection(grant_id: str, user: User, conn: Conn) -> None:
-        try:
-            oauth.remove_grant(conn, user.id, grant_id)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        oauth.remove_grant(conn, user.id, grant_id)

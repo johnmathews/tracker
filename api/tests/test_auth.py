@@ -8,14 +8,14 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import fields, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from argon2 import PasswordHasher, profiles
 from fastapi.testclient import TestClient
 
 from tracker_api import auth
-from tracker_api.app import create_app
+from tracker_api.app import AUTH_STATUS, create_app
 from tracker_api.auth import AuthError
 from tracker_api.config import Config
 from tracker_api.db import connect, migrate
@@ -483,6 +483,10 @@ def test_disabling_leaves_another_accounts_links_alone(
     link = auth.mint_link(conn, config, "reset", "bob@example.com")
     auth.set_disabled(conn, "alice@example.com", True)
     assert auth.link_info(conn, config, link) is not None
+
+
+def test_every_refusal_has_a_status() -> None:
+    assert set(AUTH_STATUS) == set(get_args(auth.AuthCode))
 
 
 def test_two_databases_keep_separate_lockouts(

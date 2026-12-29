@@ -13,7 +13,7 @@ from . import auth, seed
 from .config import Config
 from .db import connect, migrate
 
-MESSAGES = {
+MESSAGES: dict[auth.AuthCode, str] = {
     "email": "invites name an email address, like name@example.com",
     "exists": "already exists; use reset to give them a new password",
     "password": "a password is 10 to 256 characters",
@@ -138,11 +138,7 @@ def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> 
     match args.command:
         case "invite" | "reset":
             token = auth.mint_link(conn, config, args.command, args.username)
-            lifetime = (
-                config.invite_days * auth.DAY
-                if args.command == "invite"
-                else config.reset_hours * 3600
-            )
+            lifetime = auth.link_lifetime(config, args.command)
             print(
                 f"{args.command.capitalize()} link for {args.username},"
                 f" expires {_when(config.clock() + lifetime)}:"
@@ -237,7 +233,7 @@ def _token(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -
         case "create":
             scope: auth.TokenScope = "write" if args.write else "read"
             token = auth.create_token(conn, config, args.username, args.name, scope)
-            prefix = _shown(token[len(auth.TOKEN_PREFIX) :][: auth.PREFIX_CHARS])
+            prefix = _shown(auth.token_info(conn, token).prefix)
             print(f"A {scope} token for {args.username}, prefix {prefix}:")
             print(token)
             print("It is shown only this once. Send it as Authorization: Bearer <token>.")

@@ -64,8 +64,8 @@ def body_limit(path: str) -> int:
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Query parameters a client might put a token in. nginx and uvicorn log query strings.
 TOKEN_PARAMS = frozenset({"token", "access_token"})
-# The HTTP status for each refusal code an auth step can raise.
-AUTH_STATUS = {
+# The HTTP status for each refusal code an auth step can raise, every one of `auth.AuthCode`.
+AUTH_STATUS: dict[auth.AuthCode, int] = {
     "invalid": 401,
     "locked": 423,
     "busy": 503,
@@ -88,6 +88,15 @@ AUTH_STATUS = {
     "disabled": 403,
     "no-request": 404,
     "no-connection": 404,
+    "no-user": 404,
+    "guest": 403,
+    "too-many-tokens": 409,
+    "too-many-connections": 409,
+}
+# Refusals the app tells apart by their status alone: both are `too-many` in the answer.
+AUTH_ANSWER: dict[auth.AuthCode, str] = {
+    "too-many-tokens": "too-many",
+    "too-many-connections": "too-many",
 }
 
 
@@ -221,6 +230,14 @@ def create_app(
     @app.exception_handler(ApiError)
     async def on_api_error(_: Request, e: ApiError) -> JSONResponse:
         return error_response(e.status, e.code, e.headers, **e.extra)
+
+    @app.exception_handler(auth.AuthError)
+    async def on_auth_error(_: Request, e: auth.AuthError) -> JSONResponse:
+        status, code = AUTH_STATUS[e.code], AUTH_ANSWER.get(e.code, e.code)
+        if e.retry_after is None:
+            return error_response(status, code)
+        wait = e.retry_after
+        return error_response(status, code, {"Retry-After": str(wait)}, retryAfter=wait)
 
     @app.exception_handler(data.QuotaExceeded)
     async def on_quota(_: Request, __: data.QuotaExceeded) -> JSONResponse:
@@ -367,12 +384,6 @@ def create_app(
             raise ApiError(400, "invalid")
         return values  # type: ignore[return-value]
 
-    def refused(e: auth.AuthError) -> ApiError:
-        if e.retry_after is None:
-            return ApiError(AUTH_STATUS.get(e.code, 400), e.code)
-        wait = e.retry_after
-        return ApiError(AUTH_STATUS[e.code], e.code, {"Retry-After": str(wait)}, retryAfter=wait)
-
     def account(conn: sqlite3.Connection, uid: int) -> dict[str, Any]:
         """Who is signed in: the username; `admin: true` for an admin only (shared library §3);
         with mail on, whether its email is confirmed (an invited account has none, so no flag);
@@ -425,11 +436,8 @@ def create_app(
         body: Body, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         username, password = strings(body, "username", "password")
-        try:
-            who = auth.login(conn, config, username, password)
-            session = auth.start_session(conn, config, who)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        who = auth.login(conn, config, username, password)
+        session = auth.start_session(conn, config, who)
         set_session_cookie(response, session)
         first_confirmation(conn, who.user_id, background)
         return account(conn, who.user_id)
@@ -439,10 +447,7 @@ def create_app(
         body: Body, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         email, password = strings(body, "email", "password")
-        try:
-            uid = auth.signup(conn, config, email, password)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        uid = auth.signup(conn, config, email, password)
         set_session_cookie(response, auth.create_session(conn, config, uid))
         first_confirmation(conn, uid, background)
         return account(conn, uid)
@@ -451,13 +456,10 @@ def create_app(
     def guest(_: Body, response: Response, conn: Conn) -> dict[str, Any]:
         """A guest account filled with the demo data, and its session (§4). The account, its seed
         and its session commit together, so a failure part way leaves no guest behind."""
-        try:
-            with transaction(conn):
-                uid = auth.create_guest(conn, config)
-                seed.seed_guest(conn, config, uid)
-                token = auth.create_session(conn, config, uid)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        with transaction(conn):
+            uid = auth.create_guest(conn, config)
+            seed.seed_guest(conn, config, uid)
+            token = auth.create_session(conn, config, uid)
         body = account(conn, uid)
         set_session_cookie(response, token, body["guest"]["until"])
         return body
@@ -477,10 +479,7 @@ def create_app(
         if user.guest_until is None:
             raise ApiError(403, "not-guest")
         email, password = strings(body, "email", "password")
-        try:
-            auth.keep_guest(conn, config, user.id, email, password)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        auth.keep_guest(conn, config, user.id, email, password)
         set_session_cookie(response, request.cookies.get(config.cookie_name) or "")
         first_confirmation(conn, user.id, background)
         return account(conn, user.id)
@@ -534,32 +533,22 @@ def create_app(
             scope = "write"
         else:
             raise ApiError(400, "invalid")
-        try:
-            token = auth.create_token(
-                conn,
-                config,
-                user.username,
-                name,
-                scope,
-                limit=auth.MAX_TOKENS,
-                session=request.cookies.get(config.cookie_name),
-            )
-        except auth.AuthError as e:
-            if e.code == "too-many-tokens":
-                raise ApiError(409, "too-many") from None
-            raise refused(e) from None
+        token = auth.create_token(
+            conn,
+            config,
+            user.username,
+            name,
+            scope,
+            limit=auth.MAX_TOKENS,
+            session=request.cookies.get(config.cookie_name),
+        )
         # The one response that carries the token; only its hash is stored.
-        prefix = token[len(auth.TOKEN_PREFIX) :][: auth.PREFIX_CHARS]
-        info = next(t for t in auth.list_tokens(conn, user.username) if t.prefix == prefix)
-        return {"token": token, "info": token_json(info)}
+        return {"token": token, "info": token_json(auth.token_info(conn, token))}
 
     @app.delete("/api/tokens/{prefix}", status_code=204)
     def delete_token(prefix: str, user: User, conn: Conn) -> None:
         need_member(user)
-        try:
-            auth.revoke_token(conn, user.username, prefix)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        auth.revoke_token(conn, user.username, prefix)
 
     @app.get("/api/auth/options")
     def options(request: Request, conn: Conn) -> dict[str, bool]:
@@ -578,10 +567,7 @@ def create_app(
     def forgot(body: Body, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
         need_mail()
         (email,) = strings(body, "email")
-        try:
-            message = outbox.reset(conn, config, email)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        message = outbox.reset(conn, config, email)
         if message is not None:
             deliver(background, message)
         return {}
@@ -593,20 +579,14 @@ def create_app(
         if session and auth.session_guest(conn, config, session):
             raise ApiError(403, "guest")
         (token,) = strings(body, "token")
-        try:
-            uid = auth.confirm(conn, config, token)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        uid = auth.confirm(conn, config, token)
         return account(conn, uid)
 
     @app.post("/api/auth/confirm/resend", status_code=202)
     def resend(_: Body, user: User, background: BackgroundTasks, conn: Conn) -> dict[str, str]:
         need_member(user)
         need_mail()
-        try:
-            deliver(background, outbox.confirmation(conn, config, user.id))
-        except auth.AuthError as e:
-            raise refused(e) from None
+        deliver(background, outbox.confirmation(conn, config, user.id))
         return {}
 
     @app.post("/api/invites/lookup")
@@ -622,11 +602,8 @@ def create_app(
         body: Body, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         token, password = strings(body, "token", "password")
-        try:
-            who = auth.redeem(conn, config, token, password)
-            session = auth.start_session(conn, config, who)
-        except auth.AuthError as e:
-            raise refused(e) from None
+        who = auth.redeem(conn, config, token, password)
+        session = auth.start_session(conn, config, who)
         set_session_cookie(response, session)
         first_confirmation(conn, who.user_id, background)
         return account(conn, who.user_id)
@@ -1257,9 +1234,7 @@ def create_app(
         app,
         config,
         oauth.ClientResolver(config.oauth_client_hosts, config.clock, fetch),
-        oauth_api.Routing(
-            conn=get_conn, user=current_user, body=json_object, fail=ApiError, refused=refused
-        ),
+        oauth_api.Routing(conn=get_conn, user=current_user, body=json_object, fail=ApiError),
     )
 
     # The exact path: a Mount would answer `/api/mcp` with a 307 to `/api/mcp/`, whose Location

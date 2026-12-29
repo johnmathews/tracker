@@ -82,5 +82,5 @@ def reset(conn: sqlite3.Connection, config: Config, email: str) -> Message | Non
     except AuthError:
         return None
     token = auth.mint_link(conn, config, "reset", email, mailed=True)
-    lifetime = config.mail_reset_minutes * 60
+    lifetime = auth.link_lifetime(config, "reset", mailed=True)
     return _message(email, "reset", emails.reset(config.public_origin, email, token, lifetime))
