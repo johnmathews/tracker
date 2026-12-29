@@ -2200,3 +2200,11 @@ current one filled. The options are in mockup `261229-position-dots`.
 | ---- | -------- | --- |
 | K458 | Ending an activity before its first day **keeps its notes, link and recommended days** stored, where nothing shows them. Adding an activity **replaces** any an undone add left behind | Undo brought the activity back without what had been typed. An add made again after an undo showed the first add's notes and dropped the new ones |
 | K459 | An imported run is held to **what a run made in the app can be**: its dates, the length of its pauses and its week numbers. Its past days are sealed with the import, so they count towards the account's 5 MiB before anything is saved. A run that doesn't fit is passed over and its tracker comes in as an ordinary one, as before | The quota was checked before the days were stored, so an account could end up over it. A file edited by hand could stop the whole import |
+
+**Ask keeps what was asked and answered.** A review on 2026-12-29 found that a dropped connection could
+lose a question or an answer, and that long notes could stop a question being answered at all.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K473 | Ask's **Try again** puts the failed question back where it stood if the new try can't start, and a conversation deleted elsewhere sends it on to a new one. A lost connection to Claude reads as busy, and any other failure as an error, never as silence | A question the person typed is theirs until it is answered |
+| K474 | A tool result over 20 KB has its **notes** cut to the longest length that fits, and says so, before Claude is told to ask for less | "Ask for fewer weeks" can't help when one week's notes are too long |

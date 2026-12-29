@@ -2640,7 +2640,8 @@ Tests sit in `api/tests/`:
   the golden weeks worked by hand.
 - `test_programme_replay.py`: the change log and its replay: the mockup run week by week, each
   change type and its from-day rule, pauses, resumes and going to a week, activities added and
-  ended, hand-edits, undo, sealed days, the change checks and the preview, the revision, and the
+  ended, hand-edits and dropping them once, undo and the last day it is allowed, sealed days, the
+  change checks (past an open pause too) and the preview, the revision, and the
   week's items.
 - `test_programmes_api.py`: the library over REST: the public schema, the session and Origin
   checks, list, add, read, replace with `rev` (a stale one gets 409 with the server's copy),
@@ -2659,7 +2660,7 @@ Tests sit in `api/tests/`:
 - `test_ask.py`: Ask with no network. An `httpx2.MockTransport` behind the SDK replays Messages
   API event streams, built in the documented wire format: a plain answer, a tool round, every
   tool, a refusal, `max_tokens`, the last round, 529, 429, 500, a dropped connection, a timeout,
-  an error and a lost connection mid-stream, and 400, 401, 403 and 404. It covers the request's settings, the context
+  an error and a lost connection mid-stream, a stream that ends early, and 400, 401, 403 and 404. It covers the request's settings, the context
   turn, the event order, user isolation against forged tool input, error results, the 20 KB cap and
   the notes cut to fit it, every date following the browser's,
   every validation refusal (forged tool and thinking blocks included), both caps and their
