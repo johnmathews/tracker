@@ -919,6 +919,9 @@ def test_a_cut_answer_ends_with_done_max_tokens_and_runs_no_tool(
         dropped(httpx2.ReadError("reset")),
         dropped(httpx2.ReadTimeout("slow")),
         dropped(httpx2.RemoteProtocolError("incomplete chunked read")),
+        # The body ends as if it were whole, with no stop reason: half an answer, then nothing.
+        streamed(sse(message_start(), *text(0, "Half")), "req_half"),
+        streamed(sse(), "req_empty"),
     ],
     ids=[
         "529",
@@ -930,6 +933,8 @@ def test_a_cut_answer_ends_with_done_max_tokens_and_runs_no_tool(
         "mid-stream-read",
         "mid-stream-timeout",
         "mid-stream-protocol",
+        "ends-early",
+        "ends-empty",
     ],
 )
 def test_an_unavailable_upstream_is_busy(

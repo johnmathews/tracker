@@ -771,6 +771,7 @@ async def answer(
                 cache_control={"type": "ephemeral"},
                 tool_choice={"type": "none"} if last else anthropic.omit,
             ) as stream:
+                whole = False
                 async for event in stream:
                     if event.type == "message_start":
                         # The round's input is spent once it starts: count it now, so an answer
@@ -786,6 +787,11 @@ async def answer(
                     elif event.type == "text" and event.text:
                         wrote = True
                         yield ("text", {"delta": event.text})
+                    elif event.type == "message_delta" and event.delta.stop_reason is not None:
+                        whole = True
+                if not whole:
+                    # A body that ends without a stop reason was cut on its way, however cleanly.
+                    raise httpx2.RemoteProtocolError("the stream ended before its stop reason")
                 message = await stream.get_final_message()
                 request_id = stream.request_id
             usage = message.usage
