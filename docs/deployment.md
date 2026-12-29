@@ -287,7 +287,10 @@ Resend's own dashboard lists every email it accepted.
 3. Keep the key in the home-server vault, and have the compose template pass it to `fitness-api`
    as `ANTHROPIC_API_KEY`. `ASK_MODEL`, `ASK_PER_DAY` and `ASK_PER_DAY_TOTAL` keep their defaults
    unless set. Leave `ANTHROPIC_LOG` unset: at `debug` the SDK logs every request body.
-4. Redeploy the API. `GET /api/auth/options` then answers `"ask": true`, and the app shows Ask.
+4. Redeploy the API.
+5. Let each account in: `docker compose exec fitness-api tracker-admin ask <email>`, and `ask --off
+   <email>` to stop one. No account may ask until then. `GET /api/auth/options` answers `"ask": true`
+   to that account's session, and the app shows it Ask.
 
 Each question logs its rounds with Anthropic's request ids and token counts, and a line
 `ask ended stop=… rounds=…` with the totals; none holds what was asked or answered. A line
@@ -487,7 +490,8 @@ that and the exact text it showed. Adding registration would be a new decision (
 its reason: `oauth authorize refused a client: …` (the client could not be checked),
 `oauth authorize from claude.ai refused: …` (a bad request), or `oauth authorization_code refused: …`
 (the code, verifier, redirect or client did not match). Nothing in these lines holds a token, a
-code, a password or a request id. If none of the first line appears, the request did not reach the
+code, a password or a request id. The access log's lines hold a request id in the path
+`/api/oauth/requests/<id>`, good for 10 minutes and useless without the account's password. If none of the first line appears, the request did not reach the
 API, so look at Cloudflare. A Cloudflare block never reaches the API's log.
 `oauth authorize refused a client: unreachable` means the API could not fetch the client's document:
 look at the egress proxy (§5.3).

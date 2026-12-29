@@ -203,7 +203,8 @@
   export: pick one to carry on, start a **New conversation**, or remove one or all. Each
   question sits beside its answer, in one centred column.
   Ask shows in
-  the sidebar only where the API has an Anthropic key (`docs/api.md` §3.2). Answers come from an AI
+  the sidebar only where the API has an Anthropic key, and only for an account
+  `tracker-admin ask <email>` has let in (`docs/api.md` §3.2). Answers come from an AI
   and can be wrong, and aren't medical advice.
 - **Try the demo.** A visitor can tap **Try the demo** on the sign-in screen and land in an
   account of their own, filled with three weeks of sample marks and a running programme, with no

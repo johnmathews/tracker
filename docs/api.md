@@ -1226,8 +1226,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **A note goes to the current week.** `note` is the item's notes in its details (§3), which the
   app's row and item page read. It is written to the current week's row (the Monday of today in
   `TIMEZONE`), whatever week the call names. Later weeks without a row of their own follow it, and
-  earlier weeks keep theirs. An item's first row shows in the weeks before it too, as a first plan
-  does. It never goes into a plan. The plan write and the note are one transaction, so a note refused for the quota or for the 32 KB
+  earlier weeks keep theirs, none included: an item's first note doesn't reach the weeks before it
+  (K194, K195). It never goes into a plan. The plan write and the note are one transaction, so a note refused for the quota or for the 32 KB
   cap leaves the plan as it was. A call that changes only the note writes no plan, so a week
   without its own plan copies nothing and goes on following its source. The note moves that
   week's details revision on, so a device holding the older copy gets a 409 on its next write and adopts
@@ -1687,7 +1687,8 @@ retired refresh token, its 90 days, a password reset, `tracker-admin disable` an
 which deletes the account's personal tokens and connections in the same transaction as the rest
 of the change (P37). `revoke-sessions` prints how many connections it ended.
 
-**Logging.** Nothing here logs a token, a code, a password or a request id. The API logs
+**Logging.** The API's own lines never hold a token, a code, a password or a request id. Uvicorn's
+access log does hold the id, in the path of `/api/oauth/requests/<id>` (§8). The API logs
 `oauth authorize from <host>: waiting for consent`, `oauth grant <id> approved for user <n> by
 <client_id>`, refusals with a reason (`oauth authorize … refused: …`, `oauth <grant type>
 refused: …`), a connection's end with its reason (`ended: expired`, `revoked by its client`,
@@ -2178,7 +2179,8 @@ resets are `tracker-admin`'s, as before.
 - **Confirm your email.** Sign-up sends a link, `$PUBLIC_ORIGIN/#/confirm/<token>`, valid for 7
   days; `POST /auth/confirm/resend` sends a new one and revokes the old. Using it (no session
   needed, so it works on any device) sets `email_confirmed_at`. A resend for a confirmed account
-  gets 409 `confirmed`, for an invited one 409 `no-email`. An unconfirmed account is not limited
+  gets 409 `confirmed`, and for an old account whose name is not an email 409 `no-email`. An invited
+  account's name is its email, so it is confirmed the same way. An unconfirmed account is not limited
   in anything; the flag only drives the banner, and later, who may get a report. `POST
 /auth/confirm` works with mail off too, so a link sent before mail was turned off still
   confirms.
@@ -2396,7 +2398,8 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
 - **A pending connection request's id is in the access logs.** `/api/oauth/authorize` sends the
   browser to `/#/connect/<id>`, and the consent screen fetches `/api/oauth/requests/<id>`, so nginx
   logs the id. It is good for 10 minutes and for one approval, and approving still needs the
-  account's password, so a leaked id alone lets nobody connect. The API's own logs never hold it.
+  account's password, so a leaked id alone lets nobody connect. The API's access log holds it too, as
+  part of the path; the lines the API writes itself never do.
 - **Anyone can start a connection request.** `/api/oauth/authorize` needs no sign-in, so a
   stranger can fill the 1,000 pending slots for 10 minutes at a time; real requests then get
   `temporarily_unavailable` until they expire. Nothing else is harmed. The request fetches a
