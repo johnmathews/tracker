@@ -188,8 +188,9 @@ week.
 
 ## 5. Validation
 
-The server checks a document and returns every problem at once, each with a JSON path and a
-sentence. A document with any problem is never stored. The same check runs in three places:
+The server checks a document and returns every problem at once, up to 200, each with a JSON path and
+a sentence. Past 200 it says that there are more. A list longer than the format allows, such as 31
+activities, is one problem and its entries aren't checked (K463). A document with any problem is never stored. The same check runs in three places:
 
 - `POST /api/programmes/validate` returns `{errors}` and stores nothing ([api.md](api.md) §3.4);
 - `POST /api/programmes` and `PUT /api/programmes/{id}` answer 400 `invalid` with `errors`;
