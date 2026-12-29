@@ -108,6 +108,7 @@ import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
 import { EMPTY_ADD, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
+import { SCROLLING_CLICKS, scrollingOf } from '@/lib/storage'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()
@@ -751,10 +752,10 @@ const editScreens = computed(
 )
 watchEffect(() => document.documentElement.classList.toggle('edit-screens', editScreens.value))
 // The page never rests showing part of two screens: it sprints from one to the next (K38, K99),
-// with a mouse after as many clicks as Settings › Labs says (K420).
+// after as much scrolling as Settings › Labs › Scrolling says (K500).
 useScreenSprint(
   computed(() => screens.value || editScreens.value),
-  computed(() => store.wheelClicks),
+  computed(() => SCROLLING_CLICKS[scrollingOf(store.wheelClicks)]),
 )
 /** Rest on the screen that was on show, or on the first tracker's once Today has gone (K432). */
 function restOnShown(id: string): void {

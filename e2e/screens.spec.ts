@@ -226,16 +226,18 @@ test('a short tracker needs two clicks too (K345, K436)', async ({ page }) => {
   expect(await scrollTop(page)).toBe(cardio.rest)
 })
 
-test('Settings › Labs › Wheel clicks to change tracker sets the count, kept over a reload (K420)', async ({
+test('Settings › Labs › Scrolling at Normal takes three clicks, kept over a reload (K500)', async ({
   page,
 }) => {
   const s = (await openApp(page)) as MockState
   await page.goto('/#/settings/labs')
   await settle(page)
-  const count = page.getByRole('spinbutton', { name: 'Wheel clicks to change tracker' })
-  await expect(count).toHaveValue('2')
-  await page.getByRole('button', { name: 'More wheel clicks' }).click()
-  await expect(count).toHaveValue('3')
+  const pick = page.getByRole('group', { name: 'Scrolling' })
+  await expect(pick.getByRole('button', { name: 'Sensitive' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await pick.getByRole('button', { name: 'Normal' }).click()
   await expect.poll(() => s.settings).toMatchObject({ wheelClicks: 3 })
   await expectNoAxeViolations(page)
 
@@ -282,6 +284,32 @@ test('a pause of more than 650ms between clicks starts the count again (K345)', 
   await clicks(page, 1, 100)
   await page.waitForTimeout(500)
   expect(await scrollTop(page)).toBe(cardio.rest)
+})
+
+test('two small trackpad scrolls add up to a big one, and one alone stays (K498)', async ({
+  page,
+}) => {
+  // A tall window, where 0.30 of it is a long push: John's home display.
+  await page.setViewportSize({ width: 2560, height: 1300 })
+  await openApp(page)
+  const ex = await reach(page, 'exercise')
+  const cardio = await reach(page, 'cardio')
+  // 86px, its coasting dying away.
+  const small = [1, 3, 6, 9, 12, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1]
+  await wheelSteps(page, small, 8)
+  await page.waitForTimeout(1000)
+  expect(await scrollTop(page)).toBe(ex.rest)
+  for (const [way, to] of [
+    [1, cardio.rest],
+    [-1, ex.rest],
+  ] as const) {
+    const steps = small.map((px) => way * px)
+    await wheelSteps(page, steps, 8)
+    await page.waitForTimeout(100)
+    await wheelSteps(page, steps, 8)
+    await page.waitForTimeout(700)
+    expect(await scrollTop(page)).toBe(to)
+  }
 })
 
 test('a wheel turned back starts the count again (K345)', async ({ page }) => {

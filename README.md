@@ -178,8 +178,8 @@
   which turns the daily targets and green days on or off on every device. It also holds export and
   import, and the Claude connections. **Labs** holds designs still being tried: Interface size makes
   the text, buttons and dialogs smaller or larger on a laptop or desktop and leaves the day boxes as
-  they are, Activity names and Sidebar text set the size of each there, Wheel clicks to change tracker sets how
-  far a mouse wheel turns before the next tracker comes, Today screen puts each tracker's name beside its
+  they are, Activity names and Sidebar text set the size of each there, Scrolling sets how
+  much a mouse or trackpad scrolls before the next tracker comes (Normal or Sensitive), Today screen puts each tracker's name beside its
   activities there or above them, Activity sections
   picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, Today's highlight fills today's day name in a colour of your choice, and Recommended days picks the colour of the boxes on an activity's recommended days, or none. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,

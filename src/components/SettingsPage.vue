@@ -24,9 +24,9 @@ import {
   REST_COLOURS,
   REST_LOOKS,
   MAX_TEXT_SIZE,
-  MAX_WHEEL_CLICKS,
   MIN_TEXT_SIZE,
-  MIN_WHEEL_CLICKS,
+  SCROLLING_CLICKS,
+  scrollingOf,
   GROUP_LAYOUTS,
   TODAY_WIDTHS,
   SECTION_LOOKS,
@@ -42,6 +42,7 @@ import {
   isTodayBorder,
   isWeekTitle,
   type MarkSet,
+  type Scrolling,
   type RestColour,
   type RestLook,
   type GroupLayout,
@@ -394,12 +395,16 @@ function applyUiSize(): void {
 }
 onBeforeUnmount(applyUiSize)
 /**
- * Wheel clicks to change tracker (K420): how many clicks of a mouse wheel, at a tracker's edge, move
- * on to the next, saved with the account and in use at the next click.
+ * Labs › Scrolling (K500): how much a mouse wheel or a trackpad takes to change tracker, saved with
+ * the account as the wheel's clicks and in use at the next one.
  */
-const wheelClicks = computed({
-  get: () => store.wheelClicks,
-  set: (clicks: number) => store.setWheelClicks(clicks),
+const SCROLLING_OPTIONS = [
+  { value: 'normal', label: 'Normal' },
+  { value: 'sensitive', label: 'Sensitive' },
+]
+const scrolling = computed({
+  get: () => scrollingOf(store.wheelClicks),
+  set: (value: string) => store.setWheelClicks(SCROLLING_CLICKS[value as Scrolling]),
 })
 /**
  * Rest days and Rest day colour (K218): the account's, saved and synced like the week title. A
@@ -799,8 +804,8 @@ async function confirmImport(data: ExportData): Promise<void> {
               Labs
             </h2>
             <!-- Designs still being tried: the interface's size on a laptop (K410), and the names'
-                 and the sidebar's shares of it (K391); a mouse wheel's clicks to the next tracker
-                 (K420); how much of the page Today's
+                 and the sidebar's shares of it (K391); how much scrolling the next
+                 tracker takes (K500); how much of the page Today's
                  tiles take (K440); the activity page's sections, in one of three looks, and its group;
                  then names under the bar's and the band's icons (K336) and
                  today's highlight (K363), each on its own. -->
@@ -857,20 +862,17 @@ async function confirmImport(data: ExportData): Promise<void> {
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
-                <Stepper
-                  v-model="wheelClicks"
-                  label="Wheel clicks to change tracker"
-                  lower-label="Fewer wheel clicks"
-                  raise-label="More wheel clicks"
-                  :min="MIN_WHEEL_CLICKS"
-                  :max="MAX_WHEEL_CLICKS"
-                  data-testid="wheel-clicks"
+                <SegmentedControl
+                  v-model="scrolling"
+                  label="Scrolling"
+                  :options="SCROLLING_OPTIONS"
+                  data-testid="scrolling-control"
                 />
                 <p
                   class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
-                  data-testid="wheel-clicks-hint"
+                  data-testid="scrolling-hint"
                 >
-                  For a mouse wheel only.
+                  Sensitive takes less scrolling to change tracker, with a mouse or a trackpad.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">

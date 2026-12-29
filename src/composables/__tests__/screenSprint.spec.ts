@@ -3,12 +3,14 @@ import { defineComponent, h, nextTick, ref, type Ref } from 'vue'
 import { mount } from '@vue/test-utils'
 import {
   EDGE_RESET_MS,
+  EDGE_SCROLLS,
   EDGE_TOUCH_SHARE,
   EDGE_WHEEL_SHARE,
   EdgePush,
   FLICK_KEEP,
   FLICK_SHARE,
   FLICK_SPEED,
+  SCROLL_PX,
   SWAP_SLACK_PX,
   PULL_PACE,
   SETTLE_PX,
@@ -724,6 +726,69 @@ describe('EdgePush (K345)', () => {
     expect(pixels(push, [6, 12, 20, 28, 36, 40, 40, 40, 40, 40, 40, 40])).toBe(-1)
     expect(push.holds(2)).toBe(false)
     expect(pixels(push, Array<number>(20).fill(20), 2)).toBe(11)
+  })
+
+  describe('with Scrolling at Sensitive, two clicks (K500)', () => {
+    beforeEach(() => {
+      needed = 2
+    })
+
+    it('moves on at the second of two small scrolls, as soon as it is one (K498)', () => {
+      const push = new EdgePush()
+      expect(EDGE_SCROLLS).toBe(2)
+      expect(SCROLL_PX).toBe(30)
+      // 80px, then 30px 100ms later: 110px of the 240 a single scroll needs.
+      expect(pixels(push, Array<number>(8).fill(10), 1)).toBe(-1)
+      now += 100
+      expect(pixels(push, Array<number>(8).fill(10), 2)).toBe(2)
+    })
+
+    it('counts no scroll under 30px, so fingers brushing the pad never add up (K498)', () => {
+      const push = new EdgePush()
+      for (let swipe = 1; swipe <= 5; swipe++) {
+        now += 100
+        expect(pixels(push, [2, 9, 10, 8], swipe)).toBe(-1)
+      }
+    })
+
+    it('counts two scrolls only as one push: not 650ms apart, nor each way (K498)', () => {
+      const push = new EdgePush()
+      const little = Array<number>(8).fill(10)
+      expect(pixels(push, little, 1)).toBe(-1)
+      now += EDGE_RESET_MS
+      expect(pixels(push, little, 2)).toBe(-1)
+      now += 100
+      expect(pixels(push, little, 3, -1)).toBe(-1)
+      now += 100
+      expect(pixels(push, little, 4, -1)).toBe(2)
+    })
+
+    it('counts no scroll that moved the page: the two after it move on (K498)', () => {
+      const push = new EdgePush()
+      const little = Array<number>(8).fill(10)
+      push.arrive(1)
+      expect(pixels(push, little, 1)).toBe(-1)
+      expect(pixels(push, little, 2)).toBe(-1)
+      expect(pixels(push, little, 3)).toBe(2)
+    })
+
+    it('counts a scroll’s first step taken for a click towards its 30px (K421, K498)', () => {
+      const push = new EdgePush()
+      const step = { screen: 0, way: 1, room, clicks: 2 } as const
+      expect(pixels(push, Array<number>(8).fill(10), 1)).toBe(-1)
+      expect(push.push({ ...step, size: 20, click: true, swipe: 2, now: now + 100 })).toBe(false)
+      expect(push.push({ ...step, size: 10, click: false, swipe: 2, now: now + 108 })).toBe(true)
+    })
+
+    it('needs a big push again at Normal, three clicks, however many small scrolls', () => {
+      needed = 3
+      const push = new EdgePush()
+      for (let swipe = 1; swipe <= 2; swipe++) {
+        now += 100
+        expect(pixels(push, Array<number>(8).fill(10), swipe)).toBe(-1)
+      }
+      expect(pixels(push, Array<number>(8).fill(10), 3)).toBe(7) // 240px in all
+    })
   })
 
   it('takes a mouse wheel’s click inside the held swipe as a push at once', () => {
@@ -3132,6 +3197,40 @@ describe('useScreenSprint', () => {
         expect(scrollTo).not.toHaveBeenCalled()
         swipe([20]) // 240px of the 800px window
         expect(landed()).toBe(1300)
+        wrapper.unmount()
+      })
+
+      it('moves on at the second of two small swipes 100ms apart, whose rest never scrolls on (K498)', () => {
+        const wrapper = holder()
+        const little = [1, 3, 6, 9, 12, 12, 10, 8, 6, 5, 4, 3, 2, 2, 1, 1, 1] // 86px of 240
+        scrollToY(1300)
+        vi.advanceTimersByTime(1000)
+        swipe(little)
+        vi.advanceTimersByTime(100)
+        expect(scrollTo).not.toHaveBeenCalled()
+        swipe(little)
+        expect(landed()).toBe(2100)
+        // One more alone stays, and so did the rest of the second.
+        vi.advanceTimersByTime(1000)
+        scrollTo.mockClear()
+        swipe(little)
+        vi.advanceTimersByTime(1000)
+        expect(scrollTo).not.toHaveBeenCalled()
+        wrapper.unmount()
+      })
+
+      it('counts a swipe of steps under a pixel, on a page resting short of the edge, as a push (K498)', () => {
+        const wrapper = holder()
+        // A zoomed browser sends part pixels, and a page rests on a whole one near the edge.
+        const cardio = document.querySelectorAll<HTMLElement>('[data-planner-screen]')[1]!
+        cardio.getBoundingClientRect = () => {
+          const top = 1300.45 - window.scrollY
+          return { top, bottom: top + 800, height: 800 } as DOMRect
+        }
+        scrollToY(1300)
+        vi.advanceTimersByTime(1000)
+        swipe([0.9, ...Array<number>(12).fill(20)])
+        expect(landed()).toBe(2100)
         wrapper.unmount()
       })
 

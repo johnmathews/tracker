@@ -1,0 +1,154 @@
+/* The planner's sizes are the app's (src/styles/main.css): u follows a laptop's window, and a phone
+   is folded, with fixed sizes. */
+:root {
+  /* 0.9 is Settings › Labs › Interface size at 90%, as in John's screenshot. */
+  --u: max(0.75px, calc(clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 1.6px) * 0.9));
+  --g: clamp(0.75px, min(calc(100vw / 1280), calc(100dvh / 800)), 2.4px);
+  --pad: calc(var(--u) * 24);
+  --title: max(30px, calc(var(--u) * 40));
+  --name: max(20px, calc(var(--u) * 24));
+  --detail: max(16px, calc(var(--u) * 17));
+  --band: calc(var(--u) * 40 + var(--title) * 1.1);
+  --box: max(44px, calc(var(--u) * 62));
+
+  /* Proposed. The dot, its line, and the room each one has down the column (also what a press takes). */
+  --candidate-dot: max(8px, calc(var(--u) * 10));
+  --candidate-dot-line: max(1.5px, calc(var(--u) * 1.5));
+  --candidate-dot-step: max(24px, calc(var(--u) * 28));
+  --candidate-dot-target: max(24px, var(--pad));
+}
+@media (max-width: 759px), (orientation: portrait) and (max-width: 999px) {
+  :root {
+    --pad: 16px;
+    --title: 30px;
+    --name: 20px;
+    --detail: 18px;
+    --band: 75px;
+    --box: 44px;
+    --candidate-dot: 8px;
+    --candidate-dot-line: 1.5px;
+    --candidate-dot-step: 16px;
+    --candidate-dot-target: 16px;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+#app { position: relative; height: 100dvh; overflow: hidden; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+svg { display: block; }
+h1, h3, p { margin: 0; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The band */
+.band { position: absolute; z-index: 2; inset: 0 0 auto; height: var(--band); display: flex; justify-content: center; align-items: end; padding: 0 calc(var(--pad) + 56px) calc(var(--u) * 12); background: var(--canvas); }
+.band h1 { max-width: 100%; font: 600 var(--title) / 1.1 var(--font-serif); white-space: nowrap; }
+.line { display: inline-block; background: linear-gradient(var(--line-colour), var(--line-colour)) 0 100% / 100% 3px no-repeat; }
+.band .line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; padding-bottom: 0.16em; margin-bottom: -0.16em; background-position: 0 calc(100% - 0.08em); }
+.menu, .next { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius-md); color: var(--ink-secondary); }
+.menu { position: absolute; left: calc(var(--pad) - 9px); bottom: calc(var(--u) * 10); }
+.menu svg { width: 30px; }
+.next svg { width: 24px; }
+.menu:hover, .next:hover { background: var(--tile); color: var(--ink); }
+.next { position: absolute; z-index: 2; left: 50%; bottom: 4px; margin-left: -24px; }
+.next[hidden] { display: none; }
+
+/* The screens, one over the other: only the one on show is seen */
+main { position: absolute; inset: var(--band) 0 52px; overflow: hidden; }
+.screen { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: calc(var(--u) * 12) var(--pad) 8px; opacity: 0; transition: opacity 100ms; }
+.screen.on { opacity: 1; transition-duration: 150ms; }
+
+.days, .row { display: grid; grid-template-columns: calc(var(--u) * 380) repeat(7, 1fr); align-items: center; border-bottom: 1px solid var(--line); }
+.days { padding: calc(var(--u) * 12 + 4px) 0; border-color: var(--ink); text-align: center; font-size: max(20px, calc(var(--u) * 27)); }
+.days b { font-weight: 600; }
+.row { min-height: calc(var(--u) * 78); }
+.row .mk { justify-self: center; }
+.tn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; }
+.tn b { font-size: var(--name); line-height: 1.25; font-weight: 600; }
+.tn span { font-size: var(--detail); line-height: 1.35; color: var(--ink-secondary); }
+.mk { width: var(--box); height: var(--box); border-radius: var(--radius-md); }
+.mk svg { width: 100%; height: 100%; overflow: visible; }
+.mk path { fill: none; stroke: var(--control-border); stroke-width: 1.75; }
+.mk .rec { stroke: var(--recommended-violet); }
+.mk .full { fill: var(--pen); stroke: none; }
+.mk .part { fill: var(--pen-partial); stroke: none; }
+.mk text { font: 700 14px var(--font-serif); fill: var(--canvas); text-anchor: middle; }
+
+.plan { width: fit-content; max-width: max(75%, 520px); margin: 0 auto; }
+.plan p { padding: calc(var(--u) * 8) 0 12px; font-size: 18px; color: var(--ink-secondary); }
+.plan p b { margin-left: 16px; color: var(--ink); font-weight: 600; }
+.tiles { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px; }
+.tile { padding: 16px 20px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.tile h3 { margin-bottom: 6px; font: 600 max(24px, calc(var(--u) * 26)) / 1.3 var(--font-serif); }
+.do { display: flex; align-items: center; gap: 14px; min-height: calc(var(--u) * 74); border-top: 1px solid var(--line); }
+h3 + .do { border-top: 0; }
+.do .mk { flex: none; }
+
+@media (max-width: 759px), (orientation: portrait) and (max-width: 999px) {
+  .band { padding-bottom: 9px; }
+  .menu { width: 44px; height: 44px; bottom: 4px; }
+  .menu svg { width: 26px; }
+  .days, .row { grid-template-columns: repeat(7, 1fr); }
+  .days { padding: 14px 0; }
+  .days span { display: none; }
+  .row { padding: 8px 0; row-gap: 4px; }
+  .row .tn { grid-column: 1 / -1; }
+  .plan { width: auto; max-width: none; }
+  .tiles { display: grid; gap: 12px; }
+  .tile { padding: 12px 14px 4px; }
+  .do { min-height: 64px; }
+}
+
+/* The dots */
+.dots { position: absolute; z-index: 3; top: 50%; left: 0; width: var(--pad); display: grid; justify-items: center; transform: translateY(-50%); }
+.dot { position: relative; display: grid; place-items: center; width: var(--candidate-dot-target); height: var(--candidate-dot-step); border-radius: var(--radius-sm); }
+.dot:focus-visible { outline-offset: -2px; }
+.dot i { width: var(--candidate-dot); height: var(--candidate-dot); border: var(--candidate-dot-line) solid var(--ink); border-radius: 50%; transition: background-color 150ms; }
+.dot[aria-current] i { background: var(--ink); }
+.dot:hover:not([aria-current]) i { box-shadow: 0 0 0 2px var(--canvas), 0 0 0 calc(2px + var(--candidate-dot-line)) var(--ink); }
+/* The name: the system's Tooltip, beside the dot. After 400ms of the pointer, at once for the keyboard. */
+.bubble { position: absolute; left: calc(100% + 6px); top: 50%; transform: translateY(-50%); padding: 6px 10px; border-radius: var(--radius-sm); background: var(--ink); color: var(--on-ink); font-size: 14px; line-height: 20px; font-weight: 600; white-space: nowrap; pointer-events: none; opacity: 0; visibility: hidden; }
+.dot:hover .bubble { opacity: 1; visibility: visible; transition: opacity 120ms 400ms, visibility 0s 400ms; }
+.dot:focus-visible .bubble { opacity: 1; visibility: visible; transition: none; }
+/* A press hides it until the pointer comes back, as the system's does. */
+.dot.pressed .bubble { opacity: 0; visibility: hidden; transition: none; }
+/* The row under the name, in the app's own measures (src/styles/main.css): the band is the room over
+   the name, the name, the room under it and the dots' room, down to the hairline. The colour line is
+   5u, its foot at --foot. */
+[data-place='row'] {
+  --candidate-room: calc(var(--u) * 24);
+  --foot: calc(var(--u) * 33 + var(--title) * 1.15);
+  --row-band: calc(var(--u) * 40 + var(--title) * 1.1 + 1px + var(--candidate-room));
+  --candidate-centre: calc((var(--foot) + var(--row-band) - 1px) / 2);
+}
+[data-place='row'][data-option='now'] { --candidate-centre: calc(var(--row-band) - var(--u) * 18 - 1px); }
+[data-place='row'][data-option='b'] { --candidate-room: calc(var(--u) * 36); }
+[data-place='row'][data-option='c'] { --candidate-room: calc(var(--u) * 48); }
+[data-place='row'] .band { height: var(--row-band); align-items: start; padding-top: calc(var(--u) * 28); padding-bottom: 0; border-bottom: 1px solid var(--line); }
+[data-place='row'] .menu { top: calc(var(--u) * 28 + var(--title) * 0.55 - 24px); bottom: auto; }
+[data-place='row'] .foot { position: absolute; left: 50%; top: calc(var(--foot) - var(--u) * 5); height: calc(var(--u) * 5); border-radius: 2px; transform: translateX(-50%); }
+[data-place='side'] .foot { display: none; }
+[data-place='row'] main { top: var(--row-band); }
+[data-place='row'] .dots { top: var(--candidate-centre); left: 50%; width: auto; grid-auto-flow: column; transform: translate(-50%, -50%); }
+[data-place='row'] .dot { width: var(--candidate-dot-step); height: max(24px, calc(var(--u) * 24)); }
+[data-place='row'] .bubble { left: 50%; top: calc(100% + 6px); transform: translateX(-50%); }
+[data-place='row'] .days { min-height: calc(var(--u) * 24 + max(44px, var(--u) * 33.75 + 30px) + 1px); }
+[data-place='row'] .row { min-height: min(calc(var(--g) * 74), calc((100dvh - var(--row-band) - var(--u) * 58 - 140px) / 7)); --box: calc(var(--g) * 79); }
+[data-place='row'] .row .mk { margin: -12px 0; }
+/* Folded, or with a finger, they only show the place. */
+@media (max-width: 759px), (orientation: portrait) and (max-width: 999px), (hover: none) {
+  .dots { pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .screen, .screen.on, .dot i { transition: none; } }
+
+/* The mockup's own switch, in the corner: not part of the design. */
+#picks { position: fixed; z-index: 9; right: 12px; bottom: 6px; display: flex; gap: 2px; padding: 2px; border: 1px dashed var(--control-border); border-radius: var(--radius-md); background: var(--panel); color: var(--ink); font: 600 14px/20px var(--font-sans); }
+#picks span { align-self: center; padding: 0 10px; white-space: nowrap; }
+#picks button { min-height: 36px; padding: 0 10px; border-radius: var(--radius-sm); }
+#picks button:not([aria-pressed='true']):hover { background: var(--tile); }
+#picks [aria-pressed='true'] { background: var(--ink); color: var(--on-ink); }
+@media (max-width: 759px), (orientation: portrait) and (max-width: 999px) {
+  #picks { right: 6px; }
+  #picks button { padding: 0 6px; font-size: 13px; }
+  #picks button { display: none; }
+}

@@ -12,7 +12,7 @@ import { DEFAULT_WHEEL_CLICKS } from '@/lib/storage'
  * last one's coasting, never in its first SWIPE_MIN_MS) or a mouse wheel's click (John: "a minimum
  * delay … between swipes for the second swipe to register as a second swipe"). A push is
  * forgotten after EDGE_RESET_MS without one, or when the wheel turns back. A mouse wheel's push is
- * a number of clicks, Settings › Labs › Wheel clicks to change tracker (K420). A gesture that moves on
+ * a number of clicks, Settings › Labs › Scrolling (K420, K500). A gesture that moves on
  * never also scrolls the tracker it lands on. There is no hint: the page just holds while the push
  * builds (John: "a good ui should not require hints"). The wheel's push (a mouse or a trackpad) is
  * useScreenSprint's onWheel. A finger's pull, on a touch screen where the browser snaps (K98), is
@@ -24,6 +24,14 @@ import { DEFAULT_WHEEL_CLICKS } from '@/lib/storage'
  */
 /** A trackpad's push from the edge that moves on, as a share of the window under the band (K345). */
 export const EDGE_WHEEL_SHARE = 0.3
+/**
+ * How many scrolls of a trackpad move on whatever their distance (K498), where as many clicks of a
+ * mouse wheel do: Settings › Labs › Scrolling at Sensitive (K500). Two small ones fall short of
+ * EDGE_WHEEL_SHARE, the more so in a tall window, where that share is a longer way.
+ */
+export const EDGE_SCROLLS = 2
+/** How far a swipe must go past the edge to be one of those scrolls: a brush of the pad is none. */
+export const SCROLL_PX = 30
 /**
  * A finger's pull past the edge that moves on, as a share of the whole window, the band included
  * (K345; touch): 270px on a 390 × 844 iPhone. The finger's own travel counts, not the damped
@@ -263,9 +271,10 @@ export type EdgeStep = {
  * push of its own. A push counts a mouse wheel's clicks towards the step's `clicks` (K420) and a
  * trackpad's pixels towards EDGE_WHEEL_SHARE of the window under the band (a click's pixels count
  * only as a click, unless it turns out to be a swipe's first step). It moves on once either is
- * reached. A push is forgotten after EDGE_RESET_MS
- * without a step, when the wheel turns the other way, at another screen's edge, when the gesture
- * moves the page, and once it has moved on.
+ * reached, or once EDGE_SCROLLS swipes in it have each gone SCROLL_PX (K498) and `clicks` is no
+ * more: two small scrolls add up to a big one. A push is forgotten after EDGE_RESET_MS without a
+ * step, when the wheel turns the other way, at another screen's edge, when the gesture moves the
+ * page, and once it has moved on.
  */
 export class EdgePush {
   /** The swipe that has moved the page, whose steps are held (0 for none yet). */
@@ -275,6 +284,10 @@ export class EdgePush {
   private at = -Infinity
   private sum = 0
   private clicks = 0
+  /** The swipe whose pixels came last, how far it has gone, and how many have gone SCROLL_PX. */
+  private swipe = 0
+  private swiped = 0
+  private scrolls = 0
   /** The last step's size if it was a click that may be a swipe's first step, or 0 (K421). */
   private start = 0
 
@@ -294,6 +307,9 @@ export class EdgePush {
     this.way = 0
     this.sum = 0
     this.clicks = 0
+    this.swipe = 0
+    this.swiped = 0
+    this.scrolls = 0
     this.start = 0
   }
 
@@ -315,15 +331,24 @@ export class EdgePush {
       this.clicks++
       this.start = step.size < SWIPE_START_PX ? step.size : 0
     } else {
-      this.sum += step.size
+      let size = step.size
       if (this.start > 0 && gap < CLICK_QUIET_MS) {
         // The click before was this swipe's first step: pixels, like the rest of it.
         this.clicks--
-        this.sum += this.start
+        size += this.start
       }
       this.start = 0
+      this.sum += size
+      if (step.swipe !== this.swipe) {
+        this.swipe = step.swipe
+        this.swiped = 0
+      }
+      if (this.swiped < SCROLL_PX && this.swiped + size >= SCROLL_PX) this.scrolls++
+      this.swiped += size
     }
-    if (this.clicks < step.clicks && this.sum < EDGE_WHEEL_SHARE * step.room) return false
+    const far = this.sum >= EDGE_WHEEL_SHARE * step.room
+    const twice = step.clicks <= EDGE_SCROLLS && this.scrolls >= EDGE_SCROLLS
+    if (this.clicks < step.clicks && !far && !twice) return false
     this.forget()
     return true
   }
@@ -1520,7 +1545,8 @@ export function sprinting(): boolean {
  * The planner's screens never rest side by side (K38): while `enabled`, the page moves between
  * them in sprints. With a mouse or a trackpad, the edge push (K345): the wheel scrolls inside a
  * screen as usual but stops at its edge, and moves on only on a fresh push from the edge, of
- * `clicks` clicks (K420) or EDGE_WHEEL_SHARE of the window (EdgePush, edgeOf). At either end the same
+ * `clicks` clicks (K420), EDGE_WHEEL_SHARE of the window or EDGE_SCROLLS scrolls (EdgePush,
+ * edgeOf). At either end the same
  * push wraps round to the screen at the other end (K92). A scroll the wheel didn't make (a fling
  * after a finger lifts, a step the browser sent uncancellable) sprints as soon as the line between
  * two screens is a step inside (K45), while it is still moving; a finger on the screen waits until
@@ -2100,12 +2126,15 @@ export function useScreenSprint(
     const screens = reach(band)
     const y = window.scrollY
     const to = edgeOf(y, down, screens)
+    // Within a pixel of the edge is at it, however small the step: a page rests on a whole pixel, an
+    // edge needn't, and a zoomed browser sends part pixels (K498).
+    const there = to !== null && Math.abs(y - to.at) < 1
     const crosses = to !== null && (down > 0 ? y + px > to.at + 0.5 : y + px < to.at - 0.5)
-    if (!to || !crosses) {
+    if (!to || !(there || crosses)) {
       // Short of the edge: an ordinary scroll, and this swipe has moved the page.
       edge.arrive(swipes.swipe)
       through(px)
-    } else if (Math.abs(y - to.at) >= 1) {
+    } else if (!there) {
       // Past it: only as far as the edge, where the rest of this swipe is held.
       edge.arrive(swipes.swipe)
       through(to.at - y)

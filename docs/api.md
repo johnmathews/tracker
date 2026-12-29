@@ -429,7 +429,7 @@ with no CHECK, for the reason `rest_colour` has none (K222). NULL, or a colour t
 know, reads as not set, which the app shows as Violet. It only adds a column, so rolling the code
 back leaves it unused. The days themselves need no step: they are a key of an item's details (§3).
 
-Version 36 adds the Labs tab's Wheel clicks to change tracker (K420): `settings.wheel_clicks`, a
+Version 36 adds the Labs tab's Wheel clicks to change tracker (K420; Scrolling since K500): `settings.wheel_clicks`, a
 nullable integer with no CHECK, as version 32's. NULL, or a count outside 1 to 6, reads as not set.
 It only adds a column, so rolling the code back leaves it unused.
 
@@ -725,7 +725,8 @@ left out, exported and imported as `iconNames` is, each on its own; left out, th
 body with a value outside that range, or not a whole number, keeps the saved one.
 `uiSize` is the Labs tab's Interface size (K410), the percent of its size the whole interface has on
 a laptop or desktop. It follows the same rules; left out, the app reads 100.
-`wheelClicks` is the Labs tab's Wheel clicks to change tracker (K420), a whole number from 1 to 6. It
+`wheelClicks` is the Labs tab's Scrolling (K500), a whole number from 1 to 6: the app saves 2 for
+Sensitive and 3 for Normal, and reads 1 as Sensitive and 4 to 6 as Normal. It
 follows the same rules; left out, the app reads 2 (K436).
 `todayWidth` is the Labs tab's Width of Today (K440): 50, 75 or 100, the most of the page Today's tiles
 take, in percent. It follows the same rules; left out, the app reads 75. A `todayLayout`, which it

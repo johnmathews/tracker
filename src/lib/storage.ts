@@ -354,9 +354,9 @@ export function isTextSize(v: unknown): v is number {
 }
 
 /**
- * How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs,
- * K420): the edge push's size for a mouse (K345). The range is the API's MIN_WHEEL_CLICKS and
- * MAX_WHEEL_CLICKS. Two until the account's is known (K436); it was three from K420, four before.
+ * How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs ›
+ * Scrolling, K420, K500): the edge push's size for a mouse (K345). The range is the API's
+ * MIN_WHEEL_CLICKS and MAX_WHEEL_CLICKS. Two until the account's is known (K436); it was three from K420, four before.
  */
 export const MIN_WHEEL_CLICKS = 1
 export const MAX_WHEEL_CLICKS = 6
@@ -365,6 +365,16 @@ export function isWheelClicks(v: unknown): v is number {
   return (
     Number.isInteger(v) && (v as number) >= MIN_WHEEL_CLICKS && (v as number) <= MAX_WHEEL_CLICKS
   )
+}
+/**
+ * Settings › Labs › Scrolling (K500): how much it takes to change tracker, saved as the wheel's
+ * clicks. Sensitive also takes two small scrolls of a trackpad (K498); Normal wants a big one.
+ */
+export type Scrolling = 'normal' | 'sensitive'
+export const SCROLLING_CLICKS: Record<Scrolling, number> = { sensitive: 2, normal: 3 }
+/** The choice a saved count is: the setting was a number from 1 to 6 until K500. */
+export function scrollingOf(clicks: number): Scrolling {
+  return clicks < SCROLLING_CLICKS.normal ? 'sensitive' : 'normal'
 }
 
 /**

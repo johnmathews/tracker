@@ -1,5 +1,5 @@
-// Where you are in the trackers (K443): a dot for Today and one for each tracker, the one on show
-// filled. A row under the band's name, with room of its own in a window 900px tall or more (E) and
+// Where you are in the trackers (K443, K499): a dot for Today and one for each tracker, the one on show
+// filled. A row under the band's name, with room of its own in a window 900px tall or more, and more of it from 1100px (E), and
 // in the gap over the day names in a shorter one (D); down the left margin where the week folds
 // (A). Edit plan has no dots, and the days stay put as it opens and closes, whichever it is.
 import { expect, test, type Page } from '@playwright/test'
@@ -40,6 +40,11 @@ const layout = (page: Page, tracker: string) =>
     const targets = [...document.querySelectorAll('[data-slot="position-dot"]')]
     return {
       name: box(document.querySelector('[data-slot="band-title"]')!),
+      line: (() => {
+        const name = document.querySelector('[data-slot="band-name"]')!
+        const line = getComputedStyle(name, '::after')
+        return name.getBoundingClientRect().top + parseFloat(line.top) + parseFloat(line.height)
+      })(),
       band: box(document.querySelector('[data-slot="week-band"]')!),
       targets: targets.map(box),
       rings: targets.map((t) => box(t.firstElementChild!)),
@@ -69,12 +74,13 @@ async function editPlan(page: Page, on: boolean): Promise<void> {
 }
 
 for (const { width, height, room } of [
-  { width: 1024, height: 560, room: false },
-  { width: 1280, height: 800, room: false },
-  { width: 1440, height: 899, room: false },
-  { width: 1440, height: 900, room: true },
-  { width: 1920, height: 950, room: true },
-  { width: 2560, height: 1300, room: true },
+  { width: 1024, height: 560, room: 0 },
+  { width: 1280, height: 800, room: 0 },
+  { width: 1440, height: 899, room: 0 },
+  { width: 1440, height: 900, room: 24 },
+  { width: 1920, height: 1099, room: 24 },
+  { width: 1920, height: 1100, room: 36 },
+  { width: 2560, height: 1300, room: 36 },
 ])
   test.describe(`a row under the name, ${width}×${height}`, () => {
     test.use({ viewport: { width, height } })
@@ -90,7 +96,7 @@ for (const { width, height, room } of [
       const l = await layout(page, 'exercise')
       const u = Math.min(1.6, Math.max(0.75, Math.min(width / 1280, height / 800)))
       const plain = u * 28 + Math.max(30, u * 40) * 1.1 + u * 12 + 1
-      expect(l.band.height).toBeCloseTo(plain + (room ? u * 24 : 0), 0)
+      expect(l.band.height).toBeCloseTo(plain + u * room, 0)
       expect(l.targets).toHaveLength(4)
       for (const t of l.targets) {
         expect(t.width).toBeGreaterThanOrEqual(24)
@@ -99,6 +105,13 @@ for (const { width, height, room } of [
         expect(t.bottom).toBeLessThanOrEqual(l.days.top + 0.5)
       }
       expect(l.rings[0]!.left + l.rings[3]!.right).toBeCloseTo(width, 0)
+      if (room) {
+        // Midway between the tracker's colour line and the hairline (K499), with air to see.
+        const above = l.rings[0]!.top - l.line
+        const below = l.band.bottom - 1 - l.rings[0]!.bottom
+        expect(Math.abs(above - below)).toBeLessThan(1)
+        expect(above).toBeGreaterThan(u * (room === 36 ? 15 : 9))
+      }
       expect(l.wide).toBe(0)
     })
 

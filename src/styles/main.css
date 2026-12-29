@@ -98,7 +98,7 @@
   /* Where you are in the trackers (K443, mockup 261229-position-dots): a row of dots under the
      band's name, its middle 10u under the band's hairline, in the gap over the day names (D), and
      less on a small window, whose targets are 24px still and stop where the day names' start. In a
-     window 900px tall or more the band has 24u of its own for them (E, below). It is part of the
+     window 900px tall or more the band has 24u of its own for them, 36u from 1100px (E, below). It is part of the
      band's height, which Edit plan's bar takes too, so the days stay put as Edit plan opens though
      it has no dots. */
   --week-dots-room: 0px;
@@ -289,12 +289,26 @@
 }
 
 /* A tall window, unfolded (K443, E): the dots have a line of the band to themselves, midway
-   between the name and the hairline. 24u is a third of a row there. */
+   between the tracker's colour line and the hairline (K499). The line's foot is --tint-line and
+   0.05 of the title's size under the name's own foot, 12u over the hairline without the dots' room
+   (`.tint-line`). 24u is a third of a row there, and 36u (below) half of one. */
 @media screen and (orientation: landscape) and (width >= 760px) and (height >= 900px),
   screen and (orientation: portrait) and (width >= 1000px) and (height >= 900px) {
   :root {
     --week-dots-room: calc(var(--u) * 24);
-    --week-dots-under: calc(var(--u) * -18);
+    --week-dots-under: calc(
+      (var(--tint-line) + var(--fs-title) * 0.05 - var(--week-pad-bottom) - var(--week-dots-room)) /
+        2
+    );
+  }
+}
+
+/* Taller still, a desktop display: 12u more, from what is spare under the last row (K499, mockup
+   261229-dots-room, B). */
+@media screen and (orientation: landscape) and (width >= 760px) and (height >= 1100px),
+  screen and (orientation: portrait) and (width >= 1000px) and (height >= 1100px) {
+  :root {
+    --week-dots-room: calc(var(--u) * 36);
   }
 }
 

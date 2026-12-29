@@ -16,6 +16,8 @@ import {
   DEFAULT_WHEEL_CLICKS,
   MAX_WHEEL_CLICKS,
   MIN_WHEEL_CLICKS,
+  SCROLLING_CLICKS,
+  scrollingOf,
   DEFAULT_SIDEBAR_SIZE,
   MAX_TEXT_SIZE,
   MIN_TEXT_SIZE,
@@ -510,6 +512,12 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
     // The names' place, which it replaced (K438), is left out.
     expect(normalisePortableSettings({ ...base, todayLayout: 'above' })).toEqual(base)
+  })
+
+  it('reads the saved wheel clicks as Sensitive to two and Normal from three (K500)', () => {
+    expect([1, 2, 3, 6].map(scrollingOf)).toEqual(['sensitive', 'sensitive', 'normal', 'normal'])
+    expect(SCROLLING_CLICKS).toEqual({ sensitive: 2, normal: 3 })
+    expect(scrollingOf(DEFAULT_WHEEL_CLICKS)).toBe('sensitive')
   })
 
   it('keeps wheelClicks only as a whole number from 1 to 6, two by default (K420, K436)', () => {

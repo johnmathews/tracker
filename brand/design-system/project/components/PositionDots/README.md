@@ -10,7 +10,7 @@ A ring for each screen in a list, the one on show filled, so it is plain where y
 
 | Window | Place |
 | --- | --- |
-| Unfolded, 900px tall or more | a row in the band, in 24u of its own between the name and the hairline. Edit plan's bar has the same 24u, empty |
+| Unfolded, 900px tall or more | a row in the band, in 24u of its own, 36u from 1100px, midway between the tracker's colour line and the hairline (K499). Edit plan's bar has the same room, empty |
 | Unfolded, shorter | a row in the gap between the band's hairline and the day names, which stay where they were |
 | Folded | a column in the left margin, in the middle of the window |
 

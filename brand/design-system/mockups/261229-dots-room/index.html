@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room for the dots</title>
+<meta name="claude:search" content="A weekly training tracker at full size on a large desktop window. A switch in the corner compares how much space the row of position dots has under the tracker's name: as it is now, centred, with a little more room, or with a lot more. Scroll or press a dot to move between trackers.">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="dots.css">
+</head>
+<body>
+<div id="app"></div>
+<!-- The mockup's switch, not part of the design. -->
+<div id="picks" role="group" aria-label="Mockup options">
+<button type="button" data-pick="now">Now</button>
+<button type="button" data-pick="a">A Centred</button>
+<button type="button" data-pick="b">B Some room</button>
+<button type="button" data-pick="c">C More room</button>
+<span id="gaps" role="status"></span>
+</div>
+<script src="dots.js"></script>
+</body>
+</html>

@@ -385,6 +385,7 @@ describe('Labs in Settings', () => {
     expect(page.findAll('[role="tab"]').at(-1)!.text()).toBe('Labs')
     expect(page.findAll('h2').map((h) => h.text())).toEqual(['Labs'])
     expect(page.findAll('[data-slot="segmented-control-label"]').map((l) => l.text())).toEqual([
+      'Scrolling',
       'Width of Today',
       'Activity sections',
       'Activity group',
@@ -778,30 +779,45 @@ describe('Width of Today in Labs (K440)', () => {
   })
 })
 
-describe('Wheel clicks to change tracker in Labs (K420)', () => {
-  const clicks = () => doc().get('[data-testid="wheel-clicks"]')
-  const shown = () => (clicks().get('input').element as HTMLInputElement).value
-  const button = (name: string) => clicks().get(`button[aria-label="${name}"]`)
+describe('Scrolling in Labs (K500)', () => {
+  const button = (name: string) =>
+    doc()
+      .get('[data-testid="scrolling-control"]')
+      .findAll('button')
+      .find((b) => b.text() === name)!
+  const picked = () =>
+    ['Normal', 'Sensitive'].filter((n) => button(n).attributes('aria-pressed') === 'true')
 
-  it('is at 2 (K436), with its hint, and sends nothing until a press', async () => {
+  it('has Sensitive chosen, with its hint, and sends nothing until a press', async () => {
     await openSettings({ tab: 'labs' })
-    expect(shown()).toBe('2')
-    expect(doc().get('[data-testid="wheel-clicks-hint"]').text()).toBe('For a mouse wheel only.')
+    expect(picked()).toEqual(['Sensitive'])
+    expect(doc().get('[data-testid="scrolling-hint"]').text()).toBe(
+      'Sensitive takes less scrolling to change tracker, with a mouse or a trackpad.',
+    )
     expect(puts()).toEqual([])
   })
 
-  it('takes one click a press, saved with the account, and stops at 1 and 6', async () => {
+  it('saves a pick with the account, as the wheel’s clicks, and back again', async () => {
     await openSettings({ tab: 'labs' })
-    await button('More wheel clicks').trigger('click')
+    await button('Normal').trigger('click')
     await settle()
-    expect(shown()).toBe('3')
+    expect(picked()).toEqual(['Normal'])
     expect(puts().at(-1)).toMatchObject({ wheelClicks: 3 })
-    for (let i = 0; i < 3; i++) await button('Fewer wheel clicks').trigger('click')
-    expect(usePlannerStore().wheelClicks).toBe(1)
-    for (let i = 0; i < 8; i++) await button('More wheel clicks').trigger('click')
+    await button('Sensitive').trigger('click')
     await settle()
-    expect(shown()).toBe('6')
-    expect(api.accounts.get(USER)!.settings).toMatchObject({ wheelClicks: 6 })
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ wheelClicks: 2 })
+  })
+
+  it('shows a count saved before it had two choices as the nearer one', async () => {
+    await openSettings({ tab: 'labs' })
+    for (const [clicks, name] of [
+      [1, 'Sensitive'],
+      [6, 'Normal'],
+    ] as const) {
+      usePlannerStore().setWheelClicks(clicks)
+      await settle()
+      expect(picked()).toEqual([name])
+    }
   })
 })
 

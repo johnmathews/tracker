@@ -572,7 +572,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   Sign out's question opens over it, and Ask's "Add your goals" opens it over Ask; Settings opens
   offline before the account has loaded (F17); on a phone both stay pages with the way back by the tracker's name.
 - `position-dots.spec.ts`: the dots that show where you are (K443, K444). At six window sizes the row
-  has 24px targets clear of the name and the day names, with 24u of its own from 900px tall, and no
+  has 24px targets clear of the name and the day names, with 24u of its own from 900px tall and 36u from 1100px, midway between the colour line and the hairline (K499), and no
   day or row moves as Edit plan opens and closes; scrolled inside a tall tracker the dots stay clear
   of the stuck day names; the filled dot and the band's name change in the same frame, by a dot, the
   wheel and an arrow; the keyboard; a column that takes no press on a phone and an iPad held
@@ -598,8 +598,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   its side) never leaves it resting across two screens (K40); a short trackpad fling reaches
   Cardio before the fling has ended (K45); each resting place is measured from the fixed week's foot
   (K88). Edge push (K345, K420): a click past a tall tracker's foot rests at the foot; from there one
-  click holds and the second moves on, and a short tracker needs two too (K436); Labs' Wheel clicks to
-  change tracker sets the count, kept over a reload; clicks of 13px count too (K421); a pause of more than
+  click holds and the second moves on, and a short tracker needs two too (K436); Labs' Scrolling at
+  Normal takes three, kept over a reload (K500), and two small trackpad scrolls move on at Sensitive (K498); clicks of 13px count too (K421); a pause of more than
   650ms between clicks, or a wheel turned back, starts the count again; two clicks move once and
   four twice, a click made mid-sprint let go (K96); each push the same way moves one screen and
   keeps going round (K94); a push the other way at an end wraps back, never swallowed (K89, K92);
@@ -921,6 +921,7 @@ listed in [api.md](api.md) §10):
   top freeing a tall screen above until the page rests, and the sprint waiting while the page
   eases under the Edit plan bar (`pageEasing`). Edge push (K345): `EdgePush` moving on at the mouse
   wheel's click Labs says, from the first to the sixth (K420), or a trackpad's 0.30 of the window,
+  or the second of two small swipes, 30px or more each and less than 650ms apart, at Sensitive only (K498, K500),
   a swipe's first step never kept as a click, John's mouse (`mouse-wheel.json`) replayed (K421), John's Windows mouse (`mouse-wheel-windows.json`) replayed, a quick spin's
   clicks all counting, a first step that holds two included, and the rest of a turn held once it has moved on (K437), clicks and pixels never adding up,
   forgetting a push after 650ms, when the wheel turns back or at another screen's edge, holding
@@ -1254,8 +1255,8 @@ listed in [api.md](api.md) §10):
   Appearance, off by default, with its hint; turned on it saves with the account and survives a
   reload, and an on in the cache shows while the server is out of reach. Labs' Interface size (K410)
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
-  closing Settings applies a press still waiting, unless the account has changed. Labs' Wheel clicks
-  to change tracker (K420) is at 2 (K436), saves each press, and stops at 1 and 6. Labs' Width of Today
+  closing Settings applies a press still waiting, unless the account has changed. Labs' Scrolling
+  (K500) has Sensitive chosen, saves a pick as the wheel's clicks, and shows an older count as the nearer choice. Labs' Width of Today
   (K440) has 75% chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
