@@ -120,7 +120,7 @@ does not get it.
   upstream is a variable resolved through Docker's DNS (`resolver 127.0.0.11`), so nginx starts and
   keeps serving the app while the API is down. `/api/` then answers 502, or 504 within 3 seconds
   while nginx still holds the stopped container's address (`proxy_connect_timeout 3s`); the client
-  treats both as offline. Bodies are capped at 6 MiB, the API's limit for an import; the API holds every other write to 1 MiB. The API's own `Cache-Control` is
+  treats both as offline. Bodies are capped at 6 MiB, the API's limit for an import; the API holds every other write to 512 KiB. The API's own `Cache-Control` is
   hidden and the server-level `no-store` sent instead, so each response carries exactly one.
 - `/.well-known/oauth-protected-resource/api/mcp`, `/.well-known/oauth-protected-resource` and
   `/.well-known/oauth-authorization-server`: OAuth's discovery documents ([api.md](api.md) §3.3),

@@ -464,9 +464,9 @@ person can never touch the data of someone who signed in later in another tab.
 **Writes** (`POST`, `PUT`, `PATCH`, `DELETE`) must send `Content-Type: application/json` and an `Origin`
 header equal to `PUBLIC_ORIGIN`; otherwise they get 403 `origin` or 415 `content-type`.
 `/api/mcp` follows its own rules (§3.1), and `/api/oauth/token` and `/api/oauth/revoke` theirs (§3.3). `SameSite=Lax` alone would not stop a request from
-another `*.itsa-pizza.com` host, because the browser counts it as same-site. Bodies over 1 MiB
-get 413 `too-large` (6 MiB for `POST /api/import`, so a full account's export goes back in
-whole), counted as they stream in, so a chunked body is cut off at the limit rather than read
+another `*.itsa-pizza.com` host, because the browser counts it as same-site. Bodies over 512 KiB
+get 413 `too-large` (8 KiB for the writes that need no session; 6 MiB for `POST /api/import`, so a
+full account's export goes back in whole; K463), counted as they stream in, so a chunked body is cut off at the limit rather than read
 whole. A body with nothing to send, such as logout's, is `{}`. A `DELETE` sends no body at all,
 but the same `Content-Type` header.
 
@@ -1120,7 +1120,7 @@ the endpoint's rules. The tools are listed below.
   - An `Origin` other than `PUBLIC_ORIGIN` still gets 403 `origin`, the MCP spec's defence
     against DNS rebinding.
   - The guard skips its `Content-Type` check. The SDK answers a POST that is not JSON with 400.
-  - The 1 MiB cap stays. A `Content-Length` over it gets 413 `too-large`, and the SDK cuts a
+  - The 512 KiB cap stays. A `Content-Length` over it gets 413 `too-large`, and the SDK cuts a
     chunked body off at the same size.
 - **Host.** The SDK accepts a `Host` of `PUBLIC_ORIGIN`'s host without its port (nginx forwards
   `$host`), or `localhost` or `127.0.0.1` with any port. Any other `Host` gets 421, so the LAN
