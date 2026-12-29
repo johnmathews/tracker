@@ -14,7 +14,8 @@ ORIGIN_RE = re.compile(r"https?://[^/\s]+")
 # `planner@example.com`, or a display name before it: `Tracker <planner@example.com>`.
 SENDER_RE = re.compile(r"(?:[^<>@]+ <[^<>@\s]+@[^<>@\s]+>|[^<>@\s]+@[^<>@\s]+)")
 DEFAULT_TIMEZONE = "Europe/Amsterdam"
-#: The hosts whose client metadata documents may name an OAuth client (oauth.py): Claude's.
+#: The hosts whose client metadata documents may name an OAuth client (oauth.py):
+#: Claude's and ChatGPT's.
 DEFAULT_OAUTH_CLIENT_HOSTS = ("claude.ai", "claude.com", "chatgpt.com")
 HOST_RE = re.compile(r"[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+")
 
@@ -193,26 +194,30 @@ class Config:
         return cls(
             data_dir=Path(env.get("DATA_DIR", "/data")),
             public_origin=origin,
-            cookie_secure=_flag(env, "COOKIE_SECURE", True),
+            cookie_secure=_flag(env, "COOKIE_SECURE", cls.cookie_secure),
             # At least one: 0 would keep every copy for ever, and -1 would delete them all.
-            backup_keep=_count(env, "BACKUP_KEEP", 7, least=1),
-            max_users=_count(env, "MAX_USERS", 50),
-            max_guests=_count(env, "MAX_GUESTS", 20),
+            backup_keep=_count(env, "BACKUP_KEEP", cls.backup_keep, least=1),
+            max_users=_count(env, "MAX_USERS", cls.max_users),
+            max_guests=_count(env, "MAX_GUESTS", cls.max_guests),
             # At least one: MAX_GUESTS turns the demo off, and 0 would refuse every guest.
-            guests_per_client_hour=_count(env, "GUESTS_PER_CLIENT_HOUR", 3, least=1),
+            guests_per_client_hour=_count(
+                env, "GUESTS_PER_CLIENT_HOUR", cls.guests_per_client_hour, least=1
+            ),
             resend_api_key=key,
             mail_from=sender,
             # At least one: the limit is a cap, and 0 would make every reset request fail.
-            mail_per_hour=_count(env, "MAIL_PER_HOUR", 30, least=1),
+            mail_per_hour=_count(env, "MAIL_PER_HOUR", cls.mail_per_hour, least=1),
             anthropic_api_key=env.get("ANTHROPIC_API_KEY") or None,
-            ask_model=env.get("ASK_MODEL") or "claude-sonnet-5-5",
+            ask_model=env.get("ASK_MODEL") or cls.ask_model,
             # At least one each: the key turns Ask off, and 0 would refuse every question.
-            ask_per_day=_count(env, "ASK_PER_DAY", 30, least=1),
-            ask_per_day_total=_count(env, "ASK_PER_DAY_TOTAL", 300, least=1),
+            ask_per_day=_count(env, "ASK_PER_DAY", cls.ask_per_day, least=1),
+            ask_per_day_total=_count(env, "ASK_PER_DAY_TOTAL", cls.ask_per_day_total, least=1),
             timezone=_zone(env),
             oauth_client_hosts=_hosts(env),
             client_ip_header=_header(env, "CLIENT_IP_HEADER"),
             trusted_proxies=_networks(env, "TRUSTED_PROXIES"),
             # At least one: 0 would refuse every client that has not signed in already.
-            lockout_account_per_hour=_count(env, "LOCKOUT_ACCOUNT_PER_HOUR", 50, least=1),
+            lockout_account_per_hour=_count(
+                env, "LOCKOUT_ACCOUNT_PER_HOUR", cls.lockout_account_per_hour, least=1
+            ),
         )

@@ -77,6 +77,13 @@ def test_rejects_keeping_no_backups(value: str) -> None:
         Config.from_env({"PUBLIC_ORIGIN": "https://f.example", "BACKUP_KEEP": value})
 
 
+def test_an_empty_environment_gives_the_class_s_defaults() -> None:
+    """So a Config built directly, as the tests do, has the settings production starts from."""
+    read = Config.from_env({"PUBLIC_ORIGIN": "https://x.example"})
+    built = Config(data_dir=read.data_dir, public_origin=read.public_origin)
+    assert read == built
+
+
 def test_mail_is_off_unless_a_key_is_set() -> None:
     cfg = Config.from_env({"PUBLIC_ORIGIN": "https://f.example", "RESEND_API_KEY": ""})
     assert cfg.mail_enabled is False
