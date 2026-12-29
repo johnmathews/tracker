@@ -86,21 +86,37 @@ def test_resend_request_shape() -> None:
     }
 
 
-def test_resend_errors_become_mail_errors() -> None:
+@pytest.mark.parametrize(
+    ("answer", "logged"),
+    [
+        (
+            b'{"statusCode": 422, "name": "validation_error", "message": "bad sam@example.com"}',
+            "Resend answered 422: validation_error",
+        ),
+        # A name that is not one of Resend's words, or no JSON at all: the status alone.
+        (b'{"name": "sam@example.com"}', "Resend answered 422"),
+        (b'{"name": 7}', "Resend answered 422"),
+        (b'["sam@example.com"]', "Resend answered 422"),
+        (b"<html>sam@example.com", "Resend answered 422"),
+        (b"\xff", "Resend answered 422"),
+    ],
+)
+def test_resend_errors_become_mail_errors_without_what_was_sent(answer: bytes, logged: str) -> None:
     def refuses(request: urllib.request.Request, timeout: float) -> FakeResponse:
         raise urllib.error.HTTPError(
             request.full_url,
             422,
             "bad",
             Headers(),
-            io.BytesIO(b'{"message": "domain not verified"}'),
+            io.BytesIO(answer),
         )
 
     def unreachable(request: urllib.request.Request, timeout: float) -> FakeResponse:
         raise urllib.error.URLError("no route")
 
-    with pytest.raises(MailError, match=r"422.*domain not verified"):
+    with pytest.raises(MailError) as e:
         ResendMailer("k", "f", refuses).send(message())
+    assert str(e.value) == logged
     with pytest.raises(MailError, match="unreachable"):
         ResendMailer("k", "f", unreachable).send(message())
 

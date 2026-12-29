@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -35,6 +36,19 @@ class Mailer(Protocol):
 
 
 Opener = Callable[..., Any]
+# Resend's names for its errors, such as `validation_error`.
+_ERROR_NAME = re.compile(r"[a-z_]{1,64}")
+
+
+def _error_name(body: bytes) -> str:
+    """`: ` and the name Resend gave its error, or nothing when there is none it uses. The rest of
+    the answer may repeat the address the mail was for, and no log holds one."""
+    try:
+        answer = json.loads(body)
+    except ValueError:  # UnicodeDecodeError is one
+        return ""
+    name = answer.get("name") if isinstance(answer, dict) else None
+    return f": {name}" if isinstance(name, str) and _ERROR_NAME.fullmatch(name) else ""
 
 
 class ResendMailer:
@@ -67,7 +81,7 @@ class ResendMailer:
             with self._open(request, timeout=TIMEOUT) as response:
                 response.read()
         except urllib.error.HTTPError as e:
-            raise MailError(f"Resend answered {e.code}: {e.read()[:200]!r}") from None
+            raise MailError(f"Resend answered {e.code}{_error_name(e.read())}") from None
         except OSError as e:
             raise MailError(f"Resend unreachable: {e}") from None
 

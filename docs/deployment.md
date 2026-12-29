@@ -273,7 +273,8 @@ on:
    shows "Forgot your password?".
 
 A failed send never shows to the person; it is logged by the API as `confirm email not sent` or
-`reset email not sent` with Resend's answer, so `docker logs fitness-api` is the place to look.
+`reset email not sent` with the status and the name of Resend's error, never its message, which may
+hold the address. `docker logs fitness-api` is the place to look.
 Resend's own dashboard lists every email it accepted.
 
 **Ask** (`api.md` §3.2) is off until the API gets `ANTHROPIC_API_KEY`. To turn it on:
@@ -481,8 +482,8 @@ internal network and goes out through `fitness-mail-proxy`, a Squid container th
 to a short allow-list of hosts and refuses everything else (the home-server repo,
 `documentation/infra_vm.md`, "Tracker"). For the sign-in, that list must hold `claude.ai:443`,
 `claude.com:443` and `chatgpt.com:443`, the hosts in `OAUTH_CLIENT_HOSTS`. The first two were
-added on 2026-11-03 (home-server #333); `chatgpt.com` on 2026-11-04 (§5.5). Without them the consent page says the request "did not come from an app the
-tracker can check (unreachable)", and `docker logs fitness-mail-proxy` shows
+added on 2026-11-03 (home-server #333); `chatgpt.com` on 2026-11-04 (§5.5). Without them the page a refused app gets ends with
+"(unreachable)", and `docker logs fitness-mail-proxy` shows
 `TCP_DENIED/403 CONNECT claude.ai:443`. Adding a host to `OAUTH_CLIENT_HOSTS` needs the same
 change in the proxy.
 
