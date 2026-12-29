@@ -176,17 +176,17 @@ describe('a programme tracker’s screen (K146)', () => {
     expect(await label()).toBe('Weeks 4 and 5 of 8. Open the programme')
   })
 
-  it('words the state’s summary until the run has loaded', async () => {
-    const label = async () => (await progress('t1'))!.getAttribute('aria-label')
-    await mountWeek(RUN, '2026-11-12', { hold: true })
-    expect(await label()).toBe('Week 4 of 8. Open the programme')
-    wrapper.unmount()
-    await mountWeek(RUN, '2026-11-12', { hold: true, summary: { status: 'upcoming', week: null } })
-    expect(await label()).toBe('Starts Fri 23 Oct. Open the programme')
-    wrapper.unmount()
-    await mountWeek(RUN, '2026-11-12', { hold: true, summary: { status: 'ended', week: null } })
-    expect(await label()).toBe('The programme. Open the programme')
-  })
+  it.each([
+    ['running', undefined, 'Week 4 of 8. Open the programme'],
+    ['upcoming', { status: 'upcoming', week: null }, 'Starts Fri 23 Oct. Open the programme'],
+    ['ended', { status: 'ended', week: null }, 'The programme. Open the programme'],
+  ] as const)(
+    'words the state’s summary until the run has loaded: %s',
+    async (_, summary, label) => {
+      await mountWeek(RUN, '2026-11-12', { hold: true, ...(summary && { summary }) })
+      expect((await progress('t1'))!.getAttribute('aria-label')).toBe(label)
+    },
+  )
 })
 
 describe('locked days (spec §8)', () => {

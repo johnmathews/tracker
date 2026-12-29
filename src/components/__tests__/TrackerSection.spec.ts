@@ -536,22 +536,21 @@ describe('TrackerSection: four trackers', () => {
     ])
   })
 
-  it('takes the Add words and the daily target from the kind, not the tracker', async () => {
+  // A test for each, and the daily target apart: the four pages in one took 5s on a slow runner.
+  it.each([
+    ['exercise', 'New exercise'],
+    ['cardio', 'New cardio'],
+    ['diet', 'New food'],
+    ['xup', 'New exercise'],
+  ])('takes the Add words from the kind, not the tracker: %s, %s (K318)', async (id, type) => {
     await mountConfig(withFour())
-    // The Add words are the new item page's, "New exercise", "New cardio", "New food" (K318).
-    for (const [id, type] of [
-      ['exercise', 'New exercise'],
-      ['cardio', 'New cardio'],
-      ['diet', 'New food'],
-      ['xup', 'New exercise'],
-    ]) {
-      await pressAdd(id!)
-      expect(location.hash).toBe(`#/new/${id}`)
-      expect(newItemPage().get('[data-testid="item-type"]').text()).toBe(type)
-      history.replaceState(null, '', '/')
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-      await settle()
-    }
+    await pressAdd(id)
+    expect(location.hash).toBe(`#/new/${id}`)
+    expect(newItemPage().get('[data-testid="item-type"]').text()).toBe(type)
+  })
+
+  it('takes the daily target from the kind, not the tracker', async () => {
+    await mountConfig(withFour())
     // A strength tracker of the account's own has its own daily target, 2 a day.
     const target = byId('xup-a-day')
     expect(target.get('[role="spinbutton"]').attributes('aria-valuenow')).toBe('2')

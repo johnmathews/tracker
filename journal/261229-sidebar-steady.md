@@ -27,6 +27,10 @@ Order and colours and Set up trackers.
   tab left open.
 - Names inside the code that are about moving things (`arrangeTrackers`, `listArrange.ts`) keep "arrange".
 
+- The first push failed CI on a test that has nothing to do with the sidebar: it opened four pages in turn,
+  had taken 2.6 to 4.7s in the six runs before, and passed the 5s limit on a slower runner. It is split, with
+  the two others that came within 0.6s of the limit. The limit itself is unchanged.
+
 ## 4. What is deliberately not done
 
 - No colour picker on a tracker's own screen: John said it isn't needed.

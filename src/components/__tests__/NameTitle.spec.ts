@@ -539,26 +539,24 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     },
   )
 
-  it('closes for a page’s shortcut, which then does its work (K376)', async () => {
-    await mountApp()
-    const planner = usePlannerStore()
-    for (const [k, done] of [
-      ['e', () => planner.configMode],
-      ['a', () => location.hash === '#/new/exercise'],
-      ['p', () => location.hash === '#/programmes'],
-      ['t', () => location.hash === '#/new-tracker'],
-      ['s', () => location.hash.startsWith('#/settings')],
-    ] as const) {
-      planner.setConfigMode(false)
-      location.hash = '#/'
-      await flushPromises()
+  it.each([
+    ['e', () => usePlannerStore().configMode],
+    ['a', () => location.hash === '#/new/exercise'],
+    ['p', () => location.hash === '#/programmes'],
+    ['t', () => location.hash === '#/new-tracker'],
+    ['s', () => location.hash.startsWith('#/settings')],
+  ] as const)(
+    'closes for %s, a page’s shortcut, which then does its work (K376)',
+    async (k, done) => {
+      await mountApp()
       await key('m')
       expect(sidebar()).not.toBeNull()
+      expect(done()).toBe(false)
       await key(k)
       expect(sidebar()).toBeNull()
       expect(done()).toBe(true)
-    }
-  })
+    },
+  )
 
   const asks = () => document.querySelector('[role="alertdialog"] h2')?.textContent
   const list = () => document.querySelector<HTMLElement>('[data-testid="shortcuts-dialog"]')
