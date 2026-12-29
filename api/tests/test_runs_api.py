@@ -833,21 +833,54 @@ def test_undo_reverses_a_change(client: TestClient, config: Config) -> None:
     ]
 
 
-def test_ending_an_activity_with_no_days_deletes_it(client: TestClient, config: Config) -> None:
+def test_ending_an_activity_with_no_days_takes_it_out_and_undo_brings_its_notes_back(
+    client: TestClient, config: Config
+) -> None:
+    """The activity leaves the plan and the overview. Its notes, link and recommended days stay
+    stored, week by week, where nothing shows them, so Undo gives back all that was typed."""
     made = started(client, config)
     tracker = made["tracker"]["id"]
-    # A note of its own on a later week goes with the rest: the activity loses every row (D9).
     later = {"details": {"notes": "Mine."}, "rev": 0}
     assert client.put(f"/api/details/{tracker}/squat/2026-11-02", json=later).json() == {"rev": 1}
+    before = client.get("/api/state").json()
+    assert before["detailsByWeek"][tracker]["squat"]["2026-11-02"] == {"notes": "Mine."}
     body = {"type": "end-activity", "activity": "squat"}
     assert change(client, tracker, body, NEXT_MONDAY).json()["deletes"] == "squat"
     run = apply(client, tracker, body, NEXT_MONDAY)["run"]
     assert all("squat" not in [i["id"] for i in items] for items in plans(client, tracker).values())
-    state = client.get("/api/state").json()
-    assert "squat" not in state["details"][tracker]
-    assert "squat" not in state["detailsByWeek"][tracker]
-    assert "deadlift" in state["detailsByWeek"][tracker]
     assert "squat" not in [a["key"] for a in run["grid"]["activities"]]
+    assert run["log"][0]["undoable"] is True
+    apply(client, tracker, {"type": "undo", "change": 1}, NEXT_MONDAY)
+    after = client.get("/api/state").json()
+    assert after["sections"][tracker]["plans"] == before["sections"][tracker]["plans"]
+    for part in ("detailsByWeek", "detailRevsByWeek"):
+        assert after[part][tracker] == before[part][tracker]
+
+
+CURL = {"key": "curl", "name": "Curl", "sets": 3, "reps": 10}
+
+
+@pytest.mark.parametrize("notes", ["Second.", None])
+def test_an_activity_added_again_after_an_undo_has_the_new_adds_notes(
+    client: TestClient, config: Config, notes: str | None
+) -> None:
+    """An add, its undo, and an add under the same key: the item reads what the second add sent,
+    nothing when it sent none. The revision goes on from the old rows', so a device that still
+    holds the first add's note conflicts instead of writing over the second's."""
+    made = started(client, config, on=TODAY)
+    tracker = made["tracker"]["id"]
+    first = {"type": "add-activity", "activity": {**CURL, "notes": "First."}}
+    apply(client, tracker, first, NEXT_MONDAY)
+    url = f"/api/details/{tracker}/curl"
+    mine = {"details": {"notes": "Mine."}, "rev": 0}
+    assert client.put(f"{url}/2026-11-09", json=mine).json() == {"rev": 1}
+    apply(client, tracker, {"type": "undo", "change": 1}, TODAY)
+    activity = CURL if notes is None else {**CURL, "notes": notes}
+    apply(client, tracker, {"type": "add-activity", "activity": activity}, NEXT_MONDAY)
+    rows_now = client.get("/api/state").json()["detailsByWeek"][tracker].get("curl", {})
+    assert rows_now == ({} if notes is None else {NEXT_MONDAY: {"notes": notes}})
+    stale = {"details": {"notes": "First, edited."}, "rev": 1}
+    assert client.put(f"{url}/{NEXT_MONDAY}", json=stale).status_code == 409
 
 
 def test_an_added_activity_gets_its_item_and_notes(client: TestClient, config: Config) -> None:

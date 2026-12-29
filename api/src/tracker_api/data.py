@@ -2424,9 +2424,12 @@ def _write_activity_details(
     conn: sqlite3.Connection, user_id: int, tracker_id: str, activity: Activity, week: str
 ) -> None:
     """An activity's notes, link and recommended days (K415) as its item's details (§3.1) at
-    `week`, unless the item has some in any week. A start writes them at the run's first week, a
-    change at its first week (D9), so every later week reads them, and so does every week
-    before."""
+    `week`. A start writes them at the run's first week, a change at its first week (D9), so every
+    later week reads them, and so does every week before.
+
+    They replace any rows the item has (K458): an add that was undone leaves its own behind, and
+    the activity added now is a new one. The new row's revision goes on from the old rows', and a
+    week that lost its row is at 0, so a device that still holds an old row conflicts."""
     raw: dict[str, Any] = {}
     if activity.notes:
         raw["notes"] = activity.notes
@@ -2435,13 +2438,18 @@ def _write_activity_details(
     if activity.recommended_days:
         raw["recommendedDays"] = list(activity.recommended_days)
     details = normalise_details(raw)
+    item = (user_id, tracker_id, activity.key)
+    old = conn.execute(
+        "SELECT max(rev) AS rev FROM item_details"
+        " WHERE user_id = ? AND section = ? AND item_id = ?",
+        item,
+    ).fetchone()["rev"]
+    conn.execute("DELETE FROM item_details WHERE user_id = ? AND section = ? AND item_id = ?", item)
     if details:
-        item = (user_id, tracker_id, activity.key)
         conn.execute(
             "INSERT INTO item_details (user_id, section, item_id, week, details_json, rev)"
-            " SELECT ?, ?, ?, ?, ?, 1 WHERE NOT EXISTS (SELECT 1 FROM item_details"
-            " WHERE user_id = ? AND section = ? AND item_id = ?)",
-            (*item, week, encode_details(details), *item),
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (*item, week, encode_details(details), (old or 0) + 1),
         )
 
 
@@ -3172,9 +3180,10 @@ def change_run(
 
     A preview writes nothing beyond sealing. An apply needs the preview's `rev`, a token for the
     log as it was and for this change, its from day and its reason (`confirm_token`): it appends the
-    change to the log, marks an undone change, deletes an activity ended before it had a day,
-    writes an added activity's details, rewrites today's week and every later one, and moves the
-    tracker's end. None when the tracker has no run.
+    change to the log, marks an undone change, writes an added activity's details, rewrites
+    today's week and every later one, and moves the tracker's end. An activity ended before it had
+    a day leaves the plan, and its details stay stored, unseen, so an undo brings them back (K458).
+    None when the tracker has no run.
 
     Raises ProgrammeInvalid with every problem (the change's own at `change.…`), RunEnded after
     End programme, StaleRun for a `rev` that isn't this change's token on the log as it is (the
@@ -3225,12 +3234,6 @@ def change_run(
                 "UPDATE run_changes SET undone_by = ? WHERE user_id = ? AND tracker_id = ?"
                 " AND seq = ?",
                 (new.seq, *key, p.undoes),
-            )
-        if p.deletes is not None:
-            # Every week's row goes: the activity never had a day (D9).
-            conn.execute(
-                "DELETE FROM item_details WHERE user_id = ? AND section = ? AND item_id = ?",
-                (*key, p.deletes),
             )
         for added in p.after.activities:
             if added.added_by == new.seq:

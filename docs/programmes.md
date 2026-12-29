@@ -359,7 +359,7 @@ an undo is a change of its own, and marks the change it reverses.
 | `pause-activity`   | `activity`, `weeks` (as above)                    | Stops one activity. The rest carry on, and it resumes where it stopped.                                             |
 | `resume-activity`  | `activity`, `values` (optional, `{"weight": 70}`) | Restarts it where it stopped, each value in `values` set as Set value would.                                        |
 | `add-activity`     | `activity`, written as §2.1 writes one            | Adds an activity of the run's kind with a new key. It starts at its own week 1.                                     |
-| `end-activity`     | `activity`                                        | Ends it from the day. Past days keep it. One with no day yet is deleted outright, with its item's details.          |
+| `end-activity`     | `activity`                                        | Ends it from the day. Past days keep it. One with no day yet leaves the plan too. Undo brings it back, notes included. |
 | `set-value`        | `activity`, `field`, `value`                      | Sets a field from the day on, keeping its increase. The weeks after continue from the new value.                    |
 | `set-increase`     | `activity`, `field`, `add` or `rate`              | Keeps this week's value and applies the new increase from the activity's next week.                                 |
 | `set-parameter`    | `param`, `value`                                  | Sets a parameter: Set value for each field whose `start` uses it, Set increase for each whose `add` or `rate` does. |

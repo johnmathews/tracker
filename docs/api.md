@@ -1870,8 +1870,10 @@ left out.
   overview as the change would leave it.
 - **An apply** is the same body with `preview: false` and the preview's `rev`. It returns
   `{preview: false, change, run}`: the new log entry and the run. It appends the change, marks an
-  undone change's `undone_by`, deletes an activity ended before it had a day (and its details),
-  gives an added activity's notes, link and recommended days to its item, rewrites today's calendar week and every
+  undone change's `undone_by`, takes an activity ended before it had a day out of the plan (its
+  details stay stored, so an undo brings them back, K458),
+  gives an added activity's notes, link and recommended days to its item in place of any rows an
+  undone add left, rewrites today's calendar week and every
   later one from the replay, and moves the tracker's `endWeek` to the run's end. Any other `rev`
   gets 409 `{"error": "conflict", "rev": r, "preview": p}`: the log changed since the preview,
   the change, `from` or `reason` isn't the one previewed, or the `rev` is the run's own. `p` is
