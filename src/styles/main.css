@@ -1091,126 +1091,136 @@ table[data-slide-copy] > tbody > tr > th {
  * The Settings page, an item's page, the Ask page and the dialogs at the week's size (SettingsPage
  * card, K51; ItemPage card, K65; the Ask mockup, layout A; Dialog card, K55). Their controls keep
  * their cards' shapes and colours and take the page's `--set-*` sizes here, outside the layers, so
- * the sizes win over the primitives' fixed utilities there only.
+ * the sizes win over the primitives' fixed utilities there only. This is the one list of those
+ * surfaces: a rule for all of them goes inside it.
  */
 :is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='text-field']
-  > label,
-[data-slot='item-page'] [data-slot='group-field'] > label,
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='text-area']
-  > label {
-  font-size: var(--set-label);
-  line-height: 1.3;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
+  [data-slot='settings-page'],
+  [data-slot='item-page'],
+  [data-slot='ask-page'],
+  [data-slot='dialog'],
+  [data-slot='confirm-dialog']
+) {
+  [data-slot='text-field'] > label,
+  [data-slot='text-area'] > label {
+    font-size: var(--set-label);
+    line-height: 1.3;
+  }
   [data-slot='text-field-input'] {
-  height: var(--set-control);
-  padding-inline: calc(var(--set-control) * 0.25);
-  font-size: var(--set-text);
-}
-/* A plain field (K262) is its words: the line's own height, no inset. */
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
+    height: var(--set-control);
+    padding-inline: calc(var(--set-control) * 0.25);
+    font-size: var(--set-text);
+  }
+  /* A plain field (K262) is its words: the line's own height, no inset. */
   [data-slot='text-field-input'][data-plain] {
-  height: auto;
-  padding: 2px 0;
-  line-height: 1.5;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='text-field']
-  > p,
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='text-area']
-  > p {
-  font-size: var(--set-caption);
-  line-height: 1.35;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
+    height: auto;
+    padding: 2px 0;
+    line-height: 1.5;
+  }
+  [data-slot='text-field'] > p,
+  [data-slot='text-area'] > p {
+    font-size: var(--set-caption);
+    line-height: 1.35;
+  }
   [data-slot='text-area-input'] {
-  min-height: calc(var(--set-control) * 1.4);
-  padding: calc(var(--set-control) * 0.18) calc(var(--set-control) * 0.25);
-  font-size: var(--set-text);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
+    min-height: calc(var(--set-control) * 1.4);
+    padding: calc(var(--set-control) * 0.18) calc(var(--set-control) * 0.25);
+    font-size: var(--set-text);
+  }
   [data-slot='segmented-control-label'],
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
   [data-slot='radio-card-label'],
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
   [data-slot='stepper-label'] {
-  font-size: var(--set-label);
-  line-height: 1.3;
+    font-size: var(--set-label);
+    line-height: 1.3;
+  }
+  [data-slot='segmented-control'] button {
+    height: calc(var(--set-control) - 2px);
+    padding-inline: var(--set-control-pad);
+    font-size: var(--set-label);
+    line-height: 1.3;
+  }
+  [data-slot='stepper'] > div {
+    height: var(--set-control);
+  }
+  [data-slot='stepper-lower'],
+  [data-slot='stepper-raise'] {
+    width: var(--set-control);
+    height: var(--set-control);
+  }
+  [data-slot='stepper'] svg,
+  [data-slot='button'] svg {
+    width: var(--set-icon);
+    height: var(--set-icon);
+  }
+  [data-slot='stepper'] input {
+    width: calc(var(--set-control) * 1.1);
+    height: var(--set-control);
+    font-size: calc(var(--set-label) * 1.25);
+  }
+  [data-slot='button'] {
+    height: var(--set-control);
+    padding-inline: var(--set-control-pad);
+    gap: calc(var(--set-icon) * 0.4);
+    font-size: var(--set-label);
+  }
+  /* The mark sets as tiles, three to a row: the dot and the name, the marks under them. */
+  [data-slot='radio-card'] [role='radiogroup'] {
+    display: grid;
+    /* As many as fit at 260u, so a set's three marks stay inside its card: two to a row in the
+       centred column (K176), three where there is room. */
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 260)), 1fr));
+    gap: calc(var(--u) * 12);
+  }
+  [data-slot='radio-card-option'] {
+    flex-wrap: wrap;
+    row-gap: calc(var(--u) * 12);
+    column-gap: calc(var(--u) * 14);
+    padding: calc(var(--u) * 12) calc(var(--u) * 16);
+  }
+  [data-slot='radio-card-option'][aria-checked='true'] {
+    padding: calc(var(--u) * 12 - 1px) calc(var(--u) * 16 - 1px);
+  }
+  [data-slot='radio-card-name'] {
+    font-size: var(--set-text);
+    line-height: 1.3;
+  }
+  [data-slot='radio-card-option'][aria-checked='true'] [data-slot='radio-card-name'] {
+    font-weight: 600;
+  }
+  [data-slot='radio-card-dot'] {
+    width: calc(var(--set-icon) * 0.9);
+    height: calc(var(--set-icon) * 0.9);
+  }
+  [data-slot='radio-card-dot'] > * {
+    width: 50%;
+    height: 50%;
+  }
+  [data-slot='radio-card-picture'] {
+    width: 100%;
+    gap: calc(var(--u) * 10);
+    padding-left: calc(var(--set-icon) * 0.9 + var(--u) * 14);
+  }
+  /* Folded: one set to a row, its marks beside its name. */
+  @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+    [data-slot='radio-card'] [role='radiogroup'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    [data-slot='radio-card-option'] {
+      flex-wrap: nowrap;
+      gap: 12px;
+      padding: 10px 14px;
+    }
+    [data-slot='radio-card-option'][aria-checked='true'] {
+      padding: 9px 13px;
+    }
+    [data-slot='radio-card-picture'] {
+      width: auto;
+      gap: 6px;
+      padding-left: 0;
+    }
+  }
 }
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='segmented-control']
-  button {
-  height: calc(var(--set-control) - 2px);
-  padding-inline: var(--set-control-pad);
+[data-slot='item-page'] [data-slot='group-field'] > label {
   font-size: var(--set-label);
   line-height: 1.3;
 }
@@ -1219,86 +1229,9 @@ table[data-slide-copy] > tbody > tr > th {
 [data-slot='item-page'] [data-field='measure'] button {
   padding-inline: min(var(--set-control-pad), max(10px, calc(var(--u) * 10)));
 }
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='stepper']
-  > div {
-  height: var(--set-control);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='stepper-lower'],
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='stepper-raise'] {
-  width: var(--set-control);
-  height: var(--set-control);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='stepper']
-  svg,
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='button']
-  svg {
-  width: var(--set-icon);
-  height: var(--set-icon);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='stepper']
-  input {
-  width: calc(var(--set-control) * 1.1);
-  height: var(--set-control);
-  font-size: calc(var(--set-label) * 1.25);
-}
 /* A percentage (K391) needs room for "100%", by its text too where the control is small (K411). */
 [data-slot='settings-page'] [data-slot='stepper'] > [data-percent] input {
   width: max(calc(var(--set-control) * 1.5), calc(var(--set-label) * 3.8));
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='button'] {
-  height: var(--set-control);
-  padding-inline: var(--set-control-pad);
-  gap: calc(var(--set-icon) * 0.4);
-  font-size: var(--set-label);
 }
 /*
  * Arranging an item's page (ItemPage card, K66): each section's Show at Edit plan's row-button
@@ -1746,184 +1679,33 @@ table[data-slide-copy] > tbody > tr > th {
   font-size: max(17px, calc(var(--u) * 17));
   padding-inline: 0.25em 0.5em;
 }
-/* The mark sets as tiles, three to a row: the dot and the name, the marks under them. */
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card']
-  [role='radiogroup'] {
-  display: grid;
-  /* As many as fit at 260u, so a set's three marks stay inside its card: two to a row in the
-     centred column (K176), three where there is room. */
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 260)), 1fr));
-  gap: calc(var(--u) * 12);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-option'] {
-  flex-wrap: wrap;
-  row-gap: calc(var(--u) * 12);
-  column-gap: calc(var(--u) * 14);
-  padding: calc(var(--u) * 12) calc(var(--u) * 16);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-option'][aria-checked='true'] {
-  padding: calc(var(--u) * 12 - 1px) calc(var(--u) * 16 - 1px);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-name'] {
-  font-size: var(--set-text);
-  line-height: 1.3;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-option'][aria-checked='true']
-  [data-slot='radio-card-name'] {
-  font-weight: 600;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-dot'] {
-  width: calc(var(--set-icon) * 0.9);
-  height: calc(var(--set-icon) * 0.9);
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-dot']
-  > * {
-  width: 50%;
-  height: 50%;
-}
-:is(
-    [data-slot='settings-page'],
-    [data-slot='item-page'],
-    [data-slot='ask-page'],
-    [data-slot='dialog'],
-    [data-slot='confirm-dialog']
-  )
-  [data-slot='radio-card-picture'] {
-  width: 100%;
-  gap: calc(var(--u) * 10);
-  padding-left: calc(var(--set-icon) * 0.9 + var(--u) * 14);
-}
-/* Short rows in columns (RadioCard's `columns`, K205): as many as fit at 150u, two when folded. */
-:is([data-slot='settings-page'], [data-slot='dialog'])
-  [data-slot='radio-card'][data-columns]
-  [role='radiogroup'] {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 150)), 1fr));
-}
-/* Folded: one set to a row, its marks beside its name. */
-@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
-  :is(
-      [data-slot='settings-page'],
-      [data-slot='item-page'],
-      [data-slot='ask-page'],
-      [data-slot='dialog'],
-      [data-slot='confirm-dialog']
-    )
-    [data-slot='radio-card']
-    [role='radiogroup'] {
-    grid-template-columns: minmax(0, 1fr);
+/* RadioCards in columns and with swatches, in Settings and the dialogs. */
+:is([data-slot='settings-page'], [data-slot='dialog']) {
+  /* Short rows in columns (RadioCard's `columns`, K205): as many as fit at 150u, two when folded. */
+  [data-slot='radio-card'][data-columns] [role='radiogroup'] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 150)), 1fr));
   }
-  :is(
-      [data-slot='settings-page'],
-      [data-slot='item-page'],
-      [data-slot='ask-page'],
-      [data-slot='dialog'],
-      [data-slot='confirm-dialog']
-    )
-    [data-slot='radio-card-option'] {
+  @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+    [data-slot='radio-card'][data-columns] [role='radiogroup'] {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  /* A swatch in columns (RadioCard, K218): as many as fit at 170u, one to a row folded, each row on
+     one line with its swatch at the end, not under the name as a tile's picture goes. */
+  [data-slot='radio-card'][data-swatches] [role='radiogroup'] {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 170)), 1fr));
+  }
+  [data-slot='radio-card'][data-swatches] [data-slot='radio-card-option'] {
     flex-wrap: nowrap;
-    gap: 12px;
-    padding: 10px 14px;
   }
-  :is(
-      [data-slot='settings-page'],
-      [data-slot='item-page'],
-      [data-slot='ask-page'],
-      [data-slot='dialog'],
-      [data-slot='confirm-dialog']
-    )
-    [data-slot='radio-card-option'][aria-checked='true'] {
-    padding: 9px 13px;
-  }
-  :is(
-      [data-slot='settings-page'],
-      [data-slot='item-page'],
-      [data-slot='ask-page'],
-      [data-slot='dialog'],
-      [data-slot='confirm-dialog']
-    )
-    [data-slot='radio-card-picture'] {
+  [data-slot='radio-card'][data-swatches] [data-slot='radio-card-picture'] {
     width: auto;
-    gap: 6px;
     padding-left: 0;
   }
-  :is([data-slot='settings-page'], [data-slot='dialog'])
-    [data-slot='radio-card'][data-columns]
-    [role='radiogroup'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-/* A swatch in columns (RadioCard, K218): as many as fit at 170u, one to a row folded, each row on
-   one line with its swatch at the end, not under the name as a tile's picture goes. */
-:is([data-slot='settings-page'], [data-slot='dialog'])
-  [data-slot='radio-card'][data-swatches]
-  [role='radiogroup'] {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--u) * 170)), 1fr));
-}
-:is([data-slot='settings-page'], [data-slot='dialog'])
-  [data-slot='radio-card'][data-swatches]
-  [data-slot='radio-card-option'] {
-  flex-wrap: nowrap;
-}
-:is([data-slot='settings-page'], [data-slot='dialog'])
-  [data-slot='radio-card'][data-swatches]
-  [data-slot='radio-card-picture'] {
-  width: auto;
-  padding-left: 0;
-}
-@media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
-  :is([data-slot='settings-page'], [data-slot='dialog'])
-    [data-slot='radio-card'][data-swatches]
-    [role='radiogroup'] {
-    grid-template-columns: minmax(0, 1fr);
+  @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
+    [data-slot='radio-card'][data-swatches] [role='radiogroup'] {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
