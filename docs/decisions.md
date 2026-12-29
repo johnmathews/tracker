@@ -2135,6 +2135,15 @@ super wide single column with a big blank gap in the middle". The options are in
 | K439 | In both of Today's lists each tracker has a tile, as wide as its longest row, its name always over its activities. Tiles stand side by side and wrap when the next doesn't fit, and their widths and heights are not evened out. The two lists are one block, centred, as wide as its longest line of tiles. Folded, the tiles are one column. The count stands beside "Planned for". Amends K438: the lists are no longer as wide as a tracker's week, and Names beside, Names above are gone. `settings.today_layout` stays in the database, unused, so the code before this can run on it again | John's pick of A, for the uneven fit: "its organic and more like how something might be written onto a whiteboard" |
 | K440 | Settings › Labs has **Width of Today**: 50%, 75% or 100% of the page, the most its tiles take together. It is saved with the account (`settings.today_width`, migration 39), and 75% until the account has a pick. It is never less than 520u, and folded it changes nothing | John asked for the setting, to try the widths on a wide screen. John chose the 75% start. Half of a small laptop's page is too narrow for a row, hence the least width |
 
+**The sidebar holds still.** On 2026-12-29 John saw that Manage trackers jumps up on Today: "lets keep it in
+the same place so its easier to spot". John also asked for a name for Arrange trackers that doesn't leave out
+the colours. The options are in mockup `261229-sidebar-steady`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K441 | The sidebar's **Manage trackers is at one height** on Today, on every tracker and on every other page. The first group's place is always four items tall, the most a tracker has. Today has a group of its own, "Today", with Ask in it, so Ask no longer moves to the foot. On a short screen Manage trackers is the middle column, and the columns are now on every page, not only the week. Amends K374 and K375 | John's pick of A, over Ask always in the foot (B) and Manage trackers first (C). It moved between two trackers too, because a programme has no Add exercise |
+| K442 | Arrange trackers is now **Customise trackers**, with a palette for its icon, at `#/customise-trackers`. R still opens it, and so does the old address. Amends K431 and K435 | John: "rename "arrange trackers" to something that doesnt exclude doing things in addition to just arranging them". The name covers the order, the colours and what comes later |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

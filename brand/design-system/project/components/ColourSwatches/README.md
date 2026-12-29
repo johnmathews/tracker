@@ -2,7 +2,7 @@ A row of colour discs, None first and exactly one chosen, for giving a thing one
 
 ## Use
 
-- **When:** a colour picked on a row that already names the thing, as each tracker on ArrangeTrackersPage. A colour that is a setting of its own, with room for its name, is a RadioCard with a swatch.
+- **When:** a colour picked on a row that already names the thing, as each tracker on CustomiseTrackersPage. A colour that is a setting of its own, with room for its name, is a RadioCard with a swatch.
 - **A swatch:** a disc of max(24px, 24u), filled with the colour, in a target max(40px, 40u) wide and max(44px, 44u) tall. The targets touch, so there is no dead space between them.
 - **None:** a ring of the same size, 1.5px in `control-border`, struck through from corner to corner. It comes first.
 - **Folded:** the row is as wide as its place, and its targets share it, each at most 56px wide: 43px at 375px.

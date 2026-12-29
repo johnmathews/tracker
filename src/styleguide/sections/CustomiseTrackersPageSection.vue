@@ -2,7 +2,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { firstTrackers } from '@/lib/trackers'
 import { useTrackersStore } from '@/stores/trackers'
-import ArrangeTrackersPage from '@/components/ArrangeTrackersPage.vue'
+import CustomiseTrackersPage from '@/components/CustomiseTrackersPage.vue'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
@@ -15,13 +15,13 @@ trackers.setColour('exercise', 'violet')
 trackers.setColour('cardio', 'orange')
 </script>
 
-<!-- The app's own Arrange trackers (components/ArrangeTrackersPage/preview.html), in a frame on the
+<!-- The app's own Customise trackers (components/CustomiseTrackersPage/preview.html), in a frame on the
      page's margins. -->
 <template>
   <ExampleGroup>
     <StateExample state="Three trackers, two with a colour" class="w-full">
       <div class="w-full rounded-lg border border-line px-(--screen-pad-x)">
-        <ArrangeTrackersPage example />
+        <CustomiseTrackersPage example />
       </div>
     </StateExample>
   </ExampleGroup>

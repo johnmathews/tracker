@@ -17,6 +17,7 @@ import {
   openSidebar,
   settle,
   sidebarSettled,
+  toTracker,
 } from './support'
 
 const band = (page: Page) => page.locator('[data-slot="week-band"]')
@@ -187,7 +188,7 @@ for (const { width, height } of [
         /^Ask/,
         'Progress',
         /^New tracker/,
-        /^Arrange trackers/,
+        /^Customise trackers/,
         /^Programmes library/,
         /^Delete tracker/,
         /^Print…/,
@@ -998,3 +999,56 @@ test('the sidebar’s headings have 40px and 56px over them where the window is 
   await sidebarSettled(page)
   expect(await headingSpace(page)).toEqual({ gaps: [40, 56], over: 0 })
 })
+
+/**
+ * Manage trackers stays put (K441): its heading, and Ask's item, on Today, on a tracker that takes
+ * exercises, on one that has an item fewer, and on another page.
+ */
+for (const { name, width, height, short = false } of [
+  { name: 'a small laptop', width: 1280, height: 720 },
+  { name: 'a laptop', width: 1280, height: 800 },
+  { name: 'a wide desktop', width: 1920, height: 1080 },
+  { name: 'a phone', width: 390, height: 844 },
+  { name: 'a low phone', width: 375, height: 667 },
+  { name: 'a phone on its side', width: 844, height: 390, short: true },
+])
+  for (const ask of [true, false])
+    test(`Manage trackers is in one place on every screen, on ${name}, Ask ${ask ? 'on' : 'off'} (K441)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openApp(page, { seed: seed(), ask, today: true })
+      const at = async () => {
+        await page.keyboard.press('m')
+        await sidebarSettled(page)
+        const found = await sidebar(page).evaluate((side) => {
+          const heading = [...side.querySelectorAll('[data-slot="sidebar-heading"]')].find(
+            (h) => h.textContent!.trim() === 'Manage trackers',
+          )!
+          const { left, top } = heading.getBoundingClientRect()
+          return { left, top, items: side.querySelectorAll('[data-slot="sidebar-item"]').length }
+        })
+        await page.keyboard.press('Escape')
+        await expect(sidebar(page)).toHaveCount(0)
+        return found
+      }
+      const places = [await at()]
+      for (const id of ['exercise', 'diet']) {
+        await toTracker(page, id)
+        places.push(await at())
+      }
+      await page.keyboard.press('p')
+      await expect(page).toHaveURL(/#\/programmes$/)
+      await settle(page)
+      places.push(await at())
+      // The screens do differ in what they hold, or this would show nothing.
+      expect(new Set(places.map((p) => p.items)).size).toBeGreaterThan(1)
+      for (const place of places) {
+        expect(Math.abs(place.left - places[0]!.left)).toBeLessThanOrEqual(1)
+        // On its side a page's Menu, and so Close over the columns, is a few px lower than the week's.
+        expect(Math.abs(place.top - places[0]!.top)).toBeLessThanOrEqual(short ? 6 : 1)
+      }
+      // Under the first group, or beside it where the groups are columns.
+      if (short) expect(places[0]!.left).toBeGreaterThan(200)
+      else expect(places[0]!.top).toBeGreaterThan(250)
+    })

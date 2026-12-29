@@ -74,7 +74,7 @@ sets it as `--tracker` and paints with `bg-tracker`, `border-tracker` or the cla
 **The item page.** `src/lib/routes.ts` reads and writes the item page's address,
 `#/item/<tracker>/<id>`, and a new item's, `#/new/<tracker>` (the same page, K259); both open in the PageDialog over the page they were opened from (K313, K319: `isPanelHash`, and `markPanelOver` and `panelOver`, which note that page's address on the dialog's history entry under the marker `trackerPanelOver`); it checks their shape only, and
 App checks the tracker against the loaded trackers once sync has loaded. `NEW_TRACKER_HREF`
-(`#/new-tracker`, K124) is New tracker's address, and `ARRANGE_TRACKERS_HREF` (`#/arrange-trackers`, K431) Arrange trackers': in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
+(`#/new-tracker`, K124) is New tracker's address, and `CUSTOMISE_TRACKERS_HREF` (`#/customise-trackers`, K431) Customise trackers': in the PageDialog on a laptop, which App decides (K322), and a page of its own folded. It does the pages' Back (`backToWeek`, and `leaveForWeek`, which also closes the dialog: back through history when opened from the week, else the entry becomes the week) and the Link field's site (`webHost`).
 It also holds the Settings tabs' addresses (K119): `SETTINGS_TABS`, `settingsHref` and
 `parseSettingsHash`, which reads `#/settings` as the first tab and returns null for a tab Settings
 doesn't have. `HOME_HREF` (`#/home`, K399) is Home's address: App writes the week's own in its place
@@ -259,7 +259,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
 │                       activity's work chart under it (K180), and the activity's controls, in
 │                       place of PlanFields
-├── ArrangeTrackersPage.vue  the ArrangeTrackersPage card, at #/arrange-trackers (K431): in the
+├── CustomiseTrackersPage.vue  the CustomiseTrackersPage card, at #/customise-trackers (K431): in the
 │                       narrow PageDialog on a laptop, folded a page under AppPageHead; the live
 │                       trackers in order, each with a RowGrip (listArrange.ts) and its colour's
 │                       ColourSwatches (K435); a move saves as the row is put down, a colour
@@ -303,7 +303,9 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       centred on the page (`band-name`, `aria-hidden`, fitted by barReveal's
 │                       fitBandName), View current week after it, and nothing at its end
 │                       (K365, K368); Menu opens AppSidebar, the ui/sidebar drawer of the
-│                       tracker's actions, Manage trackers and the person's (K369, K372, K375, K376, K383; M or Q toggles it), its open state shared in
+│                       tracker's actions, Manage trackers and the person's (K369, K372, K375, K376, K383; M or Q toggles it). Manage trackers is at one height on every screen (K441):
+│                       SidebarGroup's `rows` holds the first group's place at four items, and SidebarRest
+│                       makes up the items a screen leaves out further down. Its open state is shared in
 │                       composables/sidebar.ts
 ├── PlannerMessages.vue the four messages above, at the top of the planner's first screen: Today's,
 │                       or the first tracker's in Edit plan and another week (K432)
@@ -539,7 +541,7 @@ habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only 
 1 to 20, and `unit`, a word of up to 20 characters (K428).
 
 - **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
-  `showsIn`, in that order), `live` (the ones not gone by today's week: what New tracker and Arrange
+  `showsIn`, in that order), `live` (the ones not gone by today's week: what New tracker and Customise
   trackers list, their lines from `useTrackerLine`), `arrangeTrackers` (a new order of the live ones,
   the ended ones after them, K431), `setColour` (a tracker's colour, null for none, K434), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
   entry; an id not loaded yet reads as its fixed kind for the first three) and `dailyTarget`
@@ -1300,7 +1302,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   **The address.** App's `sheet` is `item`, `new`, `tracker`, `arrange`, `settings`, `profile` or null, from the address, and the
   dialog opens once the data is here, signed in, with no link's screen in front. `#/new-tracker` is
   `tracker` only when the window isn't folded (`inDialog`, App's `folded` media query); folded it
-  stays the New tracker page. `#/arrange-trackers` is `arrange` by the same rule (K431). The week
+  stays the New tracker page. `#/customise-trackers` is `arrange` by the same rule (K431). The week
   under it keeps its tracker on show as the order changes, and rests on it again as the dialog
   closes, since the browser's Back puts the old scroll position back. The dialog opens over `base`, the
   address of the page on screen: the week as a rule. The dialog's history entry notes that page's
@@ -1868,11 +1870,11 @@ K284), where each tracker's title is a line above its grid whether the week fold
   `bar-sidebar-toggle` and on a short screen `line-sidebar-toggle-<id>`; Save `bar-done` and on a
   short screen `line-done-<id>`, and Edit plan's week there `bar-pull-<id>`. The sidebar's items
   are `sidebar-add`, `sidebar-edit-plan`, `sidebar-delete-<id>`, `sidebar-new-tracker`,
-  `sidebar-arrange-trackers`,
+  `sidebar-customise-trackers`,
   `sidebar-programmes`, `sidebar-home` (every page but the week, K398), `sidebar-ask`, `sidebar-progress`, `sidebar-settings`, `sidebar-print`
   and `sidebar-profile` (K369). The new tracker page
-  `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`. Arrange
-  trackers `arrange-trackers-page`, with `arrange-trackers-lede` and `arrange-trackers-said`.
+  `new-tracker-page`, with `new-tracker-name`, `new-tracker-add` and `new-tracker-cancel`. Customise
+  trackers `customise-trackers-page`, with `customise-trackers-lede` and `customise-trackers-said`.
 - **Settings, Profile and Ask** are pages of their own (`#/settings` with its tabs' `#/settings/<tab>`, `#/profile`, `#/ask`), outside the screens and with
   no bar (K52). On a laptop Settings and Profile open in the PageDialog instead (K339): × closes
   them, and Esc, Back and the scrim close them too. Folded, and Ask always, each starts with AppPageHead (K397): Menu, the way back named by the tracker the week will rest
@@ -2009,7 +2011,7 @@ nothing slides or settles.
 An activity's page arranges its sections the same way (K334). `src/composables/carry.ts` holds
 the parts a row and a tile share: the press that follows the pointer (`followPress`), the keys
 (`carryKey`), the edge scroll step, the slide (`slideFrom`) and the live region (`useAnnouncer`).
-Arrange trackers' one plain list has its own, `src/composables/listArrange.ts` (`useListArrange`,
+Customise trackers' one plain list has its own, `src/composables/listArrange.ts` (`useListArrange`,
 K431), on the same `carry.ts`. `src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
 press, moves the other tiles by `translate` to open a dashed slot, and on the drop saves
 `placeSection(arrangement, key, column, index)` (`src/lib/itemSections.ts`). Its keys carry a
@@ -2167,7 +2169,7 @@ in the outbox:
   below);
 - `tracker-create`: a tracker made here, `POST /api/trackers` with its own `id` (from `newId`),
   `name`, `kind` and the `week` it starts in, so sending it again returns the stored one. The
-  server places it last: its position is taken here, unless Arrange trackers has put it before a
+  server places it last: its position is taken here, unless Customise trackers has put it before a
   tracker the server had already (K431), and a place, a name, daily target or colour changed since
   is queued as a patch;
 - `tracker-patch`: a tracker's `name`, `position` and `dailyTarget`, `PATCH /api/trackers/<id>`

@@ -125,18 +125,18 @@ afterEach(() => {
 })
 
 describe('Ask in the sidebar', () => {
-  it('shows only once the API says Ask is on, in the foot group before Progress and Settings (K336, K369)', async () => {
+  it('shows only once the API says Ask is on, in the first group, before Settings (K336, K441)', async () => {
     await mountApp()
     await openSidebar()
     const item = sidebarItem('sidebar-ask')!
     expect(item.textContent).toContain('Ask')
     expect(item.querySelector('svg')).not.toBeNull()
-    const foot = [
+    const order = [
       ...document.querySelectorAll<HTMLElement>('[data-slot="sidebar"] [data-testid^="sidebar-"]'),
     ]
       .map((el) => el.dataset.testid)
       .filter((id) => id === 'sidebar-ask' || id === 'sidebar-settings')
-    expect(foot).toEqual(['sidebar-ask', 'sidebar-settings'])
+    expect(order).toEqual(['sidebar-ask', 'sidebar-settings'])
   })
 
   it('stays out of the sidebar while Ask is off', async () => {

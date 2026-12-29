@@ -17,7 +17,7 @@ import {
 } from '@/lib/trackerTypes'
 
 /**
- * The colours a tracker can have (K434), in the order Arrange trackers lists them. No green or red,
+ * The colours a tracker can have (K434), in the order Customise trackers lists them. No green or red,
  * which are a day's marks. The API's `validate.TRACKER_COLOURS` holds the same seven.
  */
 export const TRACKER_COLOURS = [
@@ -177,7 +177,7 @@ export function nextPosition(list: readonly Pick<TrackerInfo, 'position'>[]): nu
 
 /**
  * The positions that put the trackers `ids` names first, in that order, and every other one after
- * them in the order it has (Arrange trackers, K431). The others are the ended ones: a rolling
+ * them in the order it has (Customise trackers, K431). The others are the ended ones: a rolling
  * window can still show one, and it must not come before a tracker that is running. The
  * positions in use are dealt out again, so only the trackers that move are saved; when two are the
  * same, or none is left between them, they are counted afresh from 0.

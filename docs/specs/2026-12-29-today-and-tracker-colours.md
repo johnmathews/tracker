@@ -53,7 +53,7 @@ mark is full: every set of a counted activity, a food's or a habit's great day, 
 
 - One of blue, teal, violet, pink, orange, yellow and brown, or none, which every tracker starts with.
 - It draws a line under the tracker's name and nothing else: 5px at u = 1 in the band, 3px under the name
-  on Today and in Arrange trackers. The name stays in `ink`, and no meaning rests on the colour alone.
+  on Today and in Customise trackers. The name stays in `ink`, and no meaning rests on the colour alone.
 - Each colour is a token, `tracker-<colour>`, with a light and a dark value, at least 3:1 on `canvas` and
   `panel`. The gate measures them. Green and red are left out, since they are a day's marks.
 - It is `trackers.colour`, a nullable column, written by `PATCH /api/trackers/{id}` and carried by the
@@ -61,6 +61,6 @@ mark is full: every set of a counted activity, a food's or a habit's great day, 
 
 ## 5. Where the colour is picked (K435)
 
-Arrange trackers has eight swatches on each row, None first, as one radio group named "Colour for
+Customise trackers has eight swatches on each row, None first, as one radio group named "Colour for
 Kettlebells". A pick saves at once. Today now comes first, so the "Opens first" tag goes and the page says:
 "Today comes first, then your trackers in this order."

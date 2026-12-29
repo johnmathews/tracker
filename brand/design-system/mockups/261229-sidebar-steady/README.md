@@ -3,7 +3,7 @@
 **Question:** how Manage trackers keeps its place in the sidebar on every screen, and what Arrange trackers is
 called now that it also sets the colours. The items, their keys and the sidebar's sizes stay as they are.
 
-**Status:** open
+**Status:** decided 2026-12-29: A, Customise trackers (K441, K442)
 
 **Link:** https://claude.ai/artifact/FSvfA2vvRje6YvALLW6t3d (slug `74fe9a73-26b5-4e55-b09e-27b3b7fc637c`)
 
@@ -25,7 +25,7 @@ colours** or **Set up trackers**.
 
 ## Decision
 
-Open.
+John picked **A** and **Customise trackers** on 2026-12-29: K441 and K442 in `docs/decisions.md`.
 
 ## Rounds
 

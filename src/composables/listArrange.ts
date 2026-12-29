@@ -62,7 +62,7 @@ export function landingOf(rows: readonly Measured[], from: number, dy: number): 
 }
 
 /**
- * Arranging one plain list by its rows' grips (Arrange trackers, K431; RowGrip card): a grip lifts
+ * Arranging one plain list by its rows' grips (Customise trackers, K431; RowGrip card): a grip lifts
  * its row, which follows the pointer up and down inside the list while the others make room; let
  * go, the new order is saved. Near the top or foot of what scrolls, that scrolls under it. Escape,
  * or a cancelled pointer, puts it back.

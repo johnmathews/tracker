@@ -2,7 +2,7 @@ import { nextTick, ref, type Ref } from 'vue'
 
 /**
  * Carrying a thing by its grip (RowGrip card): the parts a row of Edit plan (K276,
- * `rowArrange.ts`), a tile of an activity's page (K334, `tileArrange.ts`) and a tracker on Arrange
+ * `rowArrange.ts`), a tile of an activity's page (K334, `tileArrange.ts`) and a tracker on Customise
  * trackers (K431, `listArrange.ts`) share. A press on the grip that moves far enough becomes a drag, followed until the pointer lets go, with a frame each
  * step for the scroll near an edge; the keys that pick it up, move it and put it down; the live
  * region's words; and the slides, which reduced motion leaves out.

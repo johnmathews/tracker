@@ -42,7 +42,7 @@ import ProgrammeChartSection from './sections/ProgrammeChartSection.vue'
 import WorkChartSection from './sections/WorkChartSection.vue'
 import ItemPageSection from './sections/ItemPageSection.vue'
 import NewTrackerPageSection from './sections/NewTrackerPageSection.vue'
-import ArrangeTrackersPageSection from './sections/ArrangeTrackersPageSection.vue'
+import CustomiseTrackersPageSection from './sections/CustomiseTrackersPageSection.vue'
 import ProgrammeBuilderSection from './sections/ProgrammeBuilderSection.vue'
 import ActivityCardSection from './sections/ActivityCardSection.vue'
 import ValueFieldSection from './sections/ValueFieldSection.vue'
@@ -201,7 +201,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-colour-swatches',
     title: 'ColourSwatches',
     summary:
-      'A row of the system’s measured colours, None first and exactly one chosen, picked at once: each tracker’s on Arrange trackers.',
+      'A row of the system’s measured colours, None first and exactly one chosen, picked at once: each tracker’s on Customise trackers.',
     component: ColourSwatchesSection,
   },
   {
@@ -386,11 +386,11 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     component: NewTrackerPageSection,
   },
   {
-    id: 'sg-arrange-trackers-page',
-    title: 'ArrangeTrackersPage',
+    id: 'sg-customise-trackers-page',
+    title: 'CustomiseTrackersPage',
     summary:
       'The trackers in order, each moved by its grip and each with a colour of its own. A narrow dialog on a laptop, a page on a phone.',
-    component: ArrangeTrackersPageSection,
+    component: CustomiseTrackersPageSection,
   },
   {
     id: 'sg-programme-builder',

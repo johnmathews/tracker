@@ -6,8 +6,8 @@ import {
   House,
   LayersPlus,
   LibraryBig,
-  ListOrdered,
   MessageCircle,
+  Palette,
   Pencil,
   Plus,
   Printer,
@@ -19,14 +19,15 @@ import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import {
-  ARRANGE_TRACKERS_HREF,
+  CUSTOMISE_TRACKERS_HREF,
   ASK_HREF,
   HOME_HREF,
   NEW_TRACKER_HREF,
   PROGRAMMES_HREF,
   settingsHref,
 } from '@/lib/routes'
-import { Sidebar, SidebarGroup, SidebarItem } from '@/components/ui/sidebar'
+import { TODAY_NAME, TODAY_SCREEN } from '@/lib/screens'
+import { Sidebar, SidebarGroup, SidebarItem, SidebarRest } from '@/components/ui/sidebar'
 import {
   SIDEBAR_KEYS,
   focusBeforeSidebar,
@@ -57,11 +58,19 @@ const session = useSessionStore()
 const trackers = useTrackersStore()
 const deleteTracker = useDeleteTracker()
 /** The tracker on show (K115): the one its group acts on, followed as the screens move. */
-const { onShow, show } = useTrackerOnShow()
+const { onShow, screen, show } = useTrackerOnShow()
 const links = useTrackerLinks(() => onShow.value)
 const here = computed(() =>
   props.page ? null : (trackers.shown.find((t) => t.id === onShow.value) ?? null),
 )
+
+/**
+ * The first group's place is as tall as the most a tracker has (Add exercise, Edit plan, Ask and
+ * Progress), so Manage trackers under it is at one height on every screen (K441).
+ */
+const FIRST_ROWS = 4
+/** What this screen lacks after it: Delete tracker with no tracker on show, Print… off the week. */
+const missing = computed(() => (here.value ? 0 : 1) + (props.page ? 1 : 0))
 
 // The week has its own, and the other pages share one: it is closed when the page changes.
 onBeforeUnmount(() => {
@@ -176,18 +185,19 @@ useShortcuts(() => ({
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
   opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
   name (Add exercise, Edit plan or Finish editing, Ask, Progress); "Manage trackers" (New tracker,
-  Arrange trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
+  Customise trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
   no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
   Picking an item closes it. Ask shows only once the API answers questions; Add exercise only for a
   tracker that takes one (not a programme's); Progress only for a tracker with a Work page, and
   Programme for a programme's. Full screen has no item: F still works. The keys stay, each shown
-  at its item's end: A, E, C on Ask, T on New tracker, R on Arrange trackers, D on Delete tracker (K383), P on Programmes
+  at its item's end: A, E, C on Ask, T on New tracker, R on Customise trackers, D on Delete tracker (K383), P on Programmes
   library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
   which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
   short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
   On every other page (`page`, K398) it leaves out what acts on a tracker and Print…: "Go to" (Home,
-  Ask), "Manage trackers" (New tracker, Arrange trackers, Programmes library) and the foot, the page's own item on
-  the tile.
+  Ask), "Manage trackers" (New tracker, Customise trackers, Programmes library) and the foot, the page's own item on
+  the tile. On Today the first group is "Today", with Ask in it, or only its place while Ask is off.
+  Manage trackers is at the same height on every screen (K441, mockup 261229-sidebar-steady).
 -->
 <template>
   <Sidebar
@@ -196,7 +206,7 @@ useShortcuts(() => ({
     :toggle-keys="SIDEBAR_KEYS"
     @close-auto-focus="onCloseAutoFocus"
   >
-    <SidebarGroup v-if="here" :label="here.name">
+    <SidebarGroup v-if="here" :label="here.name" :rows="FIRST_ROWS">
       <SidebarItem v-if="links.addLabel.value" keys="A" data-testid="sidebar-add" @select="add"
         ><template #icon><Plus /></template>{{ links.addWords.value }}</SidebarItem
       >
@@ -221,7 +231,7 @@ useShortcuts(() => ({
         ><template #icon><TrendingUp /></template>{{ progress.name }}</SidebarItem
       >
     </SidebarGroup>
-    <SidebarGroup v-if="page" label="Go to">
+    <SidebarGroup v-else-if="page" label="Go to" :rows="FIRST_ROWS">
       <SidebarItem :href="HOME_HREF" keys="H" data-testid="sidebar-home" @select="pick"
         ><template #icon><House /></template>Home</SidebarItem
       >
@@ -235,6 +245,17 @@ useShortcuts(() => ({
         ><template #icon><MessageCircle /></template>Ask</SidebarItem
       >
     </SidebarGroup>
+    <!-- Today, or a week with no trackers. -->
+    <SidebarGroup
+      v-else
+      :label="screen === TODAY_SCREEN ? TODAY_NAME : 'Go to'"
+      :rows="FIRST_ROWS"
+      :empty="session.ask !== true"
+    >
+      <SidebarItem :href="ASK_HREF" keys="C" data-testid="sidebar-ask" @select="pick"
+        ><template #icon><MessageCircle /></template>Ask</SidebarItem
+      >
+    </SidebarGroup>
     <SidebarGroup label="Manage trackers">
       <SidebarItem
         :href="NEW_TRACKER_HREF"
@@ -244,12 +265,12 @@ useShortcuts(() => ({
         ><template #icon><LayersPlus /></template>New tracker</SidebarItem
       >
       <SidebarItem
-        :href="ARRANGE_TRACKERS_HREF"
+        :href="CUSTOMISE_TRACKERS_HREF"
         keys="R"
-        :current="page === 'arrange-trackers'"
-        data-testid="sidebar-arrange-trackers"
+        :current="page === 'customise-trackers'"
+        data-testid="sidebar-customise-trackers"
         @select="pick"
-        ><template #icon><ListOrdered /></template>Arrange trackers</SidebarItem
+        ><template #icon><Palette /></template>Customise trackers</SidebarItem
       >
       <SidebarItem
         :href="PROGRAMMES_HREF"
@@ -268,17 +289,9 @@ useShortcuts(() => ({
         <span class="sr-only">{{ here.name }}</span></SidebarItem
       >
     </SidebarGroup>
+    <SidebarRest v-if="missing" :rows="missing" />
     <template #foot>
       <SidebarGroup label="You" label-hidden>
-        <!-- With no tracker on show there is no group for it above. -->
-        <SidebarItem
-          v-if="!page && !here && session.ask === true"
-          :href="ASK_HREF"
-          keys="C"
-          data-testid="sidebar-ask"
-          @select="pick"
-          ><template #icon><MessageCircle /></template>Ask</SidebarItem
-        >
         <SidebarItem v-if="!page" data-testid="sidebar-print" @select="print"
           ><template #icon><Printer /></template>Print…</SidebarItem
         >

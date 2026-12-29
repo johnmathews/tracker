@@ -1,4 +1,4 @@
-A grip that carries what it leads, by pointer or by keyboard: a row of the week's plan in Edit plan, as a 44px button (K276), left of the name on every screen (K379), a section's tile on an activity's page while it is arranged (K334), or a tracker on Arrange trackers (K431).
+A grip that carries what it leads, by pointer or by keyboard: a row of the week's plan in Edit plan, as a 44px button (K276), left of the name on every screen (K379), a section's tile on an activity's page while it is arranged (K334), or a tracker on Customise trackers (K431).
 
 ## Use
 
@@ -10,7 +10,7 @@ A grip that carries what it leads, by pointer or by keyboard: a row of the week'
 - **The keyboard:** Tab reaches every grip, one per row, in the rows' order. Space (or Enter) picks the row up: it lifts as a dragged row does and the grip shows pressed. ↑ and ↓ move it a place, sliding the rows (240ms); a group hops whole, and an item of a group steps out of it past its first or last item. Space puts it down and saves; Escape puts it back and saves nothing, and leaves Edit plan open. Focus leaving a carried row puts it down where it is.
 - **Reduced motion:** nothing slides or settles. The rows jump to their places.
 - **A tile's grip (K334, ItemPage card, Arranging):** it leads each section's heading line while an activity's page is arranged, before the `<h2>`, with the section's Show at the line's end. It is 32 by 36px with a 20px icon, its edge drawn 8px into the tile's padding so the heading keeps its place; folded, 40 by 44px with a 22px icon. Under the pointer and while carried, the icon is `ink` on `panel`, since the tile under it is the `tile` fill. A drag lifts the tile after 4px onto `panel` with a `control-border` edge and the overlay shadow, a dashed `control-border` slot shows where it lands in either column, and the other tiles slide (160ms). Near the modal body's top or foot, the body scrolls under it. The keyboard is the row's, with ← and → for the other column: Space lifts it in place, the arrows move it (240ms), Space puts it down and saves, Escape puts it back.
-- **On Arrange trackers (K431, ArrangeTrackersPage card):** the row's grip, look and keys, one before each tracker's name. A row there keeps to the list and never groups.
+- **On Customise trackers (K431, CustomiseTrackersPage card):** the row's grip, look and keys, one before each tracker's name. A row there keeps to the list and never groups.
 
 ## States
 

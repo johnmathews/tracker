@@ -227,7 +227,7 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * The trackers that aren't gone by today's week, in the week's order: what New tracker and Arrange
+   * The trackers that aren't gone by today's week, in the week's order: what New tracker and Customise
    * trackers list. One that starts in a later week counts, and so does a programme still to end.
    */
   const live = computed(() => ordered.value.filter((t) => isLive(t, planner.currentWeekKey)))
@@ -703,7 +703,7 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * Gives a tracker a colour, or none (Arrange trackers, K434, K435). A programme's tracker can have
+   * Gives a tracker a colour, or none (Customise trackers, K434, K435). A programme's tracker can have
    * one like any other. False, changing nothing, for the colour it has or a tracker not here.
    */
   function setColour(id: string, colour: TrackerColour | null): boolean {
@@ -715,7 +715,7 @@ export const useTrackersStore = defineStore('trackers', () => {
   }
 
   /**
-   * Puts the live trackers in the order of `ids` (Arrange trackers, K431), the ended ones after them:
+   * Puts the live trackers in the order of `ids` (Customise trackers, K431), the ended ones after them:
    * the first comes right after Today (K432). A programme's tracker moves like any other, since its
    * place is no part of its plan. False, changing nothing, unless `ids` names each live tracker once
    * and in a new order.

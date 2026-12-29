@@ -94,7 +94,7 @@
   - **New tracker** in the sidebar opens a modal over the week on a laptop and a page on
     a phone: a name, a kind with a line saying what it records, and your trackers listed beside
     it (under it on a phone), the new one last, filling in as you type. **Esc** closes it;
-  - **Arrange trackers** in the sidebar, or **R**, lists your trackers in order. Drag one by its
+  - **Customise trackers** in the sidebar, or **R**, lists your trackers in order. Drag one by its
     grip, or press Space, then ↑ or ↓, then Space. Today comes before them. Each can have
     a colour, a line under its name;
   - pressing a name opens that item's page, where everything about it changes, in either mode:
@@ -133,17 +133,17 @@
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
   the page. On the week it has three groups: the tracker on show's (Add exercise, Edit plan, Ask,
-  Progress), **Manage trackers** (New tracker, Arrange trackers, Programmes library, Delete tracker), and yours at its
-  foot (Print…, Settings, Profile). On every other page it starts with **Home** and Ask, and leaves
-  out what acts on a tracker. **M** or **Q** opens and closes it, and **?** lists every
-  keyboard shortcut: **C** for Ask, **T** for a new tracker, **R** to arrange them, **D** to remove the tracker on show and
+  Progress), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
+  foot (Print…, Settings, Profile). On Today the first group has Ask alone, and on every other page **Home** and Ask;
+  what acts on a tracker is left out there. Manage trackers is at the same height on every screen. **M** or **Q** opens and closes it, and **?** lists every
+  keyboard shortcut: **C** for Ask, **T** for a new tracker, **R** to customise them, **D** to remove the tracker on show and
   the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
   From the keyboard, the second Tab stop is a hidden **Edit plan** (**Save** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **A** adds to the tracker on show, in Edit plan too, and **D** removes it.
-  On every page, **M** or **Q** opens the sidebar, **C** Ask, **T** a new tracker, **R** Arrange trackers, **P** Programmes,
+  On every page, **M** or **Q** opens the sidebar, **C** Ask, **T** a new tracker, **R** Customise trackers, **P** Programmes,
   **S** Settings and **L** its Labs tab. **H** goes to Today, the first screen, and **B** goes back, as the
   browser's button does. **?** lists the shortcuts, with the ones that need a tracker greyed on other
   pages. **Q** or **X** closes the dialog
@@ -184,7 +184,7 @@
   `#/settings/connections` and `#/settings/labs`.
 - **The top of every other page** is the week's own line: Menu, an arrow with the name of the tracker
   it goes back to, and the page's title in the middle. Ask, Programmes, a programme and the Work page
-  have it, and on a phone so do Settings, Profile, New tracker and Arrange trackers; on a laptop those four are dialogs
+  have it, and on a phone so do Settings, Profile, New tracker and Customise trackers; on a laptop those four are dialogs
   that close with ×.
 - **Profile** is the last item in the sidebar, beside the email you signed in with. The Profile page shows the account with Sign out, and two notes in your own words:
   **Your goals** (what you are working towards) and **Your limits** (what you have to work around:

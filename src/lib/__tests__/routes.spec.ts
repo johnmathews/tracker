@@ -16,8 +16,8 @@ import {
   panelOver,
   resetEntry,
   NEW_TRACKER_HREF,
-  ARRANGE_TRACKERS_HREF,
-  isArrangeTrackersHash,
+  CUSTOMISE_TRACKERS_HREF,
+  isCustomiseTrackersHash,
   isNewTrackerHash,
   isProfileHash,
   PROFILE_HREF,
@@ -116,12 +116,14 @@ describe('the new tracker page’s address (#/new-tracker, K124)', () => {
   })
 })
 
-describe('Arrange trackers’ address (#/arrange-trackers, K431)', () => {
+describe('Customise trackers’ address (#/customise-trackers, K431)', () => {
   it('knows its own address and no other', () => {
-    expect(isArrangeTrackersHash(ARRANGE_TRACKERS_HREF)).toBe(true)
-    expect(ARRANGE_TRACKERS_HREF).toBe('#/arrange-trackers')
-    for (const hash of ['', '#/', '#/arrange-trackers/x', '#/new-tracker'])
-      expect(isArrangeTrackersHash(hash)).toBe(false)
+    expect(isCustomiseTrackersHash(CUSTOMISE_TRACKERS_HREF)).toBe(true)
+    expect(CUSTOMISE_TRACKERS_HREF).toBe('#/customise-trackers')
+    // The address it had as Arrange trackers (K442).
+    expect(isCustomiseTrackersHash('#/arrange-trackers')).toBe(true)
+    for (const hash of ['', '#/', '#/customise-trackers/x', '#/new-tracker'])
+      expect(isCustomiseTrackersHash(hash)).toBe(false)
   })
 })
 

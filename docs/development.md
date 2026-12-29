@@ -311,7 +311,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   follows the week at the line's end and leaves Edit plan; a line's Menu opens a sidebar 700px
   wide, its three groups side by side, each of its ten items 44px tall and whole in the window,
   Close on the title line's height; and with a long name, Menu, and in Edit plan the week and Save, stay whole
-  and pressable.
+  and pressable. Manage trackers' heading is in one place on Today, Strength, Food and Programmes (K441), at six
+  screen sizes from a phone on its side to 1920×1080, with Ask on and off.
 - `phone-header.spec.ts`: the phone's band and bar at 390×844 with touch (K358 to K361, as K369
   and K373 have them). "Strength & Mobility" shows whole between Menu and the empty end, as wide as
   Menu (K368), icons only, and with Names under the icons the name has the room between them; Edit
@@ -657,7 +658,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   card says an ended demo was deleted, and the device holds none of its data; and axe finds
   nothing, and nothing scrolls sideways, on the sign-in card and on the week with the notice, in
   both themes.
-- `arrange-trackers.spec.ts`: Arrange trackers (K431). On a laptop a modal: a mouse drag puts a
+- `customise-trackers.spec.ts`: Customise trackers (K431). On a laptop a modal: a mouse drag puts a
   tracker first, the week behind stays on its tracker, and after a
   reload the new first one comes right after Today; R opens it, and the keyboard moves, puts back and puts
   down. On a phone a page, moved by a finger with the page still. The colours (K435): a click and the
@@ -872,7 +873,7 @@ listed in [api.md](api.md) §10):
   show.
 - `src/composables/__tests__/useMediaQuery.spec.ts`: the media query's match, its updates, the
   listener removed with the scope, and a browser without `matchMedia`.
-- `src/components/__tests__/ArrangeTrackersPage.spec.ts`: Arrange trackers (K431): which trackers it
+- `src/components/__tests__/CustomiseTrackersPage.spec.ts`: Customise trackers (K431): which trackers it
   lists and their lines, each row's colours (K435), a drag with its landing places, Escape, a cancelled touch, an
   order changed under it, the keyboard with each step said, and what `arrangeTrackers` refuses.
 - `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
@@ -1211,7 +1212,7 @@ listed in [api.md](api.md) §10):
   are unsent, the data moving to the email's name, the week staying on screen, a refusal carrying
   on as the guest, and another tab following or signing out meanwhile.
 - `src/components/__tests__/Ask.spec.ts`: the Ask page in the mounted app: the sidebar's Ask
-  only while the API says Ask is on, in the tracker's group, or first in the foot with no tracker (K375), `#/ask` falling back to the week while it is off or unknown,
+  only while the API says Ask is on, in the tracker's group, or Today's (K441), `#/ask` falling back to the week while it is off or unknown,
   focus in and out (back on Menu), signing out on it, the empty page with and without goals, the box named "Ask"
   with nothing beside it and the intro at 72ch (K83), Document with no switch, and with `viewSwitch` (K401) the View switch (Document first, Conversation
   remembered per device, an unknown stored value falling back; K84), an answer streamed
@@ -1330,7 +1331,7 @@ listed in [api.md](api.md) §10):
   Q on Menu; A, E, C, T, R, D, S and P; none on Print…), M and Q opening and closing it but not while typing or
   with a modifier, focus back where it was, E, A, P, T and S closing it and doing their work, Escape
   only closing it, D asking to remove the tracker on show and ? listing the shortcuts, with the
-  sidebar open or not (K383), Ask at the foot with no tracker (K375, K376), Ask left out while the API doesn't answer and Progress on a tracker without one, Edit
+  sidebar open or not (K383), Ask in the first group with no tracker and the group's place without it (K441), Ask left out while the API doesn't answer and Progress on a tracker without one, Edit
   plan (Finish editing in Edit plan), and each item's page.
 - `src/lib/__tests__/nameSlide.spec.ts`: the name's slide (K370): from the old centre to the new,
   240ms, and nothing under reduced motion, for a move under half a pixel, out of sight or where

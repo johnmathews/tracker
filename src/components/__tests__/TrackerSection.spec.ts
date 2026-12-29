@@ -921,13 +921,13 @@ describe('TrackerSection: the sidebar holds Delete tracker for the tracker on sh
       expect(
         document.querySelectorAll('[data-slot="sidebar"] [data-testid^="sidebar-delete-"]'),
       ).toHaveLength(1)
-      // Last in Manage trackers, after New tracker, Arrange trackers and Programmes library (K375, K431).
+      // Last in Manage trackers, after New tracker, Customise trackers and Programmes library (K375, K431).
       const group = [...bin.closest('ul')!.querySelectorAll('[data-testid]')].map((el) =>
         el.getAttribute('data-testid'),
       )
       expect(group).toEqual([
         'sidebar-new-tracker',
-        'sidebar-arrange-trackers',
+        'sidebar-customise-trackers',
         'sidebar-programmes',
         `sidebar-delete-${id}`,
       ])

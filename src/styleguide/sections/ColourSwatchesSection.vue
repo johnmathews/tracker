@@ -5,7 +5,7 @@ import { TRACKER_COLOURS, trackerTint } from '@/lib/trackers'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
 
-/** The trackers' colours (K434), as Arrange trackers lists them. */
+/** The trackers' colours (K434), as Customise trackers lists them. */
 const options: ColourOption[] = [
   { value: 'none', label: 'None' },
   ...TRACKER_COLOURS.map((colour) => ({

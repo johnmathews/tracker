@@ -70,12 +70,14 @@ export function isNewTrackerHash(hash: string): boolean {
   return hash === NEW_TRACKER_HREF
 }
 
-/** Arrange trackers' address (K431): the sidebar's Arrange trackers and R open it. */
-export const ARRANGE_TRACKERS_HREF = '#/arrange-trackers'
+/** Customise trackers' address (K431): the sidebar's Customise trackers and R open it. */
+export const CUSTOMISE_TRACKERS_HREF = '#/customise-trackers'
+/** Its address while it was Arrange trackers, which still opens it (K442). */
+const ARRANGE_TRACKERS_HREF = '#/arrange-trackers'
 
-/** Whether the address is Arrange trackers'. */
-export function isArrangeTrackersHash(hash: string): boolean {
-  return hash === ARRANGE_TRACKERS_HREF
+/** Whether the address is Customise trackers'. */
+export function isCustomiseTrackersHash(hash: string): boolean {
+  return hash === CUSTOMISE_TRACKERS_HREF || hash === ARRANGE_TRACKERS_HREF
 }
 
 /** The Programmes page's address (spec §9.1, K147): the bar's Programmes opens it. */
@@ -221,7 +223,7 @@ export function markFromWeek(): void {
 
 /**
  * The page under the PageDialog (K319): an item's page, the new item page and, on a laptop, New
- * tracker (K322), Arrange trackers (K431), Settings and Profile (K339) open over the page they were
+ * tracker (K322), Customise trackers (K431), Settings and Profile (K339) open over the page they were
  * opened from, the week as a rule. Their history entry keeps that page's address, so Back and Forward onto it, and a reload, show the same page
  * under the dialog. An address arriving from outside has none: the week.
  */
@@ -240,7 +242,7 @@ export function panelOver(): string | null {
 }
 
 /** Whether an address opens the PageDialog: an item's page or the new item page, good or not.
- * New tracker, Arrange trackers, Settings and Profile open it too on a laptop, which App decides
+ * New tracker, Customise trackers, Settings and Profile open it too on a laptop, which App decides
  * (K322, K339, K431). */
 export function isPanelHash(hash: string): boolean {
   return isItemHash(hash) || parseNewHash(hash) !== null

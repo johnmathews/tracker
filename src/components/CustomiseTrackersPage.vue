@@ -72,7 +72,7 @@ onMounted(() => {
 </script>
 
 <!--
-  Arrange trackers (brand/design-system/project/components/ArrangeTrackersPage, K431): the
+  Customise trackers (brand/design-system/project/components/CustomiseTrackersPage, K431): the
   account's trackers in the week's order, each moved by its grip, and each with a colour of its own
   (K435), picked from the swatches at the row's end, or folded under its name. On a laptop it is the
   narrow PageDialog, whose head has the title; folded a page of its own under AppPageHead. A move is
@@ -83,20 +83,20 @@ onMounted(() => {
     class="flex flex-col"
     :class="!dialog && 'pb-[calc(var(--u)*64)]'"
     :data-page-column="dialog ? undefined : ''"
-    data-slot="arrange-trackers-page"
-    data-testid="arrange-trackers-page"
+    data-slot="customise-trackers-page"
+    data-testid="customise-trackers-page"
     data-noprint
   >
-    <AppPageHead v-if="!dialog" ref="heading" title="Arrange trackers" />
+    <AppPageHead v-if="!dialog" ref="heading" title="Customise trackers" />
     <p
       class="body mt-1 mb-[calc(var(--u)*16)] text-(length:--set-text) leading-normal text-ink-secondary"
       :class="!dialog && 'folded:text-center'"
-      data-testid="arrange-trackers-lede"
+      data-testid="customise-trackers-lede"
     >
       {{
         rows.length
           ? 'Today comes first, then your trackers in this order.'
-          : 'There are no trackers to arrange.'
+          : 'There are no trackers yet.'
       }}
     </p>
     <span :id="helpId" hidden>{{ GRIP_HELP }}</span>
@@ -147,6 +147,6 @@ onMounted(() => {
       </li>
     </ol>
     <!-- A row's moves, said to a screen reader as they happen. -->
-    <p class="sr-only" aria-live="polite" data-testid="arrange-trackers-said">{{ said }}</p>
+    <p class="sr-only" aria-live="polite" data-testid="customise-trackers-said">{{ said }}</p>
   </div>
 </template>

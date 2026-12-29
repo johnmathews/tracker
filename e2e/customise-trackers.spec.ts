@@ -1,7 +1,8 @@
-// Arrange trackers (K431): the sidebar's item and R open it, a modal on a laptop and a page on a
+// Customise trackers (K431): the sidebar's item and R open it, a modal on a laptop and a page on a
 // phone. A tracker is moved by its grip, with a mouse, a finger or the keyboard; the first one
 // comes right after Today, which the app opens on (K432).
-// Each has a colour, picked from its swatches (K435).
+// Each has a colour, picked from its swatches (K435). The address it had as Arrange trackers still
+// opens it (K442).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import {
   THEMES,
@@ -13,7 +14,7 @@ import {
   settle,
 } from './support'
 
-const list = (page: Page) => page.getByTestId('arrange-trackers-page')
+const list = (page: Page) => page.getByTestId('customise-trackers-page')
 const names = (page: Page) =>
   list(page)
     .locator('[data-arrange-row]')
@@ -52,9 +53,9 @@ test.describe('a laptop', () => {
     await openApp(page)
     const before = await screens(page)
     expect(before[0]).toBe('exercise')
-    await pickInSidebar(page, 'sidebar-arrange-trackers')
-    await expect(page).toHaveURL(/#\/arrange-trackers$/)
-    const modal = page.getByRole('dialog', { name: 'Arrange trackers' })
+    await pickInSidebar(page, 'sidebar-customise-trackers')
+    await expect(page).toHaveURL(/#\/customise-trackers$/)
+    const modal = page.getByRole('dialog', { name: 'Customise trackers' })
     await expect(modal).toBeVisible()
     expect((await modal.boundingBox())!.width).toBeCloseTo(720, 0)
 
@@ -96,11 +97,11 @@ test.describe('a laptop', () => {
     await expect(grip(page, 'Strength')).toBeFocused()
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
-    await expect(page.getByTestId('arrange-trackers-said')).toHaveText(
+    await expect(page.getByTestId('customise-trackers-said')).toHaveText(
       `Strength, 2 of ${before.length}.`,
     )
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('arrange-trackers-said')).toHaveText('Strength put back.')
+    await expect(page.getByTestId('customise-trackers-said')).toHaveText('Strength put back.')
     expect(await names(page)).toEqual(before)
     await page.keyboard.press('Space')
     await page.keyboard.press('ArrowDown')
@@ -214,8 +215,8 @@ test.describe('a phone', () => {
   }) => {
     await openApp(page)
     const before = await screens(page)
-    await pickInSidebar(page, 'sidebar-arrange-trackers')
-    await expect(page.getByRole('heading', { level: 1, name: 'Arrange trackers' })).toBeFocused()
+    await pickInSidebar(page, 'sidebar-customise-trackers')
+    await expect(page.getByRole('heading', { level: 1, name: 'Customise trackers' })).toBeFocused()
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await settle(page)
     await expectNoSidewaysScroll(page)
@@ -249,7 +250,7 @@ for (const theme of THEMES) {
     }) => {
       await page.setViewportSize({ width, height })
       await openApp(page, { theme })
-      await page.goto('/#/arrange-trackers')
+      await page.goto('/#/customise-trackers')
       await grip(page, 'Strength').waitFor()
       await settle(page)
       await expectNoAxeViolations(page)

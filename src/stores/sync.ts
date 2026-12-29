@@ -1498,7 +1498,7 @@ export const useSyncStore = defineStore('sync', () => {
   /**
    * A tracker made here, sent with its own id and the week it starts in (`POST /api/trackers`).
    * Sent again, the server returns the one it holds (200). The server places it last: its position
-   * is taken here, unless Arrange trackers has put it before a tracker the server had already
+   * is taken here, unless Customise trackers has put it before a tracker the server had already
    * (K431). Anything changed since the create was queued (a name, a place, a daily target, an end)
    * is then queued as its own write.
    */

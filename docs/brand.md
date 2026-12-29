@@ -65,7 +65,7 @@ Eleven project roles each mean one thing, and nothing else may use them:
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
 | `today-<colour>` and `today-<colour>-on` | Today's highlight, when Settings › Labs › Today's highlight is one of `today-orange`, `today-pale-red`, `today-ink`, `today-violet` or `today-sand`: the fill of today's day name, its words in the `-on` token, with no line anywhere (K363), and the Labs swatch | A met day, a rest day, links, buttons, paper |
 | `recommended-<colour>` | A recommended day still to do (K415), when Settings › Labs › Recommended days is one of `recommended-violet`, `recommended-orange`, `recommended-amber`, `recommended-ink`, `recommended-blue`, `recommended-dark-green` or `recommended-light-green` (K416): the border of its empty box, at the box's own weight, and the Labs swatch | A mark, text, links, buttons, paper |
-| `tracker-<colour>` | A tracker's colour, picked on Arrange trackers (K434, K435): the line under its name in the band, Edit plan's bar and a short screen's title line, under its name on Today, and there under its name in the list, and the swatch. One of `tracker-blue`, `tracker-teal`, `tracker-violet`, `tracker-pink`, `tracker-orange`, `tracker-yellow` or `tracker-brown`; None, the default, uses none | A mark, text, links, buttons, paper |
+| `tracker-<colour>` | A tracker's colour, picked on Customise trackers (K434, K435): the line under its name in the band, Edit plan's bar and a short screen's title line, under its name on Today, and there under its name in the list, and the swatch. One of `tracker-blue`, `tracker-teal`, `tracker-violet`, `tracker-pink`, `tracker-orange`, `tracker-yellow` or `tracker-brown`; None, the default, uses none | A mark, text, links, buttons, paper |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
 The rest colours are the one colour a person picks, in Settings › Appearance › **Rest day colour**:
@@ -252,11 +252,11 @@ Components are built from the primitives in `src/components/ui/`, which follow t
 `/styleguide` route (never in production) renders them in both themes. The planner opens on a Today screen
 (K432; the TodayScreen card), then has a screen per tracker, the
 week filling each (K24–K27, K123; the PlannerScreen card). Edit plan's Add tracker opens
-New tracker (the NewTrackerPage card, K124, K322), and the sidebar's Arrange trackers
-puts them in order (the ArrangeTrackersPage card, K431). The sidebar's Delete tracker
+New tracker (the NewTrackerPage card, K124, K322), and the sidebar's Customise trackers
+puts them in order (the CustomiseTrackersPage card, K431). The sidebar's Delete tracker
 acts on the tracker on screen (Sidebar card, K316, K373). On a laptop, an activity's page, a new
 activity and New tracker open in the Dialog card's Page size, 960u wide over the scrim (K319);
-Arrange trackers opens in the narrow one, 720u. Folded they cover the screen. On an activity's page the sections sit in rows of two columns
+Customise trackers opens in the narrow one, 720u. Folded they cover the screen. On an activity's page the sections sit in rows of two columns
 (K320), and each field's label sits in a column at its left, `--label-col` wide (K321). The Kind control lists the registry's kinds:
 Strength, Cardio, Food, Mobility and Habits; main.css's `screen:`, `full:`, `folded:` and
 `short:` variants and its `--u` sizes carry that layout. The week's icons (the band's, Edit plan's
@@ -316,7 +316,7 @@ Ask is one centred column with wider answers, and Programmes uses the tracker's 
 On 2026-12-28 (K410, K411, mockup `261228-ui-scale`) Settings › Labs got Interface size, which scales
 everything but the rows and day boxes on a laptop or desktop, and Settings took the activity modal's
 sizes there.
-The same day (K431, mockup `261228-arrange-trackers`) the sidebar got Arrange trackers, where the
+The same day (K431, mockup `261228-arrange-trackers`) the sidebar got Arrange trackers (Customise trackers since K442), where the
 order of the trackers is set.
 On 2026-12-29 (K432, K433, mockup `261229-today-and-colours`) the planner got its first screen, Today:
 what is planned for today across the trackers, and what can be done any day this week, each marked
@@ -324,7 +324,9 @@ with the tracker's own DayMark. The app opens on it, and H goes to it.
 Each tracker with something there has a tile, as wide as its longest row (K439, mockup
 `261229-today-tiles`). The tiles are left uneven, as notes on a whiteboard are.
 The same day (K434, K435, mockup `261229-today-and-colours`) each tracker could have a colour, a line
-under its name, picked from the ColourSwatches on Arrange trackers.
+under its name, picked from the ColourSwatches on Customise trackers.
+The same day (K441, K442, mockup `261229-sidebar-steady`) the sidebar's Manage trackers got one height on
+every screen, and Arrange trackers became Customise trackers.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

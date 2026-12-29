@@ -63,6 +63,13 @@
   }
 }
 
+/* `short:` on every page, not only the planner's screens: the sidebar's columns (K374, K441). */
+@custom-variant low {
+  @media screen and (orientation: landscape) and (height <= 540px) {
+    @slot;
+  }
+}
+
 /*
  * The planner's sizes, which follow the screen (WeekGrid card, Filling the screen). `--u` is 1 on
  * a 1280×800 screen, held between 0.75 and 1.6; `--g`, the rows' and boxes' scale, is the same

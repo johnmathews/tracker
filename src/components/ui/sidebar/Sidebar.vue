@@ -80,7 +80,8 @@ defineSlots<{
   the top; the foot's group is pinned to the bottom over a line. On a short screen (a phone on
   its side, K374) it is 700px wide and the groups stand side by side, a column each with a line
   between, the foot's last; Close's line is the title line's,
-  8px above and below, so Close stands where Menu does (K381), and each item 44px.
+  8px above and below, so Close stands where Menu does (K381), and each item 44px. The columns are
+  `low:`, on every page (K441); Close's line is `short:`, the week's, for a page's Menu has its own.
 -->
 <template>
   <DialogRoot v-model:open="open">
@@ -117,18 +118,18 @@ defineSlots<{
         <!-- On a short screen the body's groups and the foot stand side by side, a column each,
              a line between them (K374). -->
         <div
-          class="flex min-h-0 flex-1 flex-col short:flex-row short:gap-2 short:px-[calc(var(--screen-pad-x)-12px)] short:pb-2"
+          class="flex min-h-0 flex-1 flex-col low:flex-row low:gap-2 low:px-[calc(var(--screen-pad-x)-12px)] low:pb-2"
         >
           <div
             data-slot="sidebar-body"
-            class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-[calc(var(--screen-pad-x)-12px)] pb-2 short:grid short:flex-[2] short:auto-cols-fr short:grid-flow-col short:gap-2 short:p-0 short:[&>*+*]:border-l short:[&>*+*]:border-line short:[&>*+*]:pl-2"
+            class="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-[calc(var(--screen-pad-x)-12px)] pb-2 low:grid low:flex-[2] low:auto-cols-fr low:grid-flow-col low:gap-2 low:p-0 low:[&>*+*]:border-l low:[&>*+*]:border-line low:[&>*+*]:pl-2"
           >
             <slot />
           </div>
           <div
             v-if="$slots.foot"
             data-slot="sidebar-foot"
-            class="flex-none border-t border-line px-[calc(var(--screen-pad-x)-12px)] pt-2 pb-2 short:min-h-0 short:flex-1 short:overflow-y-auto short:border-t-0 short:border-l short:p-0 short:pl-2"
+            class="flex-none border-t border-line px-[calc(var(--screen-pad-x)-12px)] pt-2 pb-2 low:min-h-0 low:flex-1 low:overflow-y-auto low:border-t-0 low:border-l low:p-0 low:pl-2"
           >
             <slot name="foot" />
           </div>

@@ -177,12 +177,10 @@ describe('Sidebar (K369, K372, K374)', () => {
   it('is a column per group on a short screen: the body a grid of columns, the foot beside it (K374)', async () => {
     await openPage()
     const el = sidebar()!
-    expect(el.className).toContain('short:w-[min(calc(100%-56px),700px)]')
-    expect(el.querySelector('[data-slot="sidebar-body"]')!.className).toContain(
-      'short:grid-flow-col',
-    )
-    expect(el.querySelector('[data-slot="sidebar-foot"]')!.className).toContain('short:border-l')
+    expect(el.className).toContain('low:w-[min(calc(100%-56px),700px)]')
+    expect(el.querySelector('[data-slot="sidebar-body"]')!.className).toContain('low:grid-flow-col')
+    expect(el.querySelector('[data-slot="sidebar-foot"]')!.className).toContain('low:border-l')
     for (const item of el.querySelectorAll('[data-slot="sidebar-item"]'))
-      expect(item.className).toContain('short:min-h-11')
+      expect(item.className).toContain('low:min-h-11')
   })
 })

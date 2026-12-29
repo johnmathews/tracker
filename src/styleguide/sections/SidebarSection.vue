@@ -4,9 +4,9 @@ import {
   CircleUserRound,
   LayersPlus,
   LibraryBig,
-  ListOrdered,
   Menu,
   MessageCircle,
+  Palette,
   Pencil,
   Plus,
   Printer,
@@ -70,7 +70,7 @@ const open = ref(false)
         ><template #icon><LayersPlus /></template>New tracker</SidebarItem
       >
       <SidebarItem keys="R" @select="open = false"
-        ><template #icon><ListOrdered /></template>Arrange trackers</SidebarItem
+        ><template #icon><Palette /></template>Customise trackers</SidebarItem
       >
       <SidebarItem keys="P" @select="open = false"
         ><template #icon><LibraryBig /></template>Programmes library</SidebarItem

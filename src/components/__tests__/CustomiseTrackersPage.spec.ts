@@ -1,12 +1,12 @@
 /**
- * Arrange trackers (K431): the trackers in the week's order, moved by their grips, by pointer and
+ * Customise trackers (K431): the trackers in the week's order, moved by their grips, by pointer and
  * by keyboard, each with a colour picked from its swatches (K435). jsdom has no layout, so each row's box is
  * given here: 80px each, one under the other from the window's top.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import ArrangeTrackersPage from '@/components/ArrangeTrackersPage.vue'
+import CustomiseTrackersPage from '@/components/CustomiseTrackersPage.vue'
 import NewTrackerPage from '@/components/NewTrackerPage.vue'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
@@ -24,7 +24,7 @@ const keys = () =>
 const saved = () => useTrackersStore().live.map((t) => t.id)
 const grip = (id: string) => wrapper.get<HTMLElement>(`[data-row="${id}"]`)
 const row = (id: string) => wrapper.get(`[data-arrange-row="${id}"]`)
-const said = () => wrapper.get('[data-testid="arrange-trackers-said"]').text()
+const said = () => wrapper.get('[data-testid="customise-trackers-said"]').text()
 /** A row's swatches, and the one chosen. */
 const swatch = (id: string, name: string) => row(id).get(`[role="radio"][aria-label="${name}"]`)
 const chosen = (id: string) =>
@@ -52,7 +52,7 @@ async function press(id: string, key: string): Promise<void> {
 }
 
 function mountPage(): void {
-  wrapper = mount(ArrangeTrackersPage, { props: { example: true }, attachTo: document.body })
+  wrapper = mount(CustomiseTrackersPage, { props: { example: true }, attachTo: document.body })
 }
 
 beforeEach(() => {
@@ -80,10 +80,10 @@ afterEach(() => {
   delete (Element.prototype as { animate?: unknown }).animate
 })
 
-describe('Arrange trackers: the list', () => {
+describe('Customise trackers: the list', () => {
   it('has the trackers in the week’s order, each with its line', () => {
     expect(keys()).toEqual(['exercise', 'cardio', 'diet'])
-    expect(wrapper.get('[data-testid="arrange-trackers-lede"]').text()).toBe(
+    expect(wrapper.get('[data-testid="customise-trackers-lede"]').text()).toBe(
       'Today comes first, then your trackers in this order.',
     )
     expect(row('exercise').text()).toMatch(/^Strength\s*Strength · /)
@@ -120,13 +120,13 @@ describe('Arrange trackers: the list', () => {
     expect(wrapper.find('[data-slot="row-grip"]').exists()).toBe(false)
     trackers.adoptTracker({ ...trackers.get('exercise')!, endWeek: '2026-10-19' })
     await flushPromises()
-    expect(wrapper.get('[data-testid="arrange-trackers-lede"]').text()).toBe(
-      'There are no trackers to arrange.',
+    expect(wrapper.get('[data-testid="customise-trackers-lede"]').text()).toBe(
+      'There are no trackers yet.',
     )
   })
 })
 
-describe('Arrange trackers: a drag', () => {
+describe('Customise trackers: a drag', () => {
   it('lifts the row, makes room, and saves on letting go', async () => {
     await pick('diet', 200)
     await drag(197)
@@ -182,7 +182,7 @@ describe('Arrange trackers: a drag', () => {
   })
 })
 
-describe('Arrange trackers: the keyboard', () => {
+describe('Customise trackers: the keyboard', () => {
   it('picks up, moves and puts down, saving then, with each step said and focus on the grip', async () => {
     grip('exercise').element.focus()
     await press('exercise', ' ')
@@ -227,7 +227,7 @@ describe('Arrange trackers: the keyboard', () => {
   })
 })
 
-describe('Arrange trackers: the colours (K435)', () => {
+describe('Customise trackers: the colours (K435)', () => {
   it('has a radio group a row, None first and chosen, named for its tracker', () => {
     const groups = wrapper.findAll('[role="radiogroup"]').map((g) => g.attributes('aria-label'))
     expect(groups).toEqual(['Colour for Strength', 'Colour for Cardio', 'Colour for Food'])

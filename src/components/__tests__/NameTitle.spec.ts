@@ -14,6 +14,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
+import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
 import { fitBandName } from '@/composables/barReveal'
 import { playEditBarMotion } from '@/lib/editBarMotion'
@@ -234,11 +235,11 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     await mountApp()
     expect((await openSidebar('line-sidebar-toggle-cardio'))[0]![0]).toBe('Cardio')
     const side = document.querySelector<HTMLElement>('[data-slot="sidebar"]')!
-    expect(side.className).toContain('short:w-[min(calc(100%-56px),700px)]')
+    expect(side.className).toContain('low:w-[min(calc(100%-56px),700px)]')
     expect(side.querySelector('[data-slot="sidebar-body"]')!.className).toContain(
-      'short:grid-flow-col',
+      'low:grid-flow-col',
     )
-    expect(side.querySelector('[data-slot="sidebar-foot"]')!.className).toContain('short:border-l')
+    expect(side.querySelector('[data-slot="sidebar-foot"]')!.className).toContain('low:border-l')
     // Edit plan from the sidebar; another line's Menu then opens it for its own tracker.
     item('sidebar-edit-plan').click()
     await flushPromises()
@@ -433,7 +434,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
       ['Strength', ['Add exercise', 'Edit plan', 'Ask', 'Progress']],
       [
         'Manage trackers',
-        ['New tracker', 'Arrange trackers', 'Programmes library', 'Delete tracker Strength'],
+        ['New tracker', 'Customise trackers', 'Programmes library', 'Delete tracker Strength'],
       ],
       ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
@@ -583,16 +584,37 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     expect(usePlannerStore().configMode).toBe(true)
   })
 
-  it('keeps Ask, at the foot, on a week with no tracker (K375)', async () => {
+  it('has a Today group with Ask in it on Today (K441)', async () => {
+    await mountApp(true)
+    showScreen(':today')
+    await flushPromises()
+    expect(await openSidebar('band')).toEqual([
+      ['Today', ['Ask']],
+      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes library']],
+      ['(You)', ['Print…', 'Settings', 'Profile']],
+    ])
+  })
+
+  it('keeps Ask in the first group on a week with no tracker, and the group’s place without it (K441)', async () => {
     await mountApp(true)
     const trackers = useTrackersStore()
     for (const id of ['exercise', 'cardio', 'diet']) trackers.endTracker(id)
     await flushPromises()
     const groups = await openSidebar('band')
     expect(groups).toEqual([
-      ['Manage trackers', ['New tracker', 'Arrange trackers', 'Programmes library']],
-      ['(You)', ['Ask', 'Print…', 'Settings', 'Profile']],
+      ['Go to', ['Ask']],
+      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes library']],
+      ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
+    expect(sidebar()!.querySelector('[data-slot="sidebar-place"]')).toBeNull()
+    await key('Escape')
+    useSessionStore().ask = false
+    await flushPromises()
+    expect((await openSidebar('band')).map(([name]) => name)).toEqual(['Manage trackers', '(You)'])
+    // The place is out of a screen reader's way.
+    const place = sidebar()!.querySelector('[data-slot="sidebar-place"]')!
+    expect(place.getAttribute('aria-hidden')).toBe('true')
+    expect(place.textContent!.trim()).toBe('')
   })
 
   it('opens by M and closes by M, but not while typing or with a modifier (K372)', async () => {

@@ -9,7 +9,7 @@ function activities(n: number): string {
 }
 
 /**
- * The line under a tracker's name where the trackers are listed (New tracker, K322; Arrange
+ * The line under a tracker's name where the trackers are listed (New tracker, K322; Customise
  * trackers, K431): its kind, then its size in the week on show ("Food · 5 activities"), or for a
  * programme's tracker where its run is ("Strength · a programme, week 3 of 12").
  */
