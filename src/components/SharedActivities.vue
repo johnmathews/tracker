@@ -46,12 +46,13 @@ const activities = computed(() =>
       >
         Recommended: {{ a.days }}
       </p>
-      <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+      <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
       <div
         v-if="a.notes"
         class="note-body max-w-[60ch] font-serif text-(length:--set-text) leading-[1.55] text-ink italic"
         v-html="a.notes"
       ></div>
+      <!-- eslint-enable vue/no-v-html -->
       <p v-else class="caption text-(length:--set-caption) leading-[1.35] text-ink-secondary">
         No notes.
       </p>

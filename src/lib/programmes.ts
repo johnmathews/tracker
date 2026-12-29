@@ -378,14 +378,6 @@ export const FIELD_WORDS: Record<Field, FieldWords> = {
   target: { set: 'Set goal', input: 'Sessions a week', noun: 'Goal' },
 }
 
-/** Steps' words for the reps field (K238): an activity counted in steps says so. */
-const STEPS_WORDS: FieldWords = { set: 'Set steps', input: 'Steps', noun: 'Steps' }
-
-/** A field's words for an activity of `measure`: steps word its reps as steps (K238). */
-export function fieldWords(field: Field, measure?: ExerciseMeasure): FieldWords {
-  return field === 'reps' && measure === 'steps' ? STEPS_WORDS : FIELD_WORDS[field]
-}
-
 /**
  * An activity's Steps or Run (K238, K239), from its document: its `measure` when it is one, else
  * none (reps, time or neither).

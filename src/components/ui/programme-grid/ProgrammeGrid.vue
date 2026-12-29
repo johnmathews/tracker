@@ -21,7 +21,7 @@ import {
   type PreviewCell,
   type ProgrammeKind,
 } from '@/lib/programmes'
-import { FOLDED } from '.'
+import { FOLDED } from '@/lib/folded'
 
 const props = defineProps<{
   /** The server's grid (spec P4): the app computes no value of its own. */

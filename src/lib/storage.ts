@@ -192,8 +192,6 @@ export type PlannerData = { plans: Plans<Exercise>; log: Log }
 
 export type DietData = { plans: Plans<Food>; log: Log }
 
-export type CardioData = { plans: Plans<Cardio>; log: Log }
-
 /**
  * How an Ask turn ended (docs/api.md §3.2): with an answer (`end_turn`, or `max_tokens` cut
  * short), or without one, keeping only its question.

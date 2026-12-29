@@ -14,6 +14,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useAskStore } from '@/stores/ask'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
+import { FOLDED } from '@/lib/folded'
 import { request } from '@/lib/api'
 import { useImportSummary } from '@/composables/importSummary'
 import {
@@ -156,9 +157,7 @@ const ids = {
  * the dialog, its tabs back in a row.
  */
 const inDialog = inject(PAGE_DIALOG, null) !== null
-const folded = useMediaQuery(
-  'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
-)
+const folded = useMediaQuery(FOLDED)
 const upright = computed(() => inDialog && !folded.value)
 /**
  * A section: on the page a row, its heading in the week's name column and its settings beside it;

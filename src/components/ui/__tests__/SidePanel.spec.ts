@@ -2,7 +2,8 @@ import { settle } from './setup'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, ref } from 'vue'
 import { mount } from '@vue/test-utils'
-import { FOLDED, SidePanel } from '@/components/ui/side-panel'
+import { SidePanel } from '@/components/ui/side-panel'
+import { FOLDED } from '@/lib/folded'
 
 const KEY = 'tracker.askHistoryOpen'
 

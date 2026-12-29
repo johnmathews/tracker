@@ -12,7 +12,7 @@ import {
 import { cn } from '@/lib/utils'
 import type { SectionLook } from '@/lib/storage'
 import { IconButton } from '@/components/ui/icon-button'
-import { FOLDED } from '@/components/ui/programme-grid'
+import { FOLDED } from '@/lib/folded'
 import { useKeyboardViewport } from '@/composables/useKeyboardViewport'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { PAGE_DIALOG, pageDialogVariants, scrimVariants, type PageDialogVariants } from '.'

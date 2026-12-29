@@ -109,11 +109,8 @@
   --position-dot-step: max(24px, calc(var(--u) * 28));
   --position-dot-target: max(24px, calc(var(--u) * 24));
   /* Edit plan's screens (W7, Q2 A): unfolded, the title line where the view has it, under a bar
-     the band's height, the arrow back on it as in the view, so the grid stays put as Edit plan
-     opens. Folded (below), 48px, the arrow back above the line, where the daily target can't
-     meet it. */
+     the band's height, so the grid stays put as Edit plan opens. Folded (below), 48px. */
   --edit-screen-top: var(--screen-gap-top);
-  --edit-arrow-top: var(--screen-gap-top);
   --grid-name-w: calc(var(--u) * 344);
   /* The WeekGrid's name column (K343): clamp(344u, the tracker's widest name line, 40% of the
      grid's width). The track fits its cells' content up to 40%, and each name cell is at least
@@ -156,10 +153,6 @@
   --name-text: var(--fs-name);
   --detail-text: var(--fs-chip);
   --fs-day: max(20px, calc(var(--u) * 27));
-  --fs-total: max(18px, calc(var(--u) * 24));
-  --fs-figure: max(18px, calc(var(--u) * 26));
-  --fs-stat: max(22px, calc(var(--u) * 28));
-  --fs-stat-words: max(20px, calc(var(--u) * 22));
   /* The week's icons (W7, mockup 261217-edit-plan-icons, Q2 A): one size for the band's edit
      toggle, + and Work, Edit plan's bar and each tracker's title line, so the icons keep the
      grid's scale in the view and in Edit plan. 30px icons in 48px targets on a 1280 × 800 laptop,
@@ -212,7 +205,6 @@
   /* Folded, the band's "View current week" is a link under the title (K235): 15px on a 24px line,
      so the band grows 28px on another week. */
   --band-link-h: 24px;
-  --band-link-text: 15px;
   /* Settings › Labs › Tracker name as the title (K350, mockup 261219-name-title): the band is one
      line, the title's height, the name 14u after + and "View current week" 16u after the name, a
      quiet link at 17u. Edit plan's actions in three groups, 32u apart, never under 24px (K351). */
@@ -546,17 +538,12 @@
     --position-dot-line: 1.5px;
     --position-dot-step: 16px;
     --edit-screen-top: 48px;
-    --edit-arrow-top: 2px;
     --fs-title: calc(var(--n) * 30);
     --page-name: calc(var(--n) * 18);
     --fs-section: calc(var(--n) * 24);
     --fs-name: calc(var(--n) * 20);
     --fs-chip: calc(var(--n) * 18);
     --fs-day: calc(var(--n) * 20);
-    --fs-total: calc(var(--n) * 18);
-    --fs-figure: calc(var(--n) * 20);
-    --fs-stat: calc(var(--n) * 20);
-    --fs-stat-words: calc(var(--n) * 18);
     /* A phone's icons by the week: 26px in 44px targets (W7, Q2). */
     --week-ib: 44px;
     --week-ib-icon: 26px;
@@ -2312,10 +2299,6 @@ table[data-slide-copy] > tbody > tr > th {
     --fs-name: 20px;
     --fs-chip: 18px;
     --fs-day: 20px;
-    --fs-total: 20px;
-    --fs-figure: 20px;
-    --fs-stat: 22px;
-    --fs-stat-words: 20px;
   }
 
   body {

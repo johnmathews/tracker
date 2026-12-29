@@ -104,7 +104,7 @@ const ANSWER = [
           {{ turn.read }}
         </p>
         <AnswerProgress v-if="waiting(turn)" :label="progressLabel" />
-        <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+        <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
         <div
           v-else-if="turn.answer !== ''"
           data-slot="transcript-answer"
@@ -112,6 +112,7 @@ const ANSWER = [
           :class="ANSWER"
           v-html="html(turn)"
         ></div>
+        <!-- eslint-enable vue/no-v-html -->
         <InlineMessage
           v-if="turn.message && (turn.state === 'stopped' || turn.state === 'error')"
           :tone="turn.state === 'error' ? 'error' : 'info'"

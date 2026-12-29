@@ -178,13 +178,10 @@ describe('the planner’s screens (K24–K27)', () => {
       expect(section.classes()).toContain('edit:min-h-[calc(100dvh-var(--bar-height,0px))]')
       expect(section.classes()).not.toContain('edit:justify-center')
     }
-    // The way on shows in Edit plan, and keeps to the screen's foot (K114); the way back is for a
-    // short screen's line only (K374).
+    // The way on shows in Edit plan, and keeps to the screen's foot (K114).
     for (const id of ['to-cardio', 'to-diet']) {
       expect(wrapper.get(`[data-testid="${id}"]`).classes()).toContain('edit:inline-flex')
     }
-    for (const id of ['back-to-exercise', 'back-to-cardio'])
-      expect(wrapper.find(`[data-testid="${id}"]`).exists()).toBe(false)
     const wayOn = wrapper.get('[data-testid="to-cardio"]').element.parentElement!
     expect(wayOn.className).toContain('edit:mt-auto')
     // Add and Delete tracker are the sidebar's (K369): none at a title line's end, none beside the
@@ -964,7 +961,7 @@ describe('the planner’s screens (K24–K27)', () => {
   })
 
   it('sprints between the screens from the arrows, named for where they go (K42)', async () => {
-    // The way back is on a short screen's lines only (K374); reduced motion keeps the sprint plain.
+    // Reduced motion keeps the sprint plain.
     stubShort(['reduce'])
     mountApp()
     const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
@@ -980,8 +977,6 @@ describe('the planner’s screens (K24–K27)', () => {
     const arrows: [testid: string, label: string, to: number][] = [
       ['to-cardio', 'Go to Cardio', 800],
       ['to-diet', 'Go to Food', 1600],
-      ['back-to-cardio', 'Back to Cardio', 800],
-      ['back-to-exercise', 'Back to Strength', 0],
     ]
     for (const [testid, label, to] of arrows) {
       const arrow = wrapper.get(`[data-testid="${testid}"]`)

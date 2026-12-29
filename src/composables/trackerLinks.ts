@@ -23,8 +23,6 @@ export type WorkLink = { href: string; label: string; name: string }
  *   tracker, which has no amounts.
  * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104); none for a
  *   programme tracker, whose items change through its own controls (spec §9.5).
- * - `addName`: Add's short name, "Add" (K368), which its Tooltip and Names under the icons show
- *   (K336); there whenever `addLabel` is, which starts with it.
  * - `addWords`: the kind's words, "Add exercise", which start `addLabel` and an empty tracker's
  *   Add says (K338).
  * - `work.name`: "Work", or "Programme" on a programme's tracker ("…Open the programme").
@@ -34,7 +32,6 @@ export type WorkLink = { href: string; label: string; name: string }
 export function useTrackerLinks(id: () => string | null): {
   work: ComputedRef<WorkLink | null>
   addLabel: ComputedRef<string | null>
-  addName: ComputedRef<string | null>
   addWords: ComputedRef<string | null>
   add: () => void
 } {
@@ -80,7 +77,6 @@ export function useTrackerLinks(id: () => string | null): {
     if (!t || summary.value || trackers.isProgramme(t.id)) return null
     return TRACKER_TYPES[t.kind].addLabel
   })
-  const addName = computed(() => (addWords.value === null ? null : 'Add'))
   const addLabel = computed(() =>
     addWords.value === null ? null : `${addWords.value} to ${tracker.value!.name}`,
   )
@@ -91,5 +87,5 @@ export function useTrackerLinks(id: () => string | null): {
     if (at !== null) location.hash = newItemHref(at)
   }
 
-  return { work, addLabel, addName, addWords, add }
+  return { work, addLabel, addWords, add }
 }

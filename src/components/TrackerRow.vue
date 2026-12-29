@@ -299,12 +299,13 @@ const off = (i: number): boolean => props.planned?.[i] === false
                   ></span>
                 </button>
               </template>
-              <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+              <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
               <div
                 class="note-body font-serif text-ink italic"
                 data-testid="item-hidden-note-body"
                 v-html="hiddenNoteHtml"
               ></div>
+              <!-- eslint-enable vue/no-v-html -->
               <p class="caption mt-2 text-ink-secondary">
                 Hidden in the week. Show it again on its page.
               </p>
@@ -314,20 +315,22 @@ const off = (i: number): boolean => props.planned?.[i] === false
                no width in the name column's measure (K343), however long. -->
           <Popover v-if="note" :title="item.name" align="start">
             <template #trigger>
-              <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+              <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
               <button
                 type="button"
                 class="note-line block max-w-full min-w-0 cursor-pointer truncate text-left font-serif text-(length:--detail-text) leading-snug text-ink-secondary italic hover:text-ink screen:h-(--row-note-lh) screen:leading-(--row-note-lh) screen:[contain:inline-size] short:hidden"
                 data-testid="item-note"
                 v-html="noteLine"
               ></button>
+              <!-- eslint-enable vue/no-v-html -->
             </template>
-            <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
+            <!-- eslint-disable vue/no-v-html -- markdown-it with raw HTML off (lib/markdown) -->
             <div
               class="note-body font-serif text-ink italic"
               data-testid="item-note-body"
               v-html="noteHtml"
             ></div>
+            <!-- eslint-enable vue/no-v-html -->
           </Popover>
         </div>
         <!-- The grip (K276): in front of the name, its dots on the page's margin and the name in by

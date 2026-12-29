@@ -151,7 +151,6 @@ async function deleteHere(from: HTMLElement | null, focusAfter: boolean): Promis
   await deleteTracker(tracker, from, () => {
     if (near !== null && trackers.shown.some((t) => t.id === near)) {
       restOnTracker(near)
-      show(near)
     }
     return focusAfter ? sidebarToggle() : null
   })

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
-import { FOLDED } from '@/components/ui/side-panel'
+import { FOLDED } from '@/lib/folded'
 import { TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { MAX_TRACKER_NAME, trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
@@ -12,7 +12,8 @@ import { InlineMessage } from '@/components/ui/inline-message'
 import { IconButton } from '@/components/ui/icon-button'
 import { TitleField } from '@/components/ui/title-field'
 import { Tooltip, TooltipGroup } from '@/components/ui/tooltip'
-import { BAR_ID, barDown, fitBandName, useBarEscape } from '@/composables/barReveal'
+import { fitBandName } from '@/composables/bandName'
+import { BAR_ID, barDown, useBarEscape } from '@/composables/barReveal'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useFullscreen } from '@/composables/fullscreen'
 import { screenInView } from '@/composables/screenSprint'
@@ -260,15 +261,6 @@ watch(
   { flush: 'post' },
 )
 watch([nameDraft, () => store.otherWeek, named], fitName, { flush: 'post' })
-defineExpose({
-  /**
-   * Names tracker `id` as the one on show, where App has just rested the page on its screen, so
-   * Edit plan's line names it before the scroll event says so (back from the new tracker page,
-   * K124).
-   */
-  show,
-})
-
 /** The skip link's address: the first screen, Today (K432) or the first tracker (K123). */
 const firstHeading = computed(() => {
   const first = trackers.screenIds[0]

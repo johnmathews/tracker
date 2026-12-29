@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  FIELD_WORDS,
   activityKey,
   activityMeasure,
   activityOptions,
@@ -14,7 +13,6 @@ import {
   dayText,
   emptyForm,
   failureText,
-  fieldWords,
   fieldsOf,
   goalText,
   increaseOf,
@@ -130,14 +128,7 @@ describe('values as the cells write them (spec P4: the server computes, the app 
     expect(valueText('reps', 8)).toBe('8 reps')
   })
 
-  it('names the reps field Steps for an activity in steps (K238)', () => {
-    expect(fieldWords('reps', 'steps')).toEqual({
-      set: 'Set steps',
-      input: 'Steps',
-      noun: 'Steps',
-    })
-    expect(fieldWords('reps')).toBe(FIELD_WORDS.reps)
-    expect(fieldWords('weight', 'steps')).toBe(FIELD_WORDS.weight)
+  it('reads an activity’s Steps or Run from its document (K238, K239)', () => {
     expect(activityMeasure({ key: 'rn', name: 'Run', measure: 'run' })).toBe('run')
     expect(activityMeasure({ key: 'wl', name: 'Lunges', measure: 'steps' })).toBe('steps')
     expect(activityMeasure({ key: 'sq', name: 'Squat', measure: 'laps' })).toBeUndefined()

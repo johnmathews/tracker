@@ -12,13 +12,13 @@ import { currentTracker, followCurrent, showTracker } from '@/composables/screen
  * the one it would move on to, once it has gone far enough to (K356). Where no screen is
  * laid out yet, the first screen (Today while it shows), or the one already named while it is still
  * in the week. The
- * week band's name, Add and Work (W2) and Edit plan's bar's Add and Delete tracker (K316) act on
+ * week band's and Edit plan's line's name, and the sidebar's items for a tracker (K373), act on
  * it. Every caller shares it.
  *
  * On the Today screen (K432) no tracker is on show: `onShow` is null, and `screen` is Today's id.
  *
- * `show(id)` names it at once, where the app has just rested the page on its screen, before the
- * scroll event says so (focus coming back to the band's or the bar's Add, K104, K302).
+ * `show(id)` names it at once, before the scroll event says so (the short screen's D, K383).
+ * `restOnTracker` does it by itself.
  */
 export function useTrackerOnShow(): {
   onShow: Readonly<Ref<string | null>>

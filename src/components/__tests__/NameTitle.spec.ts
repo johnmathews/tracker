@@ -16,7 +16,7 @@ import App from '@/App.vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
-import { fitBandName } from '@/composables/barReveal'
+import { fitBandName } from '@/composables/bandName'
 import { playEditBarMotion } from '@/lib/editBarMotion'
 import { showScreen, startOnTracker } from '@/lib/__tests__/showScreen'
 import { typeTitle } from '@/components/ui/__tests__/notesKit'
@@ -206,7 +206,6 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     const line = () => wrapper.get('section[data-tracker="cardio"] [data-slot="section-header"]')
     expect(line().classes()).toEqual(expect.arrayContaining(['full:sr-only', 'edit:sr-only']))
     expect(line().get('h2').text()).toBe('Cardio')
-    expect(has('back-to-exercise')).toBe(false)
     await editPlan()
     expect(line().find('[data-slot="title-field"]').exists()).toBe(false)
     expect(line().get('h2').text()).toBe('Cardio')
@@ -243,7 +242,6 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     expect(bar().attributes('data-name-title')).toBeUndefined()
     const line = () => wrapper.get('section[data-tracker="cardio"] [data-slot="section-header"]')
     expect(line().classes()).not.toContain('full:sr-only')
-    expect(has('back-to-exercise')).toBe(true)
     // Menu alone at the line's start, for this tracker; no gear, +, Work or More.
     const menu = line().get('[data-testid="line-sidebar-toggle-cardio"]')
     expect(menu.attributes('data-place')).toBe('line')

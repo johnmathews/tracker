@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useElementSize, useMediaQuery } from '@vueuse/core'
-import { FOLDED } from '@/components/ui/programme-grid'
+import { FOLDED } from '@/lib/folded'
 import type { ActivityChart, ChartWeek } from './chart'
 
 const props = defineProps<{

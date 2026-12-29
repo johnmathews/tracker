@@ -12,7 +12,7 @@ import {
 } from 'vue'
 import { mount } from '@vue/test-utils'
 import { PAGE_DIALOG, PageDialog, pageDialogVariants, scrimVariants } from '@/components/ui/dialog'
-import { FOLDED } from '@/components/ui/programme-grid'
+import { FOLDED } from '@/lib/folded'
 
 /** Content that teleports a button into the foot, as ItemPage and NewTrackerPage do. */
 const Content = defineComponent({

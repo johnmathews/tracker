@@ -7,7 +7,6 @@ import {
   provide,
   ref,
   shallowRef,
-  useTemplateRef,
   watch,
   watchEffect,
 } from 'vue'
@@ -56,6 +55,7 @@ import {
   useScreenSprint,
 } from '@/composables/screenSprint'
 import { closeDialog, dialogForKey, dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
+import { FOLDED } from '@/lib/folded'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
@@ -107,7 +107,7 @@ import ItemPage from '@/components/ItemPage.vue'
 import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
-import { EMPTY_ADD, TODAY_SCREEN, addIn, screenHeadingId } from '@/lib/screens'
+import { EMPTY_ADD, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()
@@ -209,9 +209,7 @@ let homeward = false
  * Folded (a phone, an iPad held upright; main.css's `folded:`): New tracker, Customise trackers,
  * Settings and Profile are pages there, and modals elsewhere (K322, K339, K431).
  */
-const folded = useMediaQuery(
-  'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
-)
+const folded = useMediaQuery(FOLDED)
 /** Settings or Profile, when an address opens it in the PageDialog: on a laptop only (K339). */
 function pageSheetFor(hash: string): 'settings' | 'profile' | null {
   if (folded.value) return null
@@ -460,10 +458,8 @@ function clearSheet(): void {
 // PageDialog's own return is sheetClosed's.
 /** A tracker's Add button on the week, found by its section's heading (TrackerSection). */
 function addButton(id: string): HTMLElement | null {
-  return addIn(document.querySelector(`[aria-labelledby="${screenHeadingId(id)}"]`))
+  return document.querySelector(`[aria-labelledby="${screenHeadingId(id)}"] ${EMPTY_ADD}`)
 }
-const weekHeader = useTemplateRef<InstanceType<typeof WeekHeader>>('weekHeader')
-const navbar = useTemplateRef<InstanceType<typeof AppNavbar>>('navbar')
 /**
  * Menu for tracker `id`, or Today (K432), focus's place back from a page the sidebar opened: the
  * page rests on its screen and the band, or Edit plan's line, names it, so Menu is that tracker's. On a
@@ -482,8 +478,6 @@ async function menuFor(id: string | null): Promise<HTMLElement | null> {
   }
   if (id !== null && (screens.value || editScreens.value)) {
     restOnTracker(id)
-    weekHeader.value?.show(id)
-    navbar.value?.show(id)
     await nextTick()
   }
   return document.querySelector<HTMLElement>(
@@ -1197,7 +1191,7 @@ onBeforeUnmount(() => {
            (PlannerScreen card). -->
       <template v-else-if="sync.loaded">
         <!-- The week, the page's title: fixed above the screens as they move under it (K88). -->
-        <WeekHeader ref="weekHeader" />
+        <WeekHeader />
         <!-- Today first, while the days on show include it (K432). -->
         <TodayScreen v-if="trackers.todayShows" :next="trackers.shown[0]!">
           <PlannerMessages />

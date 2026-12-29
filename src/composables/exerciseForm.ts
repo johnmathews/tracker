@@ -10,11 +10,6 @@ function clean(ev: Event, fn: (text: string) => string): string {
   return input.value
 }
 
-/** Digits only. */
-export function digitsOnly(text: string): string {
-  return text.replace(/\D/g, '')
-}
-
 /**
  * A whole number's field as typed: digits, and a point or comma kept so "2.5" never turns into
  * "25" unseen; `wholeNumberError` then says to enter a whole number (K269). Letters and other

@@ -30,20 +30,5 @@ export function screenHeadingId(id: string): string {
  */
 export const SCREEN_GRID = 'full:min-h-0 full:flex-1 edit:min-h-0 edit:flex-1 folded:flex-none'
 
-/** An empty tracker's Add in its grid (K338); also a `data-add`, so Add's focus returns to it. */
+/** An empty tracker's Add in its grid (K338); any other tracker's Add is in the sidebar. */
 export const EMPTY_ADD = '[data-slot="empty-add"]'
-
-/**
- * A tracker's Add button inside `root` (`data-add`, K104, K109): the one on show, since a short
- * screen's Edit plan swaps the worded Add for an icon (K284); where none is drawn yet, the worded
- * one.
- */
-export function addIn(root: ParentNode | null | undefined): HTMLElement | null {
-  const adds = [...(root?.querySelectorAll<HTMLElement>('[data-add]') ?? [])]
-  return (
-    adds.find((el) => el.getClientRects().length > 0) ??
-    adds.find((el) => el.dataset.slot !== 'section-add') ??
-    adds[0] ??
-    null
-  )
-}

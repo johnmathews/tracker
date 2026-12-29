@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
-import { Check, ChevronDown, ChevronUp } from '@lucide/vue'
+import { Check, ChevronDown } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -20,7 +20,7 @@ import { useDayMarks } from '@/composables/dayMarks'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTightList } from '@/composables/tightList'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { FOLDED } from '@/components/ui/side-panel'
+import { FOLDED } from '@/lib/folded'
 import { dayText, reasonText, weekOf } from '@/lib/programmes'
 import type { Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -413,18 +413,6 @@ function onNameBlur(): void {
       class="pointer-events-none absolute top-0 left-0 size-px"
     />
     <slot />
-    <!-- The way back (PlannerScreen card, K42): on the title's line just under the fixed week,
-         sprinting to the top of the tracker before. In Edit plan in the same place (W7), so the
-         title and the grid stay put as it opens; folded, above the line (--edit-arrow-top). -->
-    <IconButton
-      v-if="prev && !lineGoes"
-      :label="`Back to ${prev.name}`"
-      class="absolute top-(--screen-gap-top) left-1/2 hidden -translate-x-1/2 text-ink-secondary hover:text-ink full:inline-flex edit:top-(--edit-arrow-top) edit:inline-flex short:hidden"
-      data-noprint
-      :data-testid="`back-to-${prev.id}`"
-      @click="sprintToScreen(headingId(prev))"
-      ><ChevronUp :size="24"
-    /></IconButton>
     <!-- The heading and its grid: after the first screen, kept on one page on paper (F20). -->
     <div
       class="full:flex full:min-h-0 full:flex-1 full:flex-col edit:flex edit:min-h-0 edit:flex-1 edit:flex-col folded:flex-none"

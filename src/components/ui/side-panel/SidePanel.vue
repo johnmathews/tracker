@@ -14,7 +14,7 @@ import { readKey, writeKey } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { scrimVariants } from '@/components/ui/dialog'
 import { IconButton } from '@/components/ui/icon-button'
-import { FOLDED } from '.'
+import { FOLDED } from '@/lib/folded'
 
 const props = withDefaults(
   defineProps<{

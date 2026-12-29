@@ -494,7 +494,7 @@ describe('TrackerSection: the week (K123)', () => {
 })
 
 describe('TrackerSection: four trackers', () => {
-  it('goes from each tracker to the next, named for where the arrow goes, and back with the line (K42)', () => {
+  it('goes from each tracker to the next, named for where the arrow goes (K42)', () => {
     mountApp(withFour())
     expect(headings()).toEqual(['Strength', 'Cardio', 'Food', 'Upper body'])
     const screens = () => wrapper.findAll(TRACKER_SCREENS)
@@ -504,13 +504,14 @@ describe('TrackerSection: four trackers', () => {
           .findAll('button[aria-label^="Go to"], button[aria-label^="Back to"]')
           .map((b) => [b.attributes('data-testid'), b.attributes('aria-label')]),
       )
-    // The arrow back goes with the title line (K350): the screen's top is the day names.
-    expect(arrows()).toEqual([
+    const onward = [
       [['to-cardio', 'Go to Cardio']],
       [['to-diet', 'Go to Food']],
       [['to-xup', 'Go to Upper body']],
       [],
-    ])
+    ]
+    // Nothing goes back up: the screen's top is the day names (K350).
+    expect(arrows()).toEqual(onward)
     // Each tracker after the first starts a page of its own on paper (K97).
     expect(screens().map((s) => s.classes().includes('print:break-before-page'))).toEqual([
       false,
@@ -518,22 +519,11 @@ describe('TrackerSection: four trackers', () => {
       true,
       true,
     ])
-    // A short screen keeps the line, and the arrow back on it.
+    // Nor on a short screen, which keeps the title line.
     wrapper.unmount()
     screenIs(SHORT)
     mountApp(withFour())
-    expect(arrows()).toEqual([
-      [['to-cardio', 'Go to Cardio']],
-      [
-        ['back-to-exercise', 'Back to Strength'],
-        ['to-diet', 'Go to Food'],
-      ],
-      [
-        ['back-to-cardio', 'Back to Cardio'],
-        ['to-xup', 'Go to Upper body'],
-      ],
-      [['back-to-diet', 'Back to Food']],
-    ])
+    expect(arrows()).toEqual(onward)
   })
 
   // A test for each, and the daily target apart: the four pages in one took 5s on a slow runner.

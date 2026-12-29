@@ -103,9 +103,6 @@ export type NewItem = {
   distance?: number
 }
 
-/** What the exercise form gives (src/composables/exerciseForm.ts). */
-export type NewExercise = NewItem & { reps: number; perSide: boolean }
-
 /** What the cardio form gives: a name, a time and a distance, and a goal. */
 export type NewCardio = Pick<NewItem, 'name' | 'duration' | 'distance' | 'target'>
 

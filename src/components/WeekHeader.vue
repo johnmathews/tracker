@@ -9,7 +9,7 @@ import { trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
 import { PositionDots } from '@/components/ui/position-dots'
 import { TooltipGroup } from '@/components/ui/tooltip'
-import { fitBandName } from '@/composables/barReveal'
+import { fitBandName } from '@/composables/bandName'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
@@ -24,7 +24,7 @@ const under = computed(() => y.value > 0)
 const showButton = computed(() => store.otherWeek && !store.configMode)
 
 /** The screen on show (K115), a tracker's or Today's (K432), whose name is the band's title. */
-const { screen, show } = useTrackerOnShow()
+const { screen } = useTrackerOnShow()
 /**
  * Names under the icons (Settings › Labs, K336): Menu shows its name under it. Off, it is an icon
  * alone, its name in a Tooltip.
@@ -145,15 +145,6 @@ function keepPlace(): void {
 }
 
 const bandEl = useTemplateRef<HTMLElement>('bandEl')
-
-defineExpose({
-  /**
-   * Names tracker `id` as the one on show, where App has just rested the page on its screen, so
-   * the band names it before the scroll event says so (focus back from the new item page and the
-   * Work page, K104, K291).
-   */
-  show,
-})
 </script>
 
 <!--

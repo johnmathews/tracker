@@ -11,16 +11,14 @@ beforeEach(() => {
 })
 
 describe('useTrackerLinks: the short names (K336)', () => {
-  it('names Add “Add” (K368) and Work “Work”, each held in its accessible name, which keeps the kind’s words', () => {
+  it('names Work “Work”, held in its accessible name, and Add by the kind’s words', () => {
     const trackers = useTrackersStore()
     const id = trackers.createTracker({ name: 'Strength', kind: 'strength' })!
     const links = useTrackerLinks(() => id)
-    expect(links.addName.value).toBe('Add')
     expect(links.addWords.value).toBe('Add exercise')
     expect(links.addLabel.value).toBe('Add exercise to Strength')
     expect(links.work.value).toMatchObject({ label: 'Work for Strength', name: 'Work' })
     const cardio = trackers.createTracker({ name: 'Runs', kind: 'cardio' })!
-    expect(useTrackerLinks(() => cardio).addName.value).toBe('Add')
     expect(useTrackerLinks(() => cardio).addWords.value).toBe('Add cardio')
     expect(useTrackerLinks(() => cardio).addLabel.value).toBe('Add cardio to Runs')
   })
@@ -35,12 +33,12 @@ describe('useTrackerLinks: the short names (K336)', () => {
     expect(work).toMatchObject({ label: 'Week 3 of 12. Open the programme', name: 'Programme' })
     // WCAG label in name: the shown words sit inside the accessible name.
     expect(work.label.toLowerCase()).toContain(work.name.toLowerCase())
-    expect([links.addName.value, links.addLabel.value]).toEqual([null, null])
+    expect([links.addWords.value, links.addLabel.value]).toEqual([null, null])
   })
 
   it('has neither with no tracker on show', () => {
     const links = useTrackerLinks(() => null)
-    expect([links.work.value, links.addName.value, links.addLabel.value]).toEqual([
+    expect([links.work.value, links.addWords.value, links.addLabel.value]).toEqual([
       null,
       null,
       null,

@@ -250,7 +250,7 @@ const onArrangeFocusout = (e: FocusEvent) => props.arrange && arranger.onFocusou
  * (after `focus()` returns), the page rests on its screen where it must (`keepInView`). A press
  * leaves the page where it is: the pressed element is already in sight.
  */
-function onFocusin(e: FocusEvent): void {
+function keepFocusInSight(e: FocusEvent): void {
   const el = e.target
   if (!(el instanceof HTMLElement)) return
   queueMicrotask(() => {
@@ -261,13 +261,13 @@ onMounted(() => {
   table.value?.addEventListener('pointerdown', onArrangePress, { capture: true })
   table.value?.addEventListener('keydown', onArrangeKey)
   table.value?.addEventListener('focusout', onArrangeFocusout)
-  table.value?.addEventListener('focusin', onFocusin)
+  table.value?.addEventListener('focusin', keepFocusInSight)
 })
 onBeforeUnmount(() => {
   table.value?.removeEventListener('pointerdown', onArrangePress, { capture: true })
   table.value?.removeEventListener('keydown', onArrangeKey)
   table.value?.removeEventListener('focusout', onArrangeFocusout)
-  table.value?.removeEventListener('focusin', onFocusin)
+  table.value?.removeEventListener('focusin', keepFocusInSight)
 })
 // A row carried, by key or pointer, is put back unsaved when the plan it was taken from goes:
 // Edit plan closed, another week on show, or the week's items changed from outside (a sync). Its
@@ -614,11 +614,11 @@ function onTouchEnd(): void {
   fingerSideways = false
   slide()
 }
-function onFocusIn(e: FocusEvent): void {
+function onHeadFocus(e: FocusEvent): void {
   const el = e.target as Element | null
   headFocus.value = Boolean(el?.closest('thead') && showsRing(el))
 }
-function onFocusOut(e: FocusEvent): void {
+function onHeadBlur(e: FocusEvent): void {
   const to = e.relatedTarget as Element | null
   headFocus.value = Boolean(to?.closest('thead') && table.value?.contains(to) && showsRing(to))
 }
@@ -835,8 +835,8 @@ watch(
       @touchmove.passive="onTouchMove"
       @touchend.passive="onTouchEnd"
       @touchcancel.passive="onTouchEnd"
-      @focusin="onFocusIn"
-      @focusout="onFocusOut"
+      @focusin="onHeadFocus"
+      @focusout="onHeadBlur"
     >
       <!-- Paper's column widths; on screen the grid's template sets them, and a colgroup would be
          a grid item. -->

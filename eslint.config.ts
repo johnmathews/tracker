@@ -43,6 +43,8 @@ export default defineConfigWithVueTs(
         'error',
         { element: 'style', message: 'No <style> blocks: use Tailwind classes on the roles.' },
       ],
+      // HTML goes in only through lib/markdown, which keeps raw HTML as text: each use says so.
+      'vue/no-v-html': 'error',
     },
   },
 
@@ -99,6 +101,18 @@ export default defineConfigWithVueTs(
               pattern: `^(?:.*:)?${COLOUR_UTILITY}-\\[(?:color:)?var\\(.*$`,
               message:
                 'Colour from a raw variable "$0": use the role utility (bg-canvas, text-pen, …).',
+            },
+            {
+              // bg-(--canvas), the short form of the same. A size says so, text-(length:--fs-title),
+              // and one with a role to fall back on is a ground its page may set.
+              pattern: `^(?:.*:)?${COLOUR_UTILITY}-\\((?:color:)?--[\\w-]+\\).*$`,
+              message:
+                'Colour from a raw variable "$0": use the role utility (bg-canvas, text-pen, …).',
+            },
+            {
+              // text-[red], bg-[rebeccapurple]: a colour by name.
+              pattern: `^(?:.*:)?${COLOUR_UTILITY}-\\[(?:color:)?[a-z]+\\](?:/.*)?$`,
+              message: 'Arbitrary colour "$0": use a role (bg-canvas, text-ink-secondary, …).',
             },
           ],
         },
