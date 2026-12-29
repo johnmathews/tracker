@@ -134,7 +134,7 @@ share `useNoteDraft` (`src/composables/noteDraft.ts`:
 a draft saved when typing pauses for 600 ms or the box loses focus, editable only once the note is
 known).
 
-Four files that held several jobs are split by job (moving code only); each keeps its page's name:
+The large files that held several jobs are split by job (moving code only); each keeps its name:
 
 - **`App.vue`** picks the screen. `src/composables/` holds the rest: `linkScreens.ts` (the screens a
   link opens), `accountLook.ts` (the account's look on `<html>`), `staysOnShow.ts` (the tracker on
@@ -147,6 +147,11 @@ Four files that held several jobs are split by job (moving code only); each keep
 - **`ProgrammesPage.vue`** holds the tabs and the library's rows. `src/components/programmes/` holds
   StartProgramme (with `programmeStart.ts`) and AddProgramme (with `programmeAdd.ts`).
   `referenceLibrary.ts` is the shared library and `programmeLanding.ts` a new row coming into sight.
+- **`src/stores/sync.ts`** sends, reads and settles conflicts. `src/lib/` holds what it stands on:
+  `syncFormat.ts` (what is kept on the device, by version), `syncOps.ts` (the changes to send, and
+  finding them), `outbox.ts` (`createOutbox`, the queue in storage), `syncUpgrade.ts` (older versions'
+  caches and queues moved to today's) and `syncNotices.ts` (what it says when a change isn't kept).
+  `src/stores/syncSettings.ts` picks the settings to send.
 
 What several screens share has one home:
 
@@ -840,7 +845,7 @@ The names went to `-v5` on 2026-11-09 with Cardio (K90). A `-v5` cache holds a t
 `cardio`, whose items keep a `duration` and a `distance`. A tab still open on older code would
 write the cache back without it, and drop queued cardio writes from the shared outbox, since it
 doesn't know the section. A `-v4` cache and outbox already hold item details, so they move as they
-are: nothing is lifted and no details write is queued (`WITH_DETAILS` in `src/stores/sync.ts`).
+are: nothing is lifted and no details write is queued (`SINCE.details` in `src/lib/syncFormat.ts`).
 A cache from before Cardio reads as no cardio.
 
 The names went to `-v6` on 2026-11-14, when trackers became the account's own (K123). A `-v6`
@@ -910,7 +915,7 @@ outbox move as they are. Every plan write says each food's and habit's measure, 
 the API reads an item with no `measure` as an older tab's and keeps the saved one. A plan write moved
 from an older outbox is marked `keepMeasure` and goes without it, for the same reason.
 
-**The next rename.** `VERSION` in `src/stores/sync.ts` is the one number to raise: the prefixes, and the
+**The next rename.** `VERSION` in `src/lib/syncFormat.ts` is the one number to raise: the prefixes, and the
 older names to move from, come from it. `SINCE` in the same file says which version each change of shape
 came in, so a change that an older cache must be converted for adds its own line there.
 `syncNewestOld.spec.ts` moves edits made offline under the version before, whatever it is.

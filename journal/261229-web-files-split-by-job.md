@@ -16,10 +16,12 @@
 
 ## 2. Files split, moving code only
 
-- `ItemPage.vue`, `App.vue`, `SettingsPage.vue`, `ProgrammesPage.vue` and `screenSprint.ts`.
+- `ItemPage.vue`, `App.vue`, `SettingsPage.vue`, `ProgrammesPage.vue`, `screenSprint.ts` and
+  `src/stores/sync.ts`.
   [architecture.md](../docs/architecture.md) §1 says where each part went.
 - `SettingsPage.vue` keeps the import's state itself, so an import waiting for its answer is still
   there after a look at another tab.
 - `screenSprint.ts` still exports the names it did, so its tests pass unchanged. `useScreenSprint`
   itself stays one long function: its handlers share about forty variables.
-- `src/stores/sync.ts` waits for the change to how settings are saved, which touches the same lines.
+- `src/stores/sync.ts` went last, after the change to how settings are saved. The store keeps sending,
+  reading and conflicts, which share the revisions they compare.
