@@ -15,9 +15,9 @@ import {
   removeKey,
   writeKey,
   type DetailsMap,
-  type KnownSettings,
   OPEN_GROUPS_KEY,
 } from '@/lib/storage'
+import type { KnownSettings } from '@/lib/accountSettings'
 import { normalisePlanDays, withPlanDays, type Plans } from '@/lib/plans'
 import { sameDetails } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'

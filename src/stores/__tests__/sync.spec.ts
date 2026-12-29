@@ -32,7 +32,8 @@ import {
   defaultExercises,
 } from '@/lib/storage'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
-import type { DetailsMap, Log, PortableSettings } from '@/lib/storage'
+import type { DetailsMap, Log } from '@/lib/storage'
+import type { PortableSettings } from '@/lib/accountSettings'
 import type { Plans } from '@/lib/plans'
 import type { TrackerTypeId } from '@/lib/trackerTypes'
 import type { TrackerInfo } from '@/lib/trackers'

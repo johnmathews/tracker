@@ -8,9 +8,9 @@ import {
   type DetailsMap,
   type Log,
   type Mark,
-  type PortableSettings,
   type Rest,
 } from '@/lib/storage'
+import type { PortableSettings } from '@/lib/accountSettings'
 import { detailsSource, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import { fingerprint } from '@/lib/fingerprint'
 import { isTrackerId, type TrackerInfo } from '@/lib/trackers'

@@ -93,7 +93,7 @@ import { useSessionStore } from '@/stores/session'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
 import { EMPTY_ADD, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
-import { SCROLLING_CLICKS, scrollingOf } from '@/lib/storage'
+import { SCROLLING_CLICKS, scrollingOf } from '@/lib/accountSettings'
 
 const store = usePlannerStore()
 const trackers = useTrackersStore()

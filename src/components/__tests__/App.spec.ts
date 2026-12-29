@@ -17,8 +17,8 @@ import {
   markKind,
   type DetailsByItem,
   type Log,
-  type PortableSettings,
 } from '@/lib/storage'
+import type { PortableSettings } from '@/lib/accountSettings'
 import type { Plans } from '@/lib/plans'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import { readFixture } from '@/lib/__tests__/fixtures'

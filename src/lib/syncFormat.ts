@@ -8,7 +8,6 @@ import {
   normaliseCounts,
   normaliseLog,
   normalisePlans,
-  normalisePortableSettings,
   normaliseRest,
   normaliseRestMasks,
   restFromMasks,
@@ -16,10 +15,10 @@ import {
   withRest,
   type Counts,
   type DetailsMap,
-  type KnownSettings,
   type Log,
   type Rest,
 } from '@/lib/storage'
+import { normalisePortableSettings, type KnownSettings } from '@/lib/accountSettings'
 import { normalisePlanDaysByWeek, type PlanDaysByWeek, type Plans } from '@/lib/plans'
 import { detailsAtWeek, firstWeek } from '@/lib/weekDetails'
 import {

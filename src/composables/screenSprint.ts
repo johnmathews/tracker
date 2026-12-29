@@ -1,6 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { OVER_THE_PAGE, zoomedIn } from '@/composables/overPage'
-import { DEFAULT_WHEEL_CLICKS } from '@/lib/storage'
+import { DEFAULT_WHEEL_CLICKS } from '@/lib/accountSettings'
 import {
   commit,
   FOCUS_MS,

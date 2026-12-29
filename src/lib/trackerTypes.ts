@@ -1,5 +1,4 @@
 import {
-  DEFAULT_SETTINGS,
   MARKS,
   MARK_KINDS,
   NEW_CARDIO_TARGET,
@@ -21,8 +20,8 @@ import {
   type LogMeasure,
   type Mark,
   type MarkSet,
-  type PortableSettings,
 } from '@/lib/storage'
+import { DEFAULT_SETTINGS, type PortableSettings } from '@/lib/accountSettings'
 import type { Tracked } from '@/lib/tracker'
 import { durationText } from '@/lib/words'
 

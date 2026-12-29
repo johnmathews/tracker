@@ -16,6 +16,7 @@ import {
   windowDates,
   windowTitle,
 } from '@/lib/dates'
+import { SETTINGS_KEY, isRecord, parseJson, readKey, writeKey, type MarkSet } from '@/lib/storage'
 import {
   DEFAULT_REST_COLOUR,
   DEFAULT_REST_LOOK,
@@ -26,16 +27,10 @@ import {
   DEFAULT_TODAY_BORDER,
   DEFAULT_RECOMMENDED_COLOUR,
   DEFAULT_WEEK_VIEW,
-  SETTINGS_KEY,
-  isRecord,
   normaliseGoals,
   normaliseLimits,
-  parseJson,
   parseSettings,
-  readKey,
-  writeKey,
   type KnownSettings,
-  type MarkSet,
   type RestColour,
   type RestLook,
   type WeekTitle,
@@ -52,7 +47,7 @@ import {
   isWheelClicks,
   type WeekView,
   parsePressAnimation,
-} from '@/lib/storage'
+} from '@/lib/accountSettings'
 import { effectivePressAnimation, type PressAnimation } from '@/lib/pressAnimation'
 import type { Theme } from '@/lib/theme'
 import {

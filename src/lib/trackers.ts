@@ -1,11 +1,5 @@
-import {
-  MAX_DAILY_PICK,
-  MIN_DAILY_PICK,
-  clamp,
-  isRecord,
-  normaliseText,
-  type KnownSettings,
-} from '@/lib/storage'
+import { MAX_DAILY_PICK, MIN_DAILY_PICK, clamp, isRecord, normaliseText } from '@/lib/storage'
+import type { KnownSettings } from '@/lib/accountSettings'
 import {
   FIRST_NAMES,
   SECTIONS,

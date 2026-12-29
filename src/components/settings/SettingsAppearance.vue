@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { computed, useId, useTemplateRef } from 'vue'
 import { usePlannerStore } from '@/stores/planner'
+import { MARK_KINDS, MARK_SETS, isMarkSet, type MarkSet } from '@/lib/storage'
 import {
-  MARK_KINDS,
-  MARK_SETS,
   REST_COLOURS,
   REST_LOOKS,
   WEEK_VIEWS,
-  isMarkSet,
   isWeekTitle,
-  type MarkSet,
   type RestColour,
   type RestLook,
   type WeekView,
-} from '@/lib/storage'
+} from '@/lib/accountSettings'
 import { THEMES, type Theme } from '@/lib/theme'
 import {
   PRESS_ANIMATION_CHOICES,

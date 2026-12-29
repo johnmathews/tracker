@@ -13,9 +13,16 @@ import {
   normaliseDetails,
   normaliseFood,
   type Food,
+  isRecord,
+  withCounts,
+  withRest,
+  type Conversation,
+  type Days,
+  type ItemDetails,
+} from '@/lib/storage'
+import {
   normaliseGoals,
   normaliseLimits,
-  isRecord,
   isRestColour,
   isRestLook,
   isWeekTitle,
@@ -28,13 +35,8 @@ import {
   isTodayBorder,
   isWeekView,
   normalisePortableSettings,
-  withCounts,
-  withRest,
-  type Conversation,
-  type Days,
-  type ItemDetails,
   type PortableSettings,
-} from '@/lib/storage'
+} from '@/lib/accountSettings'
 import { EXPORT_FORMAT, EXPORT_VERSION, mergeSummary, parseExport } from '@/lib/transfer'
 import { addDays, dateKey, mondayOf } from '@/lib/dates'
 import { isPressAnimation } from '@/lib/pressAnimation'

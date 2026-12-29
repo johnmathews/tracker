@@ -5,7 +5,6 @@ import {
   LEGACY_DIET_KEY,
   SETTINGS_KEY,
   isRecord,
-  normalisePortableSettings,
   parseDietData,
   parseJson,
   parsePlannerData,
@@ -13,6 +12,7 @@ import {
   writeKey,
   type TrackedData,
 } from '@/lib/storage'
+import { normalisePortableSettings } from '@/lib/accountSettings'
 import type { ExportData } from '@/lib/transfer'
 
 /**

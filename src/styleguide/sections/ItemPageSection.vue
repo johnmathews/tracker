@@ -4,13 +4,13 @@ import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { firstTrackers } from '@/lib/trackers'
+import type { Mark } from '@/lib/storage'
 import {
   GROUP_LAYOUTS,
   SECTION_LOOKS,
   type GroupLayout,
-  type Mark,
   type SectionLook,
-} from '@/lib/storage'
+} from '@/lib/accountSettings'
 import { useDetailsStore } from '@/stores/details'
 import ItemPage from '@/components/ItemPage.vue'
 import PlanFields from '@/components/PlanFields.vue'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RestColour } from '@/lib/storage'
+import type { RestColour } from '@/lib/accountSettings'
 
 defineProps<{
   /** The colour it shows: its own `data-rest-colour` points the rest roles at that pair (K225). */

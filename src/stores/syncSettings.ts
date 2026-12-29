@@ -1,4 +1,4 @@
-import { type KnownSettings } from '@/lib/storage'
+import type { KnownSettings } from '@/lib/accountSettings'
 import { usePlannerStore } from '@/stores/planner'
 
 type Planner = ReturnType<typeof usePlannerStore>

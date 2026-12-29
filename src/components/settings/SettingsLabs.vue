@@ -23,7 +23,7 @@ import {
   type SectionLook,
   type RecommendedColour,
   type TodayBorder,
-} from '@/lib/storage'
+} from '@/lib/accountSettings'
 import {
   RadioCard,
   RadioCardRecommendedSwatch,

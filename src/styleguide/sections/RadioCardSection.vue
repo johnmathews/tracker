@@ -7,13 +7,8 @@ import {
   RadioCardSwatch,
   RadioCardTodaySwatch,
 } from '@/components/ui/radio-card'
-import {
-  MARK_KINDS,
-  type MarkSet,
-  type RecommendedColour,
-  type RestColour,
-  type TodayBorder,
-} from '@/lib/storage'
+import { MARK_KINDS, type MarkSet } from '@/lib/storage'
+import type { RecommendedColour, RestColour, TodayBorder } from '@/lib/accountSettings'
 import { PRESS_ANIMATION_CHOICES, PRESS_ANIMATION_NAMES } from '@/lib/pressAnimation'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'

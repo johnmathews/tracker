@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { TodayBorder } from '@/lib/storage'
+import type { TodayBorder } from '@/lib/accountSettings'
 
 defineProps<{
   /** The colour it shows: its own `data-today-border` points `--today-line` at it (main.css). */

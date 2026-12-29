@@ -10,7 +10,6 @@ import {
   normaliseCounts,
   normaliseLog,
   normalisePlans,
-  normalisePortableSettings,
   normaliseRestMasks,
   parseJson,
   withCounts,
@@ -23,10 +22,10 @@ import {
   type DetailsMap,
   type Log,
   type Mark,
-  type PortableSettings,
   type RestMasks,
   type TrackedData,
 } from '@/lib/storage'
+import { normalisePortableSettings, type PortableSettings } from '@/lib/accountSettings'
 import {
   SECTIONS,
   SECTION_NAMES,

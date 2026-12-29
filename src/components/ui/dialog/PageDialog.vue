@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from 'reka-ui'
 import { cn } from '@/lib/utils'
-import type { SectionLook } from '@/lib/storage'
+import type { SectionLook } from '@/lib/accountSettings'
 import { IconButton } from '@/components/ui/icon-button'
 import { FOLDED } from '@/lib/folded'
 import { useKeyboardViewport } from '@/composables/useKeyboardViewport'

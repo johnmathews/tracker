@@ -61,7 +61,7 @@ import {
   turnTarget,
   useScreenSprint,
 } from '@/composables/screenSprint'
-import { MAX_WHEEL_CLICKS, MIN_WHEEL_CLICKS } from '@/lib/storage'
+import { MAX_WHEEL_CLICKS, MIN_WHEEL_CLICKS } from '@/lib/accountSettings'
 import mouse from './fixtures/mouse-wheel.json'
 import windowsMouse from './fixtures/mouse-wheel-windows.json'
 import recording from './fixtures/trackpad-swipes.json'

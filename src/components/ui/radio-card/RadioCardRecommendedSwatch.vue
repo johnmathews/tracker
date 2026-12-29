@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RecommendedColour } from '@/lib/storage'
+import type { RecommendedColour } from '@/lib/accountSettings'
 import { DayMarkDrawing } from '@/components/ui/day-mark'
 
 defineProps<{
