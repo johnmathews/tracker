@@ -47,7 +47,6 @@ whose `field` names what to fix.
 """
 
 import copy
-import json
 import math
 import secrets
 import sqlite3
@@ -66,6 +65,7 @@ from .data import (
     QuotaExceeded,
     When,
     has_run,
+    load_own_plan,
     load_rest,
     load_settings,
     load_tracked,
@@ -137,7 +137,6 @@ from .validate import (
     normalise_kind_items,
     normalise_plan_days,
     normalise_weekdays,
-    parse_json,
     recovery_days,
     strict_kind_item,
     week_goal_of,
@@ -609,23 +608,6 @@ def _put(
         raise EditError("quota", account_full("changed")) from None
 
 
-def _own_plan(
-    conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str
-) -> tuple[list[Item], int, PlanDays] | None:
-    """The week's own plan, its rev and its day values, read in one statement so the three always
-    agree. The day values are read against the items, as `data.load_week_days` reads them."""
-    row = conn.execute(
-        "SELECT items_json, rev, days_json FROM plans"
-        " WHERE user_id = ? AND section = ? AND week = ?",
-        (user_id, tracker["id"], week),
-    ).fetchone()
-    if row is None:
-        return None
-    items = normalise_kind_items(tracker["kind"], json.loads(row[0]))
-    raw_days = None if row[2] is None else parse_json(row[2])
-    return items, row[1], normalise_plan_days(tracker["kind"], items, raw_days)
-
-
 def _shown(
     conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str, notes_week: str
 ) -> tuple[Owned, PlanDays, Tracked]:
@@ -633,10 +615,11 @@ def _shown(
     without one the plan it carries (or the defaults) at rev 0, ready to be created as its own,
     with no day values: a carried week shows Sunday's all week. Also the tracker's tracking, as
     read, with the details as `notes_week` (today's) shows them."""
-    own = _own_plan(conn, user_id, tracker, week)
+    own = load_own_plan(conn, user_id, tracker["id"], tracker["kind"], week)
     tracked = load_tracked(conn, user_id, tracker["id"], notes_week)
     if own is not None:
-        return {"items": own[0], "rev": own[1], "copied_from": None}, own[2], tracked
+        items = normalise_kind_items(tracker["kind"], own.items)
+        return {"items": items, "rev": own.rev, "copied_from": None}, own.days, tracked
     source = plan_source(tracked["plans"], week)
     items = normalise_kind_items(tracker["kind"], week_items(tracker["id"], tracked["plans"], week))
     return {"items": items, "rev": 0, "copied_from": source or "defaults"}, {}, tracked

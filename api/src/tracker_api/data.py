@@ -699,6 +699,30 @@ def _week_days(row: sqlite3.Row | None, kind: TypeId, items: list[Item] | None) 
     return normalise_plan_days(kind, items, parse_json(row["days_json"]))
 
 
+class OwnPlan(NamedTuple):
+    """A week's own plan: its items, its revision and its day values."""
+
+    items: list[Item]
+    rev: int
+    days: PlanDays
+
+
+def load_own_plan(
+    conn: sqlite3.Connection, user_id: int, section: str, kind: TypeId, week: str
+) -> OwnPlan | None:
+    """The week's own plan, None for a week without one. It is read in one statement, so its
+    items, rev and day values always agree."""
+    row = conn.execute(
+        "SELECT items_json, rev, days_json FROM plans"
+        " WHERE user_id = ? AND section = ? AND week = ?",
+        (user_id, section, week),
+    ).fetchone()
+    if row is None:
+        return None
+    items = stored_items(row["items_json"])
+    return OwnPlan(items, row["rev"], _week_days(row, kind, items))
+
+
 def load_week_days(
     conn: sqlite3.Connection, user_id: int, section: str, kind: TypeId, week: str
 ) -> PlanDays:
