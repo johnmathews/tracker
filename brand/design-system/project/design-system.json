@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-28T22:43:34Z",
+    "at": "2026-12-29T13:52:38Z",
     "via": "Claude Code",
-    "note": "K431: Arrange trackers sets the trackers' order, and so the one the app opens on (ArrangeTrackersPage, Sidebar, ShortcutsDialog, Dialog, RowGrip)."
+    "note": "K432 to K438: the Today screen, a colour for each tracker, two wheel clicks to change tracker, and Today's names beside or above (TodayScreen, ColourSwatches, ArrangeTrackersPage, Header, PageHead, PlannerScreen, SectionHeader, SettingsPage, ShortcutsDialog, Sidebar, seven tracker tokens)."
   },
   "layout": "files",
   "libraries": [],
