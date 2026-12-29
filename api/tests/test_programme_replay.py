@@ -1159,6 +1159,88 @@ def test_an_activity_resumed_in_the_week_the_programme_resumes_comes_back_after_
     assert monday == (5 if back == "2027-01-11" else 6)
 
 
+def test_a_deleted_activitys_key_can_be_used_again() -> None:
+    """Ended before it had a day, it is gone, and so are its hand-edits: the new one starts at
+    its own week 1, last in the grid."""
+    run, on = plain_run(), d("2026-12-14")
+    curl = {"key": "curl", "name": "Curl", "sets": 3, "reps": 10, "target": 2}
+    log = [
+        change(1, on, {"type": "add-activity", "activity": curl}),
+        change(
+            2, on, {"type": "edit-week", "activity": "curl", "week": 4, "field": "reps", "value": 5}
+        ),
+        change(3, on, {"type": "end-activity", "activity": "curl"}),
+    ]
+    again = {"type": "add-activity", "activity": {**curl, "reps": 12}}
+    assert check_change(run, log, again, from_date=on, today=on) == []
+    rp = replay(run, [*log, change(4, on, again)])
+    assert [a.key for a in rp.activities][-1] == "curl"
+    assert [a.deleted for a in rp.activities if a.key == "curl"] == [False]
+    curls = rp.day(on).activities["curl"]
+    assert (curls.state, curls.activity_week, curls.values and curls.values["reps"]) == (
+        "running",
+        1,
+        12,
+    )
+    # One that had a day keeps its key.
+    had = [log[0], change(2, d("2026-12-16"), log[2].body)]
+    errors = check_change(run, had, again, from_date=d("2026-12-16"), today=on)
+    assert errors == [ProgrammeError("activity.key", "curl is already an activity of this run.")]
+
+
+@pytest.mark.parametrize("kind", [END_PROGRAMME, REOPEN_PROGRAMME])
+def test_undo_of_an_end_or_a_reopen_is_refused(kind: str) -> None:
+    on = d("2026-12-16")
+    log = [change(1, on, {"type": END_PROGRAMME}), change(2, on, {"type": REOPEN_PROGRAMME})]
+    seq = 1 if kind == END_PROGRAMME else 2
+    what = {END_PROGRAMME: "ended", REOPEN_PROGRAMME: "re-opened"}[kind]
+    then = {END_PROGRAMME: "Re-open it", REOPEN_PROGRAMME: "End it again"}[kind]
+    errors = check_change(plain_run(), log, {"type": "undo", "change": seq}, from_date=on, today=on)
+    assert errors == [
+        ProgrammeError("change", f"change {seq} {what} the programme. {then} instead.")
+    ]
+
+
+def test_a_set_value_over_the_progressions_max_is_refused() -> None:
+    """The plank's duration goes up to 90 s, so 120 would be written in the log and shown as 90."""
+    run, on = plain_run(), d("2026-12-16")
+    most = "the most this progression goes to is 90."
+
+    def errors(body: dict[str, Any], *log: Change) -> list[tuple[str, str]]:
+        found = check_change(run, log, body, from_date=on, today=on)
+        return [(e.path, e.message) for e in found]
+
+    plank = {"activity": "plank"}
+    value = {"type": "set-value", **plank, "field": "duration"}
+    assert errors({**value, "value": 90}) == []
+    assert errors({**value, "value": 95}) == [("value", most)]
+    paused = change(1, on, {"type": "pause-activity", **plank})
+    resume = {"type": "resume-activity", **plank, "values": {"duration": 120}}
+    assert errors(resume, paused) == [("values.duration", most)]
+    # A hand-edit is for one week and may pass it, and a logged value over it still reads.
+    assert errors({**value, "type": "edit-week", "week": 5, "value": 120}) == []
+    old = replay(run, [change(1, on, {**value, "value": 120})]).day(on).activities["plank"]
+    assert old.values is not None and old.values["duration"] == 90
+
+
+def test_a_run_holds_at_most_30_activities_at_once() -> None:
+    run, on = plain_run(), d("2026-12-16")
+
+    def add(n: int) -> dict[str, Any]:
+        new = {"key": f"x{n}", "name": f"X {n}", "sets": 3, "reps": 10, "target": 2}
+        return {"type": "add-activity", "activity": new}
+
+    log = [change(n, on, add(n)) for n in range(1, 31 - len(run.programme.activities))]
+    assert check_change(run, log[:-1], add(99), from_date=on, today=on) == []
+    assert check_change(run, log, add(99), from_date=on, today=on) == [
+        ProgrammeError(
+            "activity", "the programme has 30 activities, the most it can. End one first."
+        )
+    ]
+    log.append(change(50, on, {"type": "end-activity", "activity": "plank"}))
+    assert check_change(run, log, add(99), from_date=on, today=on) == []
+
+
 def test_a_replay_stops_at_twenty_years() -> None:
     """A log the checks never saw, such as a file's, can't make it work out more."""
     log = [

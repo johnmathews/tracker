@@ -102,6 +102,7 @@ from . import validate
 from .programme import (
     FIELDS,
     KIND_FIELDS,
+    MAX_ACTIVITIES,
     MAX_SPAN,
     RATE_DOMAIN,
     Activity,
@@ -801,11 +802,14 @@ class _Sim:
     def _add(self, change: Change, day: date) -> None:
         kind = self.programme.kind
         activity, _ = parse_activity(change.body.get("activity"), kind, self.params, "activity")
-        if activity is None or activity.key in self.acts:
+        if activity is None or self.has(activity.key):
             return
         series, problems = resolve_activity(activity, kind, self.params, "activity")
         if problems:
             return
+        if self.acts.pop(activity.key, None) is not None:
+            # A deleted activity's key, used again: nothing of the old one stays.
+            self.hands = [hand for hand in self.hands if hand.key != activity.key]
         self.acts[activity.key] = _Act(
             key=activity.key,
             activity=activity,
@@ -814,6 +818,11 @@ class _Sim:
             added_on=day,
             added_by=change.seq,
         )
+
+    def has(self, key: str) -> bool:
+        """Whether the key is taken: an activity ended before it had a day is deleted, and frees
+        its key."""
+        return key in self.acts and not self.acts[key].deleted
 
     def _set_parameter(self, key: str, value: Decimal, day: date) -> None:
         self.params[key] = value
@@ -1204,8 +1213,11 @@ class _Check:
     def _set_field(self, sim: _Sim, act: _Act, name: object, path: str, raw: object) -> None:
         rule = self._field(act, name, "field" if path == "value" else path)
         if rule is not None:
-            step = sim.series_at(act, rule.name, sim.week_now(act)).step
-            self._value(raw, path, rule, step)
+            series = sim.series_at(act, rule.name, sim.week_now(act))
+            value = self._value(raw, path, rule, series.step)
+            if value is not None and series.max is not None and value > series.max:
+                most = number_text(series.max)
+                self.error(path, f"the most this progression goes to is {most}.")
 
     # -- one method per type --
 
@@ -1256,8 +1268,13 @@ class _Check:
         self.errors.extend(problems)
         if activity is None:
             return
-        if activity.key in sim.acts:
+        if sim.has(activity.key):
             self.error("activity.key", f"{activity.key} is already an activity of this run.")
+        if sum(1 for act in sim.acts.values() if act.status != "ended") >= MAX_ACTIVITIES:
+            self.error(
+                "activity",
+                f"the programme has {MAX_ACTIVITIES} activities, the most it can. End one first.",
+            )
         self.errors.extend(resolve_activity(activity, kind, sim.params, "activity")[1])
 
     def _end_activity(self, sim: _Sim, current: Replay) -> None:
@@ -1314,6 +1331,10 @@ class _Check:
             self.error("change", "give the number of a change in the log.")
         elif target.body.get("type") == "undo":
             self.error("change", f"change {seq} is an undo. Make the change again instead.")
+        elif target.body.get("type") == END_PROGRAMME:
+            self.error("change", f"change {seq} ended the programme. Re-open it instead.")
+        elif target.body.get("type") == REOPEN_PROGRAMME:
+            self.error("change", f"change {seq} re-opened the programme. End it again instead.")
         elif target.seq in current.undone:
             self.error("change", f"change {seq} is already undone.")
         elif target.from_date < self.today:
