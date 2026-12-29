@@ -6,14 +6,15 @@ test_work.py's."""
 import threading
 import time
 from collections.abc import Mapping, Sequence
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import UTC, date, datetime, timedelta
+from itertools import islice
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data, edits, work
+from tracker_api import app, data, edits, work
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.validate import MAX_PLAN_ITEMS, CountLog, Item, Log, PlanDays, normalise_exercise
@@ -531,6 +532,8 @@ def test_a_waiting_chart_holds_no_worker_thread(
         return {"total": None, "activities": []}
 
     monkeypatch.setattr(data, "tracker_work", stuck)
+    monkeypatch.setattr(app, "MAX_CHARTS", 50)
+    monkeypatch.setattr(app, "MAX_OWN_CHARTS", 50)
     with ThreadPoolExecutor(60) as pool:
         charts = [pool.submit(client.get, "/api/trackers/exercise/work") for _ in range(50)]
         try:
@@ -539,3 +542,37 @@ def test_a_waiting_chart_holds_no_worker_thread(
             go.set()
         assert state.status_code == 200
         assert {chart.result().status_code for chart in charts} == {200}
+
+
+@pytest.mark.parametrize(("each", "every", "made"), [(3, 50, 3), (50, 4, 4)])
+def test_charts_past_the_most_that_wait_are_refused(
+    client: TestClient,
+    config: Config,
+    monkeypatch: pytest.MonkeyPatch,
+    each: int,
+    every: int,
+    made: int,
+) -> None:
+    """Each waiting request keeps a database connection open, so an account has few places, and
+    everyone together has a limit. A place is free again once its chart is made."""
+    sign_up(client, config)
+    go = threading.Event()
+
+    def stuck(*_: Any) -> dict[str, Any]:
+        assert go.wait(20)
+        return {"total": None, "activities": []}
+
+    monkeypatch.setattr(data, "tracker_work", stuck)
+    monkeypatch.setattr(app, "MAX_OWN_CHARTS", each)
+    monkeypatch.setattr(app, "MAX_CHARTS", every)
+    with ThreadPoolExecutor(8) as pool:
+        charts = [pool.submit(client.get, "/api/trackers/exercise/work") for _ in range(8)]
+        try:
+            refused = [f.result() for f in islice(as_completed(charts, timeout=10), 8 - made)]
+        finally:
+            go.set()
+        assert {r.status_code for r in refused} == {503}
+        assert refused[0].json() == {"error": "busy", "retryAfter": 5}
+        assert refused[0].headers["Retry-After"] == "5"
+        assert sorted(f.result().status_code for f in charts) == [200] * made + [503] * (8 - made)
+    assert client.get("/api/trackers/exercise/work").status_code == 200

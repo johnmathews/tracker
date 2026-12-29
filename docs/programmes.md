@@ -360,7 +360,7 @@ an undo is a change of its own, and marks the change it reverses.
 | `go-to-week`       | `week` (1 to the programme's weeks)               | Moves the programme to that week from the day: back to repeat weeks, on to skip them. A paused activity stays put.  |
 | `pause-activity`   | `activity`, `weeks` (as above)                    | Stops one activity. The rest carry on, and it resumes where it stopped.                                             |
 | `resume-activity`  | `activity`, `values` (optional, `{"weight": 70}`) | Restarts it where it stopped, each value in `values` set as Set value would.                                        |
-| `add-activity`     | `activity`, written as §2.1 writes one            | Adds an activity of the run's kind with a new key, up to 30 at once. It starts at its own week 1.                   |
+| `add-activity`     | `activity`, written as §2.1 writes one            | Adds an activity of the run's kind with a new key, up to 30 on any day and 200 in all, ended ones included. It starts at its own week 1. |
 | `end-activity`     | `activity`                                        | Ends it from the day. Past days keep it. One with no day yet leaves the plan too. Undo brings it back, notes included. |
 | `set-value`        | `activity`, `field`, `value`                      | Sets a field from the day on, keeping its increase. The weeks after continue from the new value.                    |
 | `set-increase`     | `activity`, `field`, `add` or `rate`              | Keeps this week's value and applies the new increase from the activity's next week.                                 |

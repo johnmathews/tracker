@@ -128,7 +128,7 @@ from .programme import (
     resolve_activity,
     whole_in,
 )
-from .validate import Item, whole
+from .validate import MAX_RUN_ACTIVITIES, Item, whole
 
 CHANGE_TYPES = (
     "pause-programme",
@@ -268,6 +268,15 @@ class ActivityDay:
     hand: Mapping[str, HandMark] = field(default_factory=dict)
     until: date | None = None
     reason: str | None = None
+
+
+#: The day of an activity with no plan on it. Every day of a replay holds each activity, so these
+#: are shared.
+_NOT_STARTED = ActivityDay(state="not-started")
+_NO_PLAN: Mapping[ActivityState, ActivityDay] = {
+    "not-started": _NOT_STARTED,
+    "ended": ActivityDay(state="ended"),
+}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -937,7 +946,7 @@ class _Sim:
         for key, act in self.acts.items():
             state, week = act.today
             if week is None:
-                acts[key] = ActivityDay(state="not-started" if self.status == "before" else state)
+                acts[key] = _NOT_STARTED if self.status == "before" else _NO_PLAN[state]
             elif state == "paused":
                 at = act if act.status == "paused" else self.pause
                 assert at is not None
@@ -1162,7 +1171,7 @@ class _Check:
         getattr(self, "_" + self.kind.replace("-", "_"))(sim, current)
         self._drops(current)
         if len(self.errors) == before:
-            self._ranges()
+            self._ranges(current)
 
     # -- pieces --
 
@@ -1274,10 +1283,15 @@ class _Check:
             return
         if sim.has(activity.key):
             self.error("activity.key", f"{activity.key} is already an activity of this run.")
-        if sum(1 for act in sim.acts.values() if act.status != "ended") >= MAX_ACTIVITIES:
+        added = sum(
+            1
+            for c in self.changes
+            if c.body.get("type") == "add-activity" and c.seq not in current.undone
+        )
+        if len(self.run.programme.activities) + added >= MAX_RUN_ACTIVITIES:
             self.error(
                 "activity",
-                f"the programme has {MAX_ACTIVITIES} activities, the most it can. End one first.",
+                f"the programme has had {MAX_RUN_ACTIVITIES} activities, the most it can.",
             )
         self.errors.extend(resolve_activity(activity, kind, sim.params, "activity")[1])
 
@@ -1367,9 +1381,35 @@ class _Check:
 
     # -- every week's value --
 
-    def _ranges(self) -> None:
+    def _room(self, current: Replay, after: Replay) -> bool:
+        """Whether every day the change adds an activity to has at most MAX_ACTIVITIES that
+        haven't ended. A day already over it takes any change that adds none."""
+        before = {day.date: _live(day.activities) for w in current.weeks for day in w.days}
+        for day in (day for w in after.weeks for day in w.days):
+            live = _live(day.activities)
+            if live <= max(MAX_ACTIVITIES, before.get(day.date, 0)):
+                continue
+            if self.kind == "undo":
+                self.error(
+                    "change",
+                    f"without change {self.body['change']} the programme has {live} activities on "
+                    f"{_day(day.date)}. The most is {MAX_ACTIVITIES}.",
+                )
+            else:
+                on = "" if day.date == self.from_date else f" on {_day(day.date)}"
+                self.error(
+                    "activity",
+                    f"the programme has {MAX_ACTIVITIES} activities{on}, the most it can. End one "
+                    "first.",
+                )
+            return False
+        return True
+
+    def _ranges(self, current: Replay) -> None:
         new = _next_change(self.changes, self.body, self.from_date, self.today, None)
         after = replay(self.run, [*self.changes, new], sealed=self.sealed)
+        if self.kind in ("add-activity", "undo") and not self._room(current, after):
+            return
         rules = KIND_FIELDS[self.run.programme.kind]
         names = {a.key: a.name for a in after.activities}
         seen: set[tuple[str, str]] = set()
@@ -1403,6 +1443,11 @@ class _Check:
                         self.error(path, problem)
                     else:
                         self.error("", f"{names[key]}: {problem}")
+
+
+def _live(activities: Mapping[str, ActivityDay]) -> int:
+    """How many activities a day holds that haven't ended."""
+    return sum(1 for act in activities.values() if act.state != "ended")
 
 
 def _is_multiple(value: Decimal, step: Decimal) -> bool:

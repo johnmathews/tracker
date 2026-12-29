@@ -6,6 +6,7 @@ import json
 import logging
 import re
 import sqlite3
+from collections import Counter
 from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from functools import partial
@@ -174,6 +175,12 @@ AUTH_ANSWER: dict[auth.AuthCode, str] = {
 }
 
 
+#: The most Work charts that wait or are made at once, for one account and for all. Each request
+#: keeps a database connection open meanwhile, about 0.2 MB.
+MAX_OWN_CHARTS = 5
+MAX_CHARTS = 30
+
+
 class ApiError(Exception):
     """An error response, `{"error": code, **extra}`. Raising it drops headers set on the injected
     Response, so any header the error needs travels here."""
@@ -229,6 +236,8 @@ def create_app(
     imports = asyncio.Semaphore(1)
     charts = asyncio.Semaphore(1)
     own_charts: WeakValueDictionary[int, asyncio.Semaphore] = WeakValueDictionary()
+    #: Each account's charts that wait or are being made.
+    asked_charts: Counter[int] = Counter()
 
     @asynccontextmanager
     async def turn(size: int) -> AsyncIterator[None]:
@@ -789,7 +798,8 @@ def create_app(
     ) -> Response:
         """A plain tracker's work, `{total, activities}`, over its last `weeks` weeks up to this
         one (work-charts spec §7, K289). `weeks` outside 1 to 156 is 400 `invalid`; a programme
-        tracker is 409 `programme-tracker`, its work being its run's."""
+        tracker is 409 `programme-tracker`, its work being its run's; and 503 `busy` is past the
+        most charts that wait (MAX_OWN_CHARTS, MAX_CHARTS)."""
 
         def make() -> str:
             found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
@@ -798,10 +808,19 @@ def create_app(
             return json.dumps(found, ensure_ascii=False, separators=(",", ":"))
 
         # One at a time, held as text once made: a large account's takes far more to make (K465).
-        # A request waits without a worker thread, and an account has one place in the queue.
-        own = own_charts.setdefault(user.id, asyncio.Semaphore(1))
-        async with own, charts:
-            return Response(await run_in_threadpool(make), media_type="application/json")
+        # A request waits without a worker thread, and an account has one place in the queue. It
+        # keeps its database connection, so only so many wait.
+        if asked_charts[user.id] >= MAX_OWN_CHARTS or asked_charts.total() >= MAX_CHARTS:
+            raise ApiError(503, "busy", {"Retry-After": "5"}, retryAfter=5)
+        asked_charts[user.id] += 1
+        try:
+            own = own_charts.setdefault(user.id, asyncio.Semaphore(1))
+            async with own, charts:
+                return Response(await run_in_threadpool(make), media_type="application/json")
+        finally:
+            asked_charts[user.id] -= 1
+            if not asked_charts[user.id]:
+                del asked_charts[user.id]
 
     @app.put("/api/plans/{section}/{week}")
     def put_plan(section: str, week: str, body: Body, user: User, conn: Conn) -> dict[str, int]:

@@ -1,7 +1,7 @@
 # 2026-12-29: limits on what one request can use
 
 > Purpose: what changed in how the API reads a request, and what was measured. The decisions
-> are K463 to K466.
+> are K463 to K467.
 
 ## 1. What was asked
 
@@ -27,6 +27,7 @@ to be fixed.
 - **A week's plan holds 200 items at most** (K465), and a Work chart reads each activity in its own weeks only. A plan of
   200 items over 156 weeks peaks at 152 MiB. 1,500 random plans gave the same charts before and after.
 - **Four programme changes that did something other than they said** are refused, or work (K466).
+- **A run's activities are counted on every day** a change reaches, and Work charts wait in a short queue (K467).
 - **The shared fixtures run the live code.** The merge cases go through a real import, and the expansion cases through
   the replay. The functions only the tests called are deleted. The first-day pause above came out of that: the deleted
   copy worked its week out another way.

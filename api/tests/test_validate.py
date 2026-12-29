@@ -794,3 +794,27 @@ def test_js_trim_takes_what_javascripts_trim_takes() -> None:
         == "\u0085\u001c\u001d\u001e\u001fname\u0085"
     )
     assert js_trim("a b") == "a b"
+
+
+def test_a_files_run_with_over_200_activities_is_dropped() -> None:
+    """The document's and the added ones, ended or not; an undone add doesn't count."""
+    from tracker_api.validate import MAX_RUN_ACTIVITIES, normalise_run_file
+
+    def run(adds: int, undone: int = 0) -> dict[str, Any]:
+        changes = [
+            {
+                "seq": n,
+                "madeAt": 1,
+                "from": "2026-12-16",
+                "change": {"type": "add-activity", "activity": {"key": f"x{n}"}},
+                "source": "app",
+                "undoneBy": 5000 if n <= undone else None,
+            }
+            for n in range(1, adds + 1)
+        ]
+        doc = {"activities": [{"key": "squat"}, {"key": "row"}]}
+        return {"tracker": "p1", "doc": doc, "start": "2026-12-14", "changes": changes}
+
+    assert normalise_run_file(run(MAX_RUN_ACTIVITIES - 2)) is not None
+    assert normalise_run_file(run(MAX_RUN_ACTIVITIES - 1)) is None
+    assert normalise_run_file(run(MAX_RUN_ACTIVITIES - 1, undone=1)) is not None

@@ -38,6 +38,7 @@ from tracker_api.programme_replay import (
     week_goal,
     week_items,
 )
+from tracker_api.validate import MAX_RUN_ACTIVITIES
 
 from .test_programme import REST_CASES, STRAIGHT, rest, rest_doc
 
@@ -1228,22 +1229,96 @@ def test_a_set_value_over_the_progressions_max_is_refused() -> None:
     assert old.values is not None and old.values["duration"] == 90
 
 
+def new_activity(n: int) -> dict[str, Any]:
+    new = {"key": f"x{n}", "name": f"X {n}", "sets": 3, "reps": 10, "target": 2}
+    return {"type": "add-activity", "activity": new}
+
+
+def filled(run: Run, on: date) -> list[Change]:
+    """A log that brings the run to 30 activities on `on`."""
+    return [change(n, on, new_activity(n)) for n in range(1, 31 - len(run.programme.activities))]
+
+
 def test_a_run_holds_at_most_30_activities_at_once() -> None:
     run, on = plain_run(), d("2026-12-16")
+    log = filled(run, on)
+    assert check_change(run, log[:-1], new_activity(99), from_date=on, today=on) == []
+    full = ProgrammeError(
+        "activity", "the programme has 30 activities, the most it can. End one first."
+    )
+    assert check_change(run, log, new_activity(99), from_date=on, today=on) == [full]
+    log.append(change(50, on, {"type": "end-activity", "activity": "plank"}))
+    assert check_change(run, log, new_activity(99), from_date=on, today=on) == []
 
-    def add(n: int) -> dict[str, Any]:
-        new = {"key": f"x{n}", "name": f"X {n}", "sets": 3, "reps": 10, "target": 2}
-        return {"type": "add-activity", "activity": new}
 
-    log = [change(n, on, add(n)) for n in range(1, 31 - len(run.programme.activities))]
-    assert check_change(run, log[:-1], add(99), from_date=on, today=on) == []
-    assert check_change(run, log, add(99), from_date=on, today=on) == [
+@pytest.mark.parametrize("paused", [False, True])
+def test_the_30_activities_count_on_every_day_after_the_change(paused: bool) -> None:
+    """A day two weeks on is full, so an activity added before then would pass it there, also when
+    the programme is paused with no resume date."""
+    run, on = plain_run(), d("2026-12-16")
+    log = filled(run, d("2026-12-30"))
+    if paused:
+        log.append(change(60, d("2026-12-31"), {"type": "pause-programme"}))
+    assert check_change(run, log, new_activity(99), from_date=on, today=on) == [
         ProgrammeError(
-            "activity", "the programme has 30 activities, the most it can. End one first."
+            "activity",
+            "the programme has 30 activities on Wed 30 Dec, the most it can. End one first.",
         )
     ]
-    log.append(change(50, on, {"type": "end-activity", "activity": "plank"}))
-    assert check_change(run, log, add(99), from_date=on, today=on) == []
+
+
+def test_an_undo_that_would_pass_30_activities_is_refused() -> None:
+    run, on = plain_run(), d("2026-12-16")
+    log = filled(run, on)
+    end = change(50, d("2026-12-17"), {"type": "end-activity", "activity": "x1"})
+    undo = {"type": "undo", "change": 50}
+    assert check_change(run, [*log, end], undo, from_date=on, today=on) == []
+    log += [end, change(51, d("2026-12-17"), new_activity(99))]
+    assert check_change(run, log, undo, from_date=on, today=on) == [
+        ProgrammeError(
+            "change",
+            "without change 50 the programme has 31 activities on Thu 17 Dec. The most is 30.",
+        )
+    ]
+
+
+def test_a_run_already_over_30_activities_takes_every_other_change() -> None:
+    """One filled before the limit counted each day: only what adds to a day over it is refused."""
+    run, on = plain_run(), d("2026-12-16")
+    log = [*filled(run, on), change(70, on, new_activity(70)), change(71, on, new_activity(71))]
+    pause = change(72, on, {"type": "pause-activity", "activity": "x1"})
+    ended = change(73, on, {"type": "end-activity", "activity": "x2"})
+    for body in (
+        {"type": "pause-activity", "activity": "x3"},
+        {"type": "end-activity", "activity": "x3"},
+        {"type": "undo", "change": 72},
+    ):
+        assert check_change(run, [*log, pause, ended], body, from_date=on, today=on) == []
+    for body in (new_activity(99), {"type": "undo", "change": 73}):
+        assert len(check_change(run, [*log, ended], body, from_date=on, today=on)) == 1
+
+
+def test_a_run_has_at_most_200_activities_in_all() -> None:
+    """Ended ones too, as every day of a replay holds each. An undone one doesn't count."""
+    run, on = plain_run(), d("2026-12-16")
+    log: list[Change] = []
+    for n in range(1, MAX_RUN_ACTIVITIES + 1 - len(run.programme.activities)):
+        log.append(change(2 * n, on, new_activity(n)))
+        log.append(change(2 * n + 1, on, {"type": "end-activity", "activity": f"x{n}"}))
+    most = "the programme has had 200 activities, the most it can."
+    assert check_change(run, log, new_activity(999), from_date=on, today=on) == [
+        ProgrammeError("activity", most)
+    ]
+    undone = [*log, change(900, on, {"type": "undo", "change": 2})]
+    assert check_change(run, undone, new_activity(999), from_date=on, today=on) == []
+
+
+def test_the_days_of_an_ended_activity_are_one_object() -> None:
+    on = d("2026-12-16")
+    rp = replay(plain_run(), [change(1, on, {"type": "end-activity", "activity": "squat"})])
+    days = [day.activities["squat"] for week in rp.weeks for day in week.days if day.date >= on]
+    assert days[0].state == "ended"
+    assert len({id(day) for day in days}) == 1
 
 
 @pytest.mark.parametrize("back", ["2026-11-25", "2026-11-30", "2026-12-02", "2026-12-07"])

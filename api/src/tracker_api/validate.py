@@ -1063,6 +1063,8 @@ def monday_key(week: str) -> str:
 #: The most items a week's plan may hold (K465). A plan already over it can be saved again with no
 #: more items than it has, and a Work chart reads its first MAX_PLAN_ITEMS.
 MAX_PLAN_ITEMS = 200
+#: The most activities one run has in all, ended ones included: every day of a replay holds each.
+MAX_RUN_ACTIVITIES = 200
 
 
 class PlanTooLong(Invalid):
@@ -2359,8 +2361,8 @@ def _all[T](raw: object, read: Callable[[object], T | None]) -> list[T] | None:
 def normalise_run_file(v: object) -> RunFile | None:
     """A file's run, or None. It comes whole or not at all: a bad tracker id, programme id,
     document, parameters or start, any bad change, sealed day or mark event, two changes with one
-    `seq` or two sealed days with one date drop it. Missing lists read as empty, missing
-    parameters as none, and a missing programme id as null."""
+    `seq`, two sealed days with one date or over MAX_RUN_ACTIVITIES activities drop it. Missing
+    lists read as empty, missing parameters as none, and a missing programme id as null."""
     if not isinstance(v, dict) or not is_tracker_id(v.get("tracker")):
         return None
     programme_id, doc, params = v.get("programmeId"), v.get("doc"), v.get("params", {})
@@ -2376,6 +2378,12 @@ def normalise_run_file(v: object) -> RunFile | None:
     if len({c["seq"] for c in changes}) < len(changes) or len({d["date"] for d in days}) < len(
         days
     ):
+        return None
+    listed = doc.get("activities")
+    added = sum(
+        1 for c in changes if c["change"].get("type") == "add-activity" and c["undoneBy"] is None
+    )
+    if added + (len(listed) if isinstance(listed, list) else 0) > MAX_RUN_ACTIVITIES:
         return None
     return {
         "tracker": v["tracker"],
