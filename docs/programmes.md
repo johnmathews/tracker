@@ -137,7 +137,7 @@ Each numeric plan field is one of three things:
 | `add`   | A fixed increase every `every` weeks. A number or a parameter, from minus to plus the field's cap.         |
 | `rate`  | A percent increase every `every` weeks, compounded. A number or a parameter, above −100 and at most 1,000. |
 | `every` | Weeks between increases, 1 to 52. Default 1.                                                               |
-| `max`   | The value never passes it.                                                                                 |
+| `max`   | The progression never passes it. An override or a hand-edit can.                                           |
 | `step`  | What the value rounds to. Defaults: weight 0.5 kg, distance 0.1 km, duration 5 s, every other field 1.     |
 
 A progression has `add` or `rate`, never both. For activity week `n`:
@@ -360,7 +360,7 @@ an undo is a change of its own, and marks the change it reverses.
 | `go-to-week`       | `week` (1 to the programme's weeks)               | Moves the programme to that week from the day: back to repeat weeks, on to skip them. A paused activity stays put.  |
 | `pause-activity`   | `activity`, `weeks` (as above)                    | Stops one activity. The rest carry on, and it resumes where it stopped.                                             |
 | `resume-activity`  | `activity`, `values` (optional, `{"weight": 70}`) | Restarts it where it stopped, each value in `values` set as Set value would.                                        |
-| `add-activity`     | `activity`, written as §2.1 writes one            | Adds an activity of the run's kind with a new key. It starts at its own week 1.                                     |
+| `add-activity`     | `activity`, written as §2.1 writes one            | Adds an activity of the run's kind with a new key, up to 30 at once. It starts at its own week 1.                   |
 | `end-activity`     | `activity`                                        | Ends it from the day. Past days keep it. One with no day yet leaves the plan too. Undo brings it back, notes included. |
 | `set-value`        | `activity`, `field`, `value`                      | Sets a field from the day on, keeping its increase. The weeks after continue from the new value.                    |
 | `set-increase`     | `activity`, `field`, `add` or `rate`              | Keeps this week's value and applies the new increase from the activity's next week.                                 |
@@ -374,10 +374,10 @@ an undo is a change of its own, and marks the change it reverses.
 A change is checked against the run as it stands on its from day. Each problem comes back at its
 path in the change, as a document's do: "deadlift is already paused on Wed 7 Oct.", "the weight
 goes in steps of 2.5, so give a multiple of 2.5." A set value must be a multiple of the field's
-step (K152); a hand-edit's needn't be. Every later week is then checked against the item's
+step (K152) and no more than its progression's `max`; a hand-edit's needn't be. Every later week is then checked against the item's
 limits, as a document's are. Changes on the same day apply in log order.
 
-Undo is refused for an undo ("Make the change again instead."), for a change already undone, and
+Undo is refused for an undo ("Make the change again instead."), for an end or a re-open, for a change already undone, and
 for a change that took effect before today. A change that no longer applies because one before it
 was undone, such as a resume with nothing paused, does nothing.
 
@@ -439,7 +439,8 @@ shown as 14, then 15.87, shown as 16.
   programme week it goes to (K192). It moves the activity as far as the plan moves between the
   week the run is in and that week, so an activity a pause held back stays as far behind. With a
   rest in week 4, going from week 4 to week 6 gives the grid's week 6, 47.5 kg. Going back past a
-  rest runs the rest again.
+  rest runs the rest again. An activity added during the run is out of the plan in the weeks before
+  the one it was added in, so going back to one of those hides it until the run reaches its week.
 - A programme paused with no end date writes the paused weeks up to the run's last week. The
   overview shows the weeks after as "When resumed", without dates, and the tracker shows in every
   week until the run has an end again.
@@ -499,7 +500,8 @@ Past days are a record, and evidence for later decisions. They never change (spe
 An agent connected over MCP ([mcp.md](mcp.md)) writes, saves, starts, changes, ends, restarts and
 re-opens a programme with nine tools, and reaches the shared library with two more (below):
 
-1. `programme_format` gives the schema, the example in §2, each change type with its keys and what
+1. `programme_format` gives the schema, a worked example
+   (`fixtures/programmes/valid/format-example.json`), each change type with its keys and what
    it does, and short notes. Call it first.
 2. `save_programme` with `doc` checks the document. With problems, it lists every one as
    `path: sentence` and stores nothing: fix them all and send the whole document again. Without,

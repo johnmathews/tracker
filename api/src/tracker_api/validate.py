@@ -85,7 +85,8 @@ MAX_NOTES = 500
 MAX_GOALS = 1000
 #: The limits note's length, in characters (code points), as My goals'.
 MAX_LIMITS = 1000
-#: An item's name, in characters, for `strict_item` (MCP writes). REST and the web app set no cap.
+#: An item's name, in characters, for `strict_kind_item` (MCP writes) and an activity's in a
+#: programme. REST and the web app set no cap.
 MAX_NAME = 80
 #: An item's id, in characters: the bounds of the ticks and details paths, and of MCP writes.
 MAX_ITEM_ID = 128
@@ -467,7 +468,8 @@ class Portable(TypedDict):
     todayFill: NotRequired[bool]
     #: The activity names' and the sidebar's text on a laptop or desktop (the Labs tab, K391): each
     #: a whole percent of the size it had, 70 to 110. Left out where it isn't known (a file or a
-    #: tab from before it, or an account that never set it): the app then uses its default, 90.
+    #: tab from before it, or an account that never set it): the app then uses its
+    #: default, 90 for the names and 75 for the sidebar.
     nameSize: NotRequired[int]
     sidebarSize: NotRequired[int]
     #: The size of the whole interface on a laptop or desktop (the Labs tab, K410): a whole percent,
@@ -1247,11 +1249,6 @@ class StrictItem:
 
     item: Item | None
     problems: list[str] = field(default_factory=list)
-
-
-def strict_item(section: Section, raw: object) -> StrictItem:
-    """`strict_kind_item` for one of the first three trackers."""
-    return strict_kind_item(SECTION_TYPES[section].id, raw)
 
 
 def strict_kind_item(kind: TypeId, raw: object) -> StrictItem:

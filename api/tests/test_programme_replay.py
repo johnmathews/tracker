@@ -26,6 +26,7 @@ from tracker_api.programme_replay import (
     DayPlan,
     Replay,
     Run,
+    WeekPlan,
     check_change,
     confirm_token,
     day_from_json,
@@ -92,6 +93,10 @@ def weight(rp: Replay, day: date, key: str) -> Any:
     return values["weight"]
 
 
+def week_of(rp: Replay, when: date) -> WeekPlan:
+    return next(w for w in rp.weeks if w.monday <= when <= w.days[6].date)
+
+
 def sunday_weights(rp: Replay, key: str) -> list[Any]:
     out = []
     for week in rp.weeks:
@@ -156,10 +161,10 @@ def test_the_bench_splits_week_3_from_wed() -> None:
     """ "35 → 32.5 kg from Wed": Monday and Tuesday keep 35 kg."""
     rp = replay(mockup_run(), mockup_log())
     for split in MOCKUP["splits"]:
-        week = rp.week(d(split["monday"]))
+        week = week_of(rp, d(split["monday"]))
         expected = [(d(day), value) for day, value in split["runs"]]
         assert list(week.splits(split["activity"], split["field"])) == expected
-    assert rp.week(d("2026-12-14")).splits("deadlift", "weight") == ()  # paused all week
+    assert week_of(rp, d("2026-12-14")).splits("deadlift", "weight") == ()  # paused all week
 
 
 @pytest.mark.parametrize("case", MOCKUP["previews"], ids=lambda c: c["note"])
@@ -416,7 +421,7 @@ def test_going_to_a_week_mid_week_splits_it() -> None:
     """Going to week 5 on a Wednesday makes Wednesday to Sunday week 5 and the next Monday
     week 6 (§6.2)."""
     rp = replay(plain_run(), [change(1, d("2026-12-16"), {"type": "go-to-week", "week": 5})])
-    week = rp.week(d("2026-12-14"))
+    week = week_of(rp, d("2026-12-14"))
     assert [day.programme_week for day in week.days] == [4, 4, 5, 5, 5, 5, 5]
     assert week.programme_weeks == (4, 5)
     assert rp.day(d("2026-12-21")).programme_week == 6
@@ -521,7 +526,7 @@ def test_an_open_pause_writes_paused_weeks_to_the_runs_last_week() -> None:
         4,
         "Away",
     )
-    assert rp.week(d("2026-12-21")).programme_weeks == (4,)  # paused all week
+    assert week_of(rp, d("2026-12-21")).programme_weeks == (4,)  # paused all week
     resumed = [(w.programme_week, w.activities["squat"].values) for w in rp.when_resumed]
     assert [n for n, _ in resumed] == [4, 5, 6, 7, 8]
     assert resumed[0][1] == {"target": 3, "sets": 3, "reps": 5, "weight": 42.5}
@@ -1525,7 +1530,7 @@ def test_a_weeks_goal_is_its_running_days_targets_over_7_rounded_up(
 def test_week_items_use_sundays_values_and_the_ids_given() -> None:
     rp = replay(mockup_run(), mockup_log())
     ids = {a.key: f"id-{a.key}" for a in rp.activities}
-    items = week_items(rp, rp.week(d("2026-12-07")), ids)
+    items = week_items(rp, week_of(rp, d("2026-12-07")), ids)
     bench = next(i for i in items if i["id"] == "id-bench")
     # A pin: the bench's weight changed on Wednesday, but its target was 3 all week, so it stays 3.
     assert bench == {
@@ -1541,7 +1546,7 @@ def test_week_items_use_sundays_values_and_the_ids_given() -> None:
     ]
     assert {i["target"] for i in items} == {3}
     paused = next(
-        i for i in week_items(rp, rp.week(d("2026-12-14")), ids) if i["id"] == "id-deadlift"
+        i for i in week_items(rp, week_of(rp, d("2026-12-14")), ids) if i["id"] == "id-deadlift"
     )
     assert paused["target"] == 0
     assert validate.normalise_exercise(bench) == bench
@@ -1564,7 +1569,7 @@ def test_steps_and_a_run_keep_their_measure_running_paused_and_as_items() -> Non
     paused = rp.day(d("2026-12-07")).activities["park-run"]
     assert (paused.state, paused.values) == ("paused", {"target": 2, "measure": "run"})
     ids = {a.key: a.key for a in rp.activities}
-    items = {i["id"]: i for i in week_items(rp, rp.week(d("2026-12-07")), ids)}
+    items = {i["id"]: i for i in week_items(rp, week_of(rp, d("2026-12-07")), ids)}
     assert items["park-run"] == {
         "id": "park-run",
         "name": "Park run",
@@ -1589,7 +1594,7 @@ def test_a_split_weeks_goal_counts_the_days_the_activity_ran() -> None:
     pause = {"type": "pause-activity", "activity": "squat", "weeks": 1}
     rp = replay(plain_run(), [change(1, d("2026-12-09"), pause)])
     ids = {a.key: a.key for a in rp.activities}
-    items = {i["id"]: i for i in week_items(rp, rp.week(d("2026-12-07")), ids)}
+    items = {i["id"]: i for i in week_items(rp, week_of(rp, d("2026-12-07")), ids)}
     assert items["squat"]["target"] == 1
     assert items["squat"]["weight"] == weight(rp, d("2026-12-08"), "squat")
     assert {k: i["target"] for k, i in items.items() if k != "squat"} == {
@@ -1599,7 +1604,7 @@ def test_a_split_weeks_goal_counts_the_days_the_activity_ran() -> None:
         "plank": 3,
     }
     # The next week, paused Monday and Tuesday and back on Wednesday: 3 x 5 / 7, rounded up.
-    later = {i["id"]: i for i in week_items(rp, rp.week(d("2026-12-14")), ids)}
+    later = {i["id"]: i for i in week_items(rp, week_of(rp, d("2026-12-14")), ids)}
     assert later["squat"]["target"] == 3
 
 
@@ -1616,7 +1621,7 @@ def test_a_week_cut_by_end_programme_counts_its_days_before_the_end() -> None:
     """The replay passes End programme by, so its days from the end read as running: `last` cuts
     them. Ended from Wednesday: Monday and Tuesday at 3, so 1."""
     rp = replay(plain_run(), [])
-    week = rp.week(d("2026-12-07"))
+    week = week_of(rp, d("2026-12-07"))
     assert rp.day(d("2026-12-09")).activities["squat"].state == "running"
     ids = {a.key: a.key for a in rp.activities}
     assert {i["target"] for i in week_items(rp, week, ids, last=d("2026-12-08"))} == {1}
@@ -1865,7 +1870,9 @@ def test_an_end_a_reopen_follows_reads_as_a_pause_resumed_at_the_paused_week() -
         "Knee",
     )
     assert {a.state for a in gap.activities.values()} == {"paused"}
-    assert [day.status for day in rp.week(d("2026-12-07")).days] == ["running"] * 2 + ["paused"] * 5
+    assert [day.status for day in week_of(rp, d("2026-12-07")).days] == ["running"] * 2 + [
+        "paused"
+    ] * 5
     back = rp.day(d("2026-12-16"))
     assert (back.status, back.programme_week) == ("running", 3)
     assert back.activities["squat"].activity_week == 3
@@ -2013,7 +2020,7 @@ def test_a_run_rests_as_its_document_does(
 def test_johns_rest_week_runs_with_no_sessions_at_the_value_it_comes_back_at() -> None:
     """K170, K192: the week runs, its goal is 0, and its plan shows 45 kg, week 3's."""
     rp = replay(rest_run(rest(4)), [])
-    week = rp.week(d("2026-12-14"))
+    week = week_of(rp, d("2026-12-14"))
     squat = week.days[0].activities["squat"]
     assert (squat.state, squat.activity_week) == ("running", 3)
     assert squat.values == {"target": 0, "sets": 5, "reps": 5, "weight": 45}

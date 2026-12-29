@@ -5,7 +5,7 @@ from typing import Any
 
 import pytest
 
-from tracker_api.types import CARDIO, MOBILITY, STRENGTH
+from tracker_api.types import CARDIO, FOOD, MOBILITY, STRENGTH
 from tracker_api.validate import (
     RECOMMENDED_COLOURS,
     TODAY_BORDERS,
@@ -36,7 +36,6 @@ from tracker_api.validate import (
     pack_counts,
     parse_export,
     recovery_days,
-    strict_item,
     strict_kind_item,
     tick_mark,
     tick_sets,
@@ -124,8 +123,8 @@ def test_tick_mark_reads_mark_or_the_old_done_flag() -> None:
 
 
 def test_strict_item_returns_a_normalised_exercise() -> None:
-    result = strict_item(
-        "exercise", {"id": "pu", "name": "  Push-ups ", "reps": 10, "sets": 3, "target": 4}
+    result = strict_kind_item(
+        STRENGTH.id, {"id": "pu", "name": "  Push-ups ", "reps": 10, "sets": 3, "target": 4}
     )
     assert result.problems == []
     assert result.item == {"id": "pu", "name": "Push-ups", "sets": 3, "reps": 10, "target": 4}
@@ -133,13 +132,13 @@ def test_strict_item_returns_a_normalised_exercise() -> None:
 
 def test_strict_item_returns_a_food_with_a_target_and_no_note() -> None:
     """An item keeps no notes: they are its details, one copy for every week (D3)."""
-    result = strict_item("diet", {"id": "v", "name": "Veg", "target": 9, "notes": " raw "})
+    result = strict_kind_item(FOOD.id, {"id": "v", "name": "Veg", "target": 9, "notes": " raw "})
     assert result.problems == []
     assert result.item == {"id": "v", "name": "Veg", "target": 7}
 
 
 def test_strict_item_accepts_a_duration_alone() -> None:
-    result = strict_item("exercise", {"id": "pl", "name": "Plank", "duration": 60})
+    result = strict_kind_item(STRENGTH.id, {"id": "pl", "name": "Plank", "duration": 60})
     assert result.problems == []
     assert result.item is not None
     assert result.item["duration"] == 60
@@ -147,28 +146,28 @@ def test_strict_item_accepts_a_duration_alone() -> None:
 
 
 def test_strict_item_reports_each_problem_instead_of_dropping_the_item() -> None:
-    empty = strict_item("exercise", {"id": "a", "name": "   "})
+    empty = strict_kind_item(STRENGTH.id, {"id": "a", "name": "   "})
     assert empty.item is None
     assert empty.problems == ["name is empty"]
 
-    long = strict_item("diet", {"id": "a", "name": "x" * 81})
+    long = strict_kind_item(FOOD.id, {"id": "a", "name": "x" * 81})
     assert long.item is None
     assert long.problems == ["name is over 80 characters"]
-    assert strict_item("diet", {"id": "a", "name": "x" * 80}).problems == []
+    assert strict_kind_item(FOOD.id, {"id": "a", "name": "x" * 80}).problems == []
 
-    both = strict_item("exercise", {"id": "a", "name": "Row", "reps": 5, "duration": 30})
+    both = strict_kind_item(STRENGTH.id, {"id": "a", "name": "Row", "reps": 5, "duration": 30})
     assert both.item is None
     assert both.problems == ["give reps or seconds, not both"]
 
-    many = strict_item("exercise", {"id": "a", "name": "", "reps": 5, "duration": 30})
+    many = strict_kind_item(STRENGTH.id, {"id": "a", "name": "", "reps": 5, "duration": 30})
     assert many.problems == ["name is empty", "give reps or seconds, not both"]
 
 
 def test_strict_item_reports_a_missing_id_or_a_non_object() -> None:
-    assert strict_item("exercise", "pushups").problems == ["item is not an object"]
-    assert strict_item("exercise", {"name": "Row"}).problems == ["id is missing"]
-    assert strict_item("exercise", {"id": "a", "name": 5}).problems == ["name is empty"]
-    assert strict_item("diet", {"id": "a" * 129, "name": "Row"}).problems == [
+    assert strict_kind_item(STRENGTH.id, "pushups").problems == ["item is not an object"]
+    assert strict_kind_item(STRENGTH.id, {"name": "Row"}).problems == ["id is missing"]
+    assert strict_kind_item(STRENGTH.id, {"id": "a", "name": 5}).problems == ["name is empty"]
+    assert strict_kind_item(FOOD.id, {"id": "a" * 129, "name": "Row"}).problems == [
         "id must be 1 to 128 characters"
     ]
 
@@ -176,7 +175,7 @@ def test_strict_item_reports_a_missing_id_or_a_non_object() -> None:
 def test_strict_item_keeps_a_cardio_session_and_drops_an_exercises_fields() -> None:
     """K90: a cardio item has a duration and a distance; sets, reps, weight and per-side drop."""
     raw = {"id": "cy", "name": " Cycling ", "duration": 1800, "distance": 20.5, "reps": 3}
-    assert strict_item("cardio", raw).item == {
+    assert strict_kind_item(CARDIO.id, raw).item == {
         "id": "cy",
         "name": "Cycling",
         "duration": 1800,
@@ -568,7 +567,7 @@ def test_a_measure_that_is_none_drops_out(measure: object) -> None:
 
 def test_strict_item_names_what_a_measure_gets_wrong() -> None:
     def problems(**raw: Any) -> list[str]:
-        return strict_item("exercise", {"id": "a", "name": "A", **raw}).problems
+        return strict_kind_item(STRENGTH.id, {"id": "a", "name": "A", **raw}).problems
 
     assert problems(measure="run", sets=3, reps=5, duration=30, perSide=True) == [
         "a run has no sets, reps, seconds, per_side"
@@ -579,7 +578,7 @@ def test_strict_item_names_what_a_measure_gets_wrong() -> None:
     assert problems(measure="walk") == [
         "measure must be steps or run, or left out for reps or time"
     ]
-    assert strict_item("exercise", {"id": "a", "name": "A", "measure": "run"}).item == {
+    assert strict_kind_item(STRENGTH.id, {"id": "a", "name": "A", "measure": "run"}).item == {
         "id": "a",
         "name": "A",
         "measure": "run",

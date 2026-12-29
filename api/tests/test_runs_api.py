@@ -2507,3 +2507,37 @@ def test_a_start_a_change_an_end_and_a_reopen_have_a_last_day(
     r = client.post(f"/api/runs/{tracker}/reopen", json={"from": day(208, 1), "rev": "x"})
     by = "the programme re-opens by 18 October 2030 at the latest."
     assert (r.status_code, r.json()) == (400, late("from", by))
+
+
+def test_two_first_reads_of_the_day_seal_each_day_once(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another read seals the days between this read's load and its write lock. This one then
+    seals from what is stored by then, not from what it loaded."""
+    tracker = started(client, config, on=TODAY)["tracker"]["id"]
+    go_to(clock, "2026-10-28")
+    uid = rows(config, "SELECT id FROM users")[0][0]
+    when = data.When(clock.now, config.timezone)
+    real, others = data._load_run, 0
+
+    def load(conn: sqlite3.Connection, *args: Any) -> Any:
+        nonlocal others
+        loaded = real(conn, *args)
+        if others == 0:
+            others += 1
+            other = connect(config.db_path)
+            try:
+                data.read_run(other, uid, tracker, when)
+            finally:
+                other.close()
+        return loaded
+
+    monkeypatch.setattr(data, "_load_run", load)
+    conn = connect(config.db_path)
+    try:
+        assert data.read_run(conn, uid, tracker, when) is not None
+    finally:
+        conn.close()
+    assert [day[0] for day in sealed(config)] == [
+        (date.fromisoformat(THIS_WEEK) + timedelta(days=n)).isoformat() for n in range(9)
+    ]

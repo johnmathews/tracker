@@ -12,8 +12,8 @@ src/stores/diet.ts:
 - **A week is owned before it changes** (`own_week`, the stores' `own()`). A week with no plan of
   its own first gets a copy of the plan it shows, so the change never reaches the week it was
   carried from. The copy is a create at `rev` 0, which P7 makes safe to repeat.
-- **Items are checked strictly** (`validate.strict_item`, plus the ranges the app's forms allow),
-  and refused by name rather than clamped or dropped. A refusal changes nothing.
+- **Items are checked strictly** (`validate.strict_kind_item`, plus the ranges the app's forms
+  allow), and refused by name rather than clamped or dropped. A refusal changes nothing.
 - **Plan writes go through `data.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
   server means another device saved the week since it was read: the operation re-reads the week
   and runs again, up to `MAX_TRIES` times in all.

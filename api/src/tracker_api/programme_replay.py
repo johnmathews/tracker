@@ -10,8 +10,9 @@ shown on a sealed day reads the sealed record, never the replay's own output (P1
 
 ## A change
 
-W3 stores each change as a row: `seq`, `from_date`, `made_at`, the body as JSON, `reason`, `source`
-and `undone_by`. The body is a JSON object tagged by `type`, one per row of the spec's §7 table:
+`data.change_run` stores each change as a row: `seq`, `from_date`, `made_at`, the body as JSON,
+`reason`, `source` and `undone_by`. The body is a JSON object tagged by `type`, one per row of the
+spec's §7 table:
 
 | `type`             | Keys                                                                      |
 | ------------------ | ------------------------------------------------------------------------- |
@@ -364,7 +365,7 @@ class RunActivity:
     #: The add-activity change, or None for the programme's own.
     added_by: int | None
     ended_on: date | None
-    #: Ended before it had a day: W4 deletes the item outright (§7).
+    #: Ended before it had a day: `data.change_run` deletes the item outright (§7).
     deleted: bool
 
 
@@ -390,11 +391,6 @@ class Replay:
         if not 0 <= index < 7 * len(self.weeks):
             raise KeyError(when)
         return self.weeks[index // 7].days[index % 7]
-
-    def week(self, when: date) -> WeekPlan:
-        """The calendar week holding `when`."""
-        self.day(when)
-        return self.weeks[(when - self.weeks[0].monday).days // 7]
 
 
 # ---- The engine ----
@@ -426,6 +422,8 @@ class _Act:
     rested: int = 0
     ended_on: date | None = None
     deleted: bool = False
+    #: Its state on the day being worked out, and its week when it has one (`_Sim._settle`).
+    today: tuple[ActivityState, int | None] = ("not-started", None)
     #: The last day worked out, with what it was worked out from (`_Sim._day_of`).
     shown_as: tuple[tuple[object, ...], ActivityDay] | None = None
 
@@ -528,6 +526,7 @@ class _Sim:
                 return day
             if len(self.days) >= MAX_REPLAY_DAYS:
                 raise ValueError("the run is longer than twenty years.")
+            self._settle(day)
             self.days.append(self._emit(day))
             if stop is not None and day >= stop:
                 return day + timedelta(days=1)
@@ -835,10 +834,7 @@ class _Sim:
                 rate = value if rule.rate == key else None
                 if start is None and add is None and rate is None:
                     continue
-                if start is not None and add is None and rate is None:
-                    self._set_series(act, name, day, start=start)
-                else:
-                    self._set_series(act, name, day, start=start, add=add, rate=rate)
+                self._set_series(act, name, day, start=start, add=add, rate=rate)
 
     # -- a day --
 
@@ -907,48 +903,54 @@ class _Sim:
             values["measure"] = act.activity.measure
         return ActivityDay(state="running", activity_week=week, values=values, base=base, hand=hand)
 
-    def _emit(self, day: date) -> DayPlan:
-        if self.status == "before":
-            return DayPlan(
-                date=day,
-                status="before-start",
-                activities={k: ActivityDay(state="not-started") for k in self.acts},
-            )
-        acts: dict[str, ActivityDay] = {}
-        for key, act in self.acts.items():
+    def _settle(self, day: date) -> None:
+        """The last step of a day: where each activity stands on it (`_Act.today`), once every
+        change of the day is in. A rest starts and ends here, and an activity's last week moves,
+        so each day is settled once, in order, whether or not anything reads it."""
+        for act in self.acts.values():
             week = self.pw - act.offset
             if act.status == "ended":
-                acts[key] = ActivityDay(state="ended")
+                act.today = ("ended", None)
+                continue
+            if act.status == "paused":
+                week = self._comes_back(act)
+            if self.status == "before" or week < 1:
+                act.today = ("not-started", None)
             elif act.status == "paused" or self.status == "paused":
-                if act.status == "paused":
-                    week = self._comes_back(act)
-                    until, reason = act.until, act.reason
-                else:
-                    assert self.pause is not None
-                    until, reason = self.pause.until, self.pause.reason
-                    if week >= 1:
-                        week = self._week(act, day)[0]
-                if week < 1:
-                    acts[key] = ActivityDay(state="not-started")
-                    continue
+                if act.status != "paused":
+                    week = self._week(act, day)[0]
+                act.today = ("paused", week)
                 act.appeared, act.shown = True, week
-                acts[key] = self._day_of(
-                    act,
-                    ("paused", week, until, reason),
-                    partial(self._paused, act, week, until, reason),
-                )
-            elif week < 1:
-                acts[key] = ActivityDay(state="not-started")
             else:
                 week, resting = self._week(act, day)
                 if resting:
                     act.rest = week
                 elif act.rest is not None:
                     self._end_rest(act)
+                act.today = ("running", week)
+                act.appeared, act.last_week, act.shown = True, week, week
+
+    def _emit(self, day: date) -> DayPlan:
+        """The day as `_settle` left it. It changes nothing."""
+        acts: dict[str, ActivityDay] = {}
+        for key, act in self.acts.items():
+            state, week = act.today
+            if week is None:
+                acts[key] = ActivityDay(state="not-started" if self.status == "before" else state)
+            elif state == "paused":
+                at = act if act.status == "paused" else self.pause
+                assert at is not None
+                acts[key] = self._day_of(
+                    act,
+                    ("paused", week, at.until, at.reason),
+                    partial(self._paused, act, week, at.until, at.reason),
+                )
+            else:
                 acts[key] = self._day_of(
                     act, ("running", self.pw, week), partial(self._running, act, week, day)
                 )
-                act.appeared, act.last_week, act.shown = True, week, week
+        if self.status == "before":
+            return DayPlan(date=day, status="before-start", activities=acts)
         paused = self.status == "paused" and self.pause is not None
         return DayPlan(
             date=day,
@@ -977,6 +979,7 @@ class _Sim:
                 self._step(day)
                 if self.status == "ended":
                     return out
+            self._settle(day)
             plan = self._emit(day)
             if day.weekday() == 6:
                 out.append(
@@ -1511,9 +1514,10 @@ class Preview:
     token: str
     #: The change to append when confirmed.
     change: Change
-    #: For an undo, the change it reverses (W4 sets that row's `undone_by`).
+    #: For an undo, the change it reverses (`data.change_run` sets that row's `undone_by`).
     undoes: int | None
-    #: For an end-activity on an activity with no days yet, its key: W4 deletes it outright.
+    #: For an end-activity on an activity with no days yet, its key: `data.change_run` deletes it
+    #: outright.
     deletes: str | None
 
 
@@ -1638,7 +1642,7 @@ def preview_change(
     )
 
 
-# ---- For W4: plan items and sealed days ----
+# ---- For data.py: plan items and sealed days ----
 
 
 def week_goal(days: Iterable[ActivityDay]) -> int:

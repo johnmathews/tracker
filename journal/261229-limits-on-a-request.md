@@ -1,7 +1,7 @@
 # 2026-12-29: limits on what one request can use
 
 > Purpose: what changed in how the API reads a request, and what was measured. The decisions
-> are K463 to K465.
+> are K463 to K466.
 
 ## 1. What was asked
 
@@ -24,6 +24,9 @@ to be fixed.
   sat out that programme week.
 - **A week's plan holds 200 items at most** (K465), and a Work chart reads each activity in its own weeks only. A plan of
   200 items over 156 weeks peaks at 152 MiB. 1,500 random plans gave the same charts before and after.
+- **Four programme changes that did something other than they said** are refused, or work (K466).
+- **The replay's day has two steps**: `_settle` moves each activity's state and `_emit` reads it, so leaving a day's output
+  out can't change a later day. The same 800 logs gave the same days.
 
 ## 3. Worth knowing
 
