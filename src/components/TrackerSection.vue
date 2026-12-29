@@ -21,7 +21,7 @@ import { useDayMarks } from '@/composables/dayMarks'
 import { useTrackerLinks } from '@/composables/trackerLinks'
 import { useTightList } from '@/composables/tightList'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { FOLDED } from '@/lib/folded'
+import { FOLDED, SHORT } from '@/lib/folded'
 import { dayText, reasonText, weekOf } from '@/lib/programmes'
 import type { Tracked } from '@/lib/tracker'
 import { SectionHeader } from '@/components/ui/section-header'
@@ -280,7 +280,7 @@ const targetShown = computed(() => planner.dailyGoal && dailyTarget.value !== nu
 /* ---- The tracker's name as the title (K350, mockup 261219-name-title; everyone's, K373). ---- */
 
 const folded = useMediaQuery(FOLDED)
-const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const short = useMediaQuery(SHORT)
 /**
  * The band names the tracker on show, so the title line goes, but on a short screen, which has no
  * band and keeps its line (K284). Edit plan's bar has the name as its field (AppNavbar).

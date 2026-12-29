@@ -55,7 +55,7 @@ import {
   useScreenSprint,
 } from '@/composables/screenSprint'
 import { closeDialog, dialogForKey, dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
-import { FOLDED } from '@/lib/folded'
+import { FOLDED, SHORT } from '@/lib/folded'
 import { shortcutList } from '@/lib/shortcutList'
 import { ShortcutsDialog } from '@/components/ui/shortcuts-dialog'
 import { useEscapeBack } from '@/composables/escapeBack'
@@ -1025,7 +1025,7 @@ const landscape = useMediaQuery('(orientation: landscape)')
 // A short screen (a phone on its side, main.css's `short:`): the bar stays out of sight in Edit plan
 // too, brought down by each tracker's week button, so Edit plan's rows have the view's screen
 // (K284, K295).
-const shortScreen = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const shortScreen = useMediaQuery(SHORT)
 watchEffect(() => {
   store.stripScreen = phone.value
   store.landscape = landscape.value

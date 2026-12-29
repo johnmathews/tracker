@@ -8,6 +8,7 @@ import { useProgrammesStore } from '@/stores/programmes'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { useHugTiles } from '@/composables/hugTiles'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { SHORT } from '@/lib/folded'
 import { offDays } from '@/lib/programmes'
 import { SCREEN, TODAY_NAME, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { doneToday, plannedText, todayStanding, type TodayStanding } from '@/lib/today'
@@ -73,7 +74,7 @@ const count = computed(() => {
 })
 
 /** A short screen has no band, so its title is on a line of its own, after Menu (K284, K374). */
-const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const short = useMediaQuery(SHORT)
 /** The tiles' places (K501), and the lists as wide as they reach (K439). */
 const lists = useTemplateRef<HTMLElement>('lists')
 useHugTiles(lists)

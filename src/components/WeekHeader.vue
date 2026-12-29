@@ -11,6 +11,7 @@ import { PositionDots } from '@/components/ui/position-dots'
 import { TooltipGroup } from '@/components/ui/tooltip'
 import { fitBandName } from '@/composables/bandName'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { FOLDED, SHORT } from '@/lib/folded'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { useTrackerOnShow } from '@/composables/trackerOnShow'
 import AppSidebar from '@/components/AppSidebar.vue'
@@ -38,7 +39,7 @@ const trackers = useTrackersStore()
  * A short screen has no band (K284): each tracker's title line has its Menu (TrackerSection,
  * K374), and the band keeps only the week's h1, for a screen reader.
  */
-const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const short = useMediaQuery(SHORT)
 /** The band names the tracker on show; the week is its h1 for a screen reader. */
 const nameBand = computed(() => !short.value)
 /** The tracker on show's name, or "Today" (K432), the band's title. */
@@ -52,9 +53,7 @@ const bandTint = computed(() => {
 /* ---- Where you are in the trackers (K443). ---- */
 
 /** A phone, a tablet held upright or a narrow window: the dots go down the margin. */
-const folded = useMediaQuery(
-  'screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px)',
-)
+const folded = useMediaQuery(FOLDED)
 /** A mouse or trackpad: a dot can be pressed. A finger's target would be too small. */
 const mouse = useMediaQuery('(hover: hover) and (pointer: fine)')
 /** Today while it shows, then each tracker. */

@@ -4,7 +4,7 @@ import { Check, ChevronLeft, ChevronRight } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { weekRange } from '@/lib/dates'
-import { FOLDED } from '@/lib/folded'
+import { FOLDED, SHORT } from '@/lib/folded'
 import { TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { MAX_TRACKER_NAME, trackerTint } from '@/lib/trackers'
 import { Button } from '@/components/ui/button'
@@ -125,7 +125,7 @@ const hereLinks = useTrackerLinks(() => here.value?.id ?? null)
  * A short screen keeps its bar, brought down by a tracker's week: it has no band to match (K284,
  * K374).
  */
-const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const short = useMediaQuery(SHORT)
 /** Elsewhere the bar is laid out as the week band's line, Menu at its start (K369). */
 const nameBand = computed(() => !short.value)
 /** A phone, or a tablet held upright: Edit plan's Save is its tick alone (K377). */

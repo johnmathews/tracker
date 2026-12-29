@@ -39,6 +39,7 @@ import {
   sidebarToggle,
 } from '@/composables/sidebar'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { SHORT } from '@/lib/folded'
 import { useDeleteTracker } from '@/composables/deleteTracker'
 import { restOnTracker, screenInView } from '@/composables/screenSprint'
 import { dropPointerFocus, useShortcuts } from '@/composables/shortcuts'
@@ -165,7 +166,7 @@ function deleteByItem(ev: MouseEvent): void {
  * (K284). Focus goes back to where the keyboard had it, and nowhere if it was nowhere, so no ring
  * comes up on Menu (K376).
  */
-const short = useMediaQuery('(orientation: landscape) and (max-height: 540px)')
+const short = useMediaQuery(SHORT)
 useShortcuts(() => ({
   d: () => {
     const inView = short.value ? screenInView()?.dataset.tracker : undefined
