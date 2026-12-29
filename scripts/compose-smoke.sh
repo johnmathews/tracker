@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # End-to-end check of both images behind nginx, as production runs them (docs/deployment.md).
 # Builds and starts docker-compose.yml, signs a user up through the /api proxy, writes and reads
-# data, checks the write guard, checks each container stops promptly while a client holds a
-# response open, then checks nginx still serves the app with the API stopped.
+# data, checks the write guard, checks the API turns away requests past its limit and carries on,
+# checks each container stops promptly while a client holds a response open, then checks nginx still
+# serves the app with the API stopped.
 # With WEB_IMAGE and API_IMAGE set, it starts those images instead of building any: docker.yml
 # does, for the two it has just pushed, before production may pull them.
 # Used by CI (docker.yml) and runnable locally. Leaves nothing running.
@@ -51,6 +52,24 @@ curl -s -b "$JAR" "$BASE/api/state" | grep -q '"pu":\["partial"' || fail "state 
 expect_status 403 -b "$JAR" -X PUT -H 'Origin: http://evil.example' -H 'Content-Type: application/json' \
   -d '{"done":true}' "$BASE/api/ticks/exercise/2026-10-19/pu/1"
 echo "sign-up, write, read and the origin check work through nginx"
+
+# The API takes a limited number of requests at once and answers 503 past it (K472). The client opens
+# more connections than that from inside the compose network, then asks on each of them.
+CROWD='
+import collections, socket
+held = [socket.create_connection(("fitness-api", 8000), timeout=20) for _ in range(60)]
+for s in held:
+    s.sendall(b"GET /api/healthz HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+print(collections.Counter(s.recv(12)[9:12].decode() for s in held)["503"])
+'
+api=$(compose ps -q fitness-api)
+started=$(docker inspect -f '{{.State.StartedAt}}' "$api")
+refused=$(docker run --rm --network "${PROJECT}_default" --entrypoint python \
+  "$(compose images -q fitness-api)" -c "$CROWD")
+[ "$refused" -gt 0 ] || fail "60 requests at once were all taken: the API has no limit"
+[ "$(curl -s "$BASE/api/healthz")" = '{"ok":true}' ] || fail "healthz after 60 requests at once"
+[ "$(docker inspect -f '{{.State.StartedAt}}' "$api")" = "$started" ] || fail "the API restarted"
+echo "of 60 requests at once the API refused $refused, and carried on"
 
 # A client that stops reading an MCP response holds the request open. Each container must still
 # exit by itself well inside Docker's 10 s grace period, not wait for SIGKILL (JOH-38). The

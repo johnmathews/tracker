@@ -31,6 +31,8 @@ HEALTHCHECK --interval=30s --timeout=3s CMD ["python", "-c", "import urllib.requ
 # On SIGTERM uvicorn waits for open requests, with no limit by default. A client that stops
 # reading an MCP response holds one open, and Docker sends SIGKILL after 10 s (JOH-38). After
 # 3 s uvicorn cancels what is left and runs the app's shutdown (docs/deployment.md §1).
+# At most 40 requests at once, so that they fit in the container's memory. Past that uvicorn
+# answers a plain 503, which the app treats as offline and tries again (K472).
 CMD ["python", "-m", "uvicorn", "--factory", "tracker_api.app:create_app_from_env", \
      "--host", "0.0.0.0", "--port", "8000", "--no-server-header", \
-     "--timeout-graceful-shutdown", "3"]
+     "--timeout-graceful-shutdown", "3", "--limit-concurrency", "40"]

@@ -1,7 +1,7 @@
 # 2026-12-29: releases and backups that can be trusted
 
 > Purpose: what changed in how a commit reaches production and how the data comes back. The decisions are K468
-> to K471.
+> to K472.
 
 ## 1. What was asked
 
@@ -23,6 +23,8 @@ to be fixed.
 - **An alert** for a daily backup that stops is described in [deployment.md](../docs/deployment.md) §4.2, for the home
   server's Grafana (K470).
 - **The README** says to set the client address behind a proxy.
+- **The API takes 40 requests at once** and answers 503 past that, and the docs give its container 256 MB (K472). In a
+  burst uvicorn counts open connections, so it can refuse more than the ones past 40. They pass on the next try.
 
 ## 3. Worth knowing
 

@@ -62,6 +62,11 @@ the MCP tools count today and this week. The container's clock stays in UTC. The
 ships the IANA zone files (checked on 2026-11-01, and on every build by the arm64 smoke test), so
 any zone name works, and an unknown one stops the API at startup, as any bad setting does.
 
+**Requests at once.** The API takes 40 at a time (`--limit-concurrency` in `api/Dockerfile`, K472), so that they
+fit in its memory. Past that it answers a plain 503, which the app treats as offline and tries again. The
+health check gets the 503 too, so a container that stays full reads as unhealthy. nginx passes a request on only
+once its whole body has arrived, so a slow upload doesn't take a place. The smoke test checks the limit.
+
 **Memory.** Measured on the API image on 2026-10-24 by reading the container's
 `memory.peak` cgroup file:
 
@@ -77,9 +82,10 @@ after another, so the peak stays at one hash's 64 MiB.
 The MCP SDK raised these on 2026-11-01. Measured the same way, after a sign-up, a login and ten
 MCP tool calls, the peak was 126 MiB in three runs. On the image before MCP it was 108–111 MiB.
 Resting memory rose from about 44 MiB to about 60 MiB. One run, the first start after a build,
-read 140 MiB. Give the API **`mem_limit: 192m`**, as the compose example in the README does: 160m
-holds the peak, and 192m leaves room for that first start. John's home server has run 192m since
-2026-11-02. The web container's 64m would be killed by the first login.
+read 140 MiB.
+
+On 2026-12-29 the API rested at 104 MiB. Give it **`mem_limit: 256m`**, as the compose example in the README
+does (K472). The web container's 64m would be killed by the first login.
 
 `docker compose up --build` runs both images locally: the app on `http://localhost:8083` and the API
 on `http://localhost:8000`, with the API's data in the `api-data` volume. Create a first account at
