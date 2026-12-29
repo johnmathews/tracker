@@ -28,7 +28,7 @@ DAY = 86_400
 
 def make_user(conn: sqlite3.Connection, config: Config, name: str = "alice@example.com") -> int:
     token = auth.mint_link(conn, config, "invite", name)
-    return auth.redeem(conn, config, token, PASSWORD)
+    return auth.redeem(conn, config, token, PASSWORD).user_id
 
 
 def test_production_hasher_uses_argon2_cffi_defaults() -> None:
@@ -66,8 +66,10 @@ def test_hashing_runs_one_at_a_time(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_invite_then_login(conn: sqlite3.Connection, config: Config) -> None:
     uid = make_user(conn, config)
-    assert auth.login(conn, config, "alice@example.com", PASSWORD) == uid
-    assert auth.login(conn, config, "ALICE@example.com", PASSWORD) == uid  # usernames ignore case
+    assert auth.login(conn, config, "alice@example.com", PASSWORD).user_id == uid
+    assert (
+        auth.login(conn, config, "ALICE@example.com", PASSWORD).user_id == uid
+    )  # usernames ignore case
 
 
 @pytest.mark.parametrize(
@@ -145,7 +147,7 @@ def test_a_disabled_user_cannot_log_in_and_loses_sessions(
     with pytest.raises(AuthError, match="invalid"):
         auth.login(conn, config, "alice@example.com", PASSWORD)
     auth.set_disabled(conn, "alice@example.com", False)
-    assert auth.login(conn, config, "alice@example.com", PASSWORD) == uid
+    assert auth.login(conn, config, "alice@example.com", PASSWORD).user_id == uid
 
 
 def test_sessions_slide_and_expire(conn: sqlite3.Connection, config: Config, clock: Clock) -> None:
@@ -258,9 +260,9 @@ def test_reset_sets_the_password_ends_sessions_and_unlocks(
             auth.login(conn, config, "alice@example.com", "wrong password!")
     token = auth.mint_link(conn, config, "reset", "alice@example.com")
     assert auth.link_info(conn, config, token) == ("reset", "alice@example.com")
-    assert auth.redeem(conn, config, token, "a brand new password") == uid
+    assert auth.redeem(conn, config, token, "a brand new password").user_id == uid
     assert auth.session_user(conn, config, session) is None
-    assert auth.login(conn, config, "alice@example.com", "a brand new password") == uid
+    assert auth.login(conn, config, "alice@example.com", "a brand new password").user_id == uid
     with pytest.raises(AuthError, match="invalid"):
         auth.login(conn, config, "alice@example.com", PASSWORD)
 
@@ -303,7 +305,7 @@ def test_two_redemptions_race_and_only_one_wins(conn: sqlite3.Connection, config
     def go(c: sqlite3.Connection) -> None:
         barrier.wait()
         try:
-            results.append(auth.redeem(c, config, token, PASSWORD))
+            results.append(auth.redeem(c, config, token, PASSWORD).user_id)
         except AuthError as e:
             results.append(e.code)
 
@@ -392,7 +394,7 @@ def test_failures_from_one_client_leave_the_account_usable_from_another(
         with pytest.raises(AuthError, match="locked"):
             auth.login(conn, config, "alice@example.com", PASSWORD)
     with from_client("198.51.100.4"):
-        assert auth.login(conn, config, "alice@example.com", PASSWORD) == uid
+        assert auth.login(conn, config, "alice@example.com", PASSWORD).user_id == uid
     with from_client("203.0.113.7"), pytest.raises(AuthError, match="locked"):
         auth.login(conn, config, "alice@example.com", PASSWORD)  # still locked there
 
@@ -421,7 +423,9 @@ def test_a_reset_unlocks_every_client(conn: sqlite3.Connection, config: Config) 
     auth.redeem(conn, config, token, "a brand new password")
     for name in ("a", "b"):
         with from_client(name):
-            assert auth.login(conn, config, "alice@example.com", "a brand new password") == uid
+            assert (
+                auth.login(conn, config, "alice@example.com", "a brand new password").user_id == uid
+            )
 
 
 def test_two_databases_keep_separate_lockouts(
@@ -774,10 +778,10 @@ def test_past_the_budget_a_client_that_signed_in_before_still_can(
 ) -> None:
     uid = make_user(conn, budget)
     with from_client("owner"):
-        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD).user_id == uid
     spend_budget(conn, budget)
     with from_client("owner"):
-        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD).user_id == uid
         # It keeps its own per-client limit.
         fail_five(conn, budget)
         with pytest.raises(AuthError, match="locked"):
@@ -797,7 +801,7 @@ def test_past_the_budget_a_browser_signed_in_to_the_account_still_can(
     with from_client("new"), with_session(others), pytest.raises(AuthError, match="locked"):
         auth.login(conn, budget, "alice@example.com", PASSWORD)
     with from_client("new"), with_session(session):
-        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD).user_id == uid
 
 
 def test_a_reset_restores_the_budget(conn: sqlite3.Connection, budget: Config) -> None:
@@ -805,7 +809,7 @@ def test_a_reset_restores_the_budget(conn: sqlite3.Connection, budget: Config) -
     spend_budget(conn, budget)
     auth.redeem(conn, budget, auth.mint_link(conn, budget, "reset", "alice@example.com"), PASSWORD)
     with from_client("x3"):
-        assert auth.login(conn, budget, "alice@example.com", PASSWORD) == uid
+        assert auth.login(conn, budget, "alice@example.com", PASSWORD).user_id == uid
 
 
 def test_a_reset_forgets_which_clients_signed_in(conn: sqlite3.Connection, budget: Config) -> None:
@@ -829,7 +833,7 @@ def test_the_budget_is_per_account(conn: sqlite3.Connection, budget: Config) -> 
     bob = make_user(conn, budget, "bob@example.com")
     spend_budget(conn, budget)
     with from_client("x3"):
-        assert auth.login(conn, budget, "bob@example.com", PASSWORD) == bob
+        assert auth.login(conn, budget, "bob@example.com", PASSWORD).user_id == bob
 
 
 @contextmanager
@@ -850,8 +854,8 @@ def test_signup_stores_the_email_lower_cased_and_signs_in_by_it(
     uid = auth.signup(conn, config, "  Bob@Example.COM ", PASSWORD)
     row = conn.execute("SELECT username FROM users WHERE id = ?", (uid,)).fetchone()
     assert row["username"] == "bob@example.com"
-    assert auth.login(conn, config, "bob@example.com", PASSWORD) == uid
-    assert auth.login(conn, config, "BOB@example.com", PASSWORD) == uid
+    assert auth.login(conn, config, "bob@example.com", PASSWORD).user_id == uid
+    assert auth.login(conn, config, "BOB@example.com", PASSWORD).user_id == uid
 
 
 @pytest.mark.parametrize(

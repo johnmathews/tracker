@@ -39,7 +39,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from .auth import DAY, AuthError, TokenScope, token_hash
+from .auth import DAY, AuthError, TokenScope, Verified, check_current, token_hash
 from .config import Config
 from .db import transaction
 
@@ -586,7 +586,7 @@ def approve(
     conn: sqlite3.Connection,
     config: Config,
     request_id: str,
-    user_id: int,
+    who: Verified,
     *,
     write: bool,
     limit: int | None = MAX_GRANTS,
@@ -594,13 +594,15 @@ def approve(
     """Approve the request for the user: a new grant, `write` or `read` by the consent screen's
     box, and its code. The request is used up.
 
-    The caller has already proved the password with `auth.login` (Argon2, the shared lockout),
-    which runs outside any transaction; nothing here hashes, so the write lock is held briefly.
+    `who` is `auth.login`'s answer (Argon2, the shared lockout), which runs outside any
+    transaction; nothing here hashes, so the write lock is held briefly.
 
-    AuthError `no-request`, `no-user`, `disabled`, or with a `limit`, `too-many-connections`
+    AuthError `no-request`, `no-user`, `disabled`, `invalid` when the password has changed since
+    it was checked, or with a `limit`, `too-many-connections`
     when the user already holds that many live grants. The count and the insert share one write
     transaction, so two approvals cannot both take the last place; a refusal leaves the request
     for another try."""
+    user_id = who.user_id
     now = config.clock()
     code = CODE_PREFIX + _b64(secrets.token_bytes(32))
     grant_id = secrets.token_hex(16)
@@ -614,6 +616,7 @@ def approve(
             raise AuthError("no-user")
         if user["disabled"]:
             raise AuthError("disabled")
+        check_current(conn, config, who)
         if limit is not None:
             held = conn.execute(
                 "SELECT count(*) FROM oauth_grants WHERE user_id = ?", (user_id,)

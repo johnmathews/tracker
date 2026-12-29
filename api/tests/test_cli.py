@@ -54,7 +54,7 @@ def test_reset_disable_enable_and_revoke(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     token = auth.mint_link(conn, config, "invite", "alice@example.com")
-    uid = auth.redeem(conn, config, token, PASSWORD)
+    uid = auth.redeem(conn, config, token, PASSWORD).user_id
     auth.create_session(conn, config, uid)
     code, out, _ = run(env, capsys, "users")
     assert code == 0
@@ -188,7 +188,7 @@ def api_token(out: str) -> str:
 def alice(config: Config, conn: sqlite3.Connection) -> int:
     return auth.redeem(
         conn, config, auth.mint_link(conn, config, "invite", "alice@example.com"), PASSWORD
-    )
+    ).user_id
 
 
 def test_token_create_prints_a_working_token_once(

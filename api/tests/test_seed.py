@@ -85,7 +85,7 @@ def test_creates_a_confirmed_demo_account_that_signs_in(
     result = seed.seed(conn, local, seed.DEMO_EMAIL, None)
     assert result["created"]
     uid = user_id(conn, seed.DEMO_EMAIL)
-    assert auth.login(conn, local, seed.DEMO_EMAIL, seed.DEMO_PASSWORD) == uid
+    assert auth.login(conn, local, seed.DEMO_EMAIL, seed.DEMO_PASSWORD).user_id == uid
     # No mail on a local stack, so the account starts confirmed.
     assert auth.confirmed(conn, uid) is True
 
@@ -192,7 +192,7 @@ def test_an_existing_account_keeps_its_password_and_its_own_marks(
     set_tick(conn, uid, "exercise", week, "pu", 0, "missed", quota=local.user_quota_bytes)
     result = seed.seed(conn, local, "alice@example.com", "ignored password")
     assert not result["created"]
-    assert auth.login(conn, local, "alice@example.com", "her own password") == uid
+    assert auth.login(conn, local, "alice@example.com", "her own password").user_id == uid
     log = tracked(conn, local, uid, "exercise")["log"]
     assert log[week]["pu"][0] == "missed"
 

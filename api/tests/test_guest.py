@@ -538,7 +538,7 @@ def test_a_deleted_guests_id_reused_carries_no_lockout(
         auth.delete_account(conn, config, uid)
     assert auth.signup(conn, config, "new@example.com", PASSWORD) == uid
     with from_client("10.0.0.9"):
-        assert auth.login(conn, config, "new@example.com", PASSWORD) == uid
+        assert auth.login(conn, config, "new@example.com", PASSWORD).user_id == uid
 
 
 # --- what a guest can't do (docs/api.md §4) -----------------------------------------------------
@@ -866,4 +866,4 @@ def test_a_kept_account_starts_with_no_lockout(conn: sqlite3.Connection, config:
                 auth.login(conn, config, name_of(conn, uid), "a wrong password")
     auth.keep_guest(conn, config, uid, EMAIL, PASSWORD)
     with from_client("10.0.0.9"):
-        assert auth.login(conn, config, EMAIL, PASSWORD) == uid
+        assert auth.login(conn, config, EMAIL, PASSWORD).user_id == uid

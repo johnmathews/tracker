@@ -161,6 +161,16 @@ class SessionUser:
 
 
 @dataclass(frozen=True)
+class Verified:
+    """An account whose password was just checked or set, and the hash it had then. Hashing runs
+    outside any transaction, so what is made from it (a session, an OAuth connection) first asks
+    `check_current` under the write lock."""
+
+    user_id: int
+    password_hash: str
+
+
+@dataclass(frozen=True)
 class TokenUser:
     """Who a personal API token acts as, and what it may do."""
 
@@ -342,6 +352,12 @@ def _signed_in_here(conn: sqlite3.Connection, config: Config, user_id: int) -> b
     return row is not None
 
 
+def _client_of_account(config: Config, user_id: int) -> Key:
+    """The request's client, as the failure counts and the known clients name it."""
+    client = CLIENT.get()
+    return str(config.db_path), user_id, client.key if client else ""
+
+
 def _remember(key: Key) -> None:
     _KNOWN.pop(key, None)
     _KNOWN[key] = None
@@ -361,8 +377,9 @@ def _forget_failures(config: Config, user_id: int) -> None:
         _BUDGET.pop((db, user_id), None)
 
 
-def login(conn: sqlite3.Connection, config: Config, username: str, password: str) -> int:
-    """The user's id, or AuthError `invalid`, `locked` or `busy` (docs/api.md §4).
+def login(conn: sqlite3.Connection, config: Config, username: str, password: str) -> Verified:
+    """The account the password is right for, or AuthError `invalid`, `locked` or `busy`
+    (docs/api.md §4).
 
     - Five failures from one client (`CLIENT`) in `lockout_minutes` lock that client out of the
       account.
@@ -380,8 +397,7 @@ def login(conn: sqlite3.Connection, config: Config, username: str, password: str
         verify_password(_dummy(), password)
         raise AuthError("invalid")
     uid = int(row["id"])
-    client = CLIENT.get()
-    key = (str(config.db_path), uid, client.key if client else "")
+    key = _client_of_account(config, uid)
     window = config.lockout_minutes * 60
     with _FAILURES_LOCK:
         left = _lock_left(key, now)
@@ -405,8 +421,22 @@ def login(conn: sqlite3.Connection, config: Config, username: str, password: str
         if ok and not disabled["disabled"]:
             _FAILURES.pop(key, None)
             _remember(key)
-            return uid
+            return Verified(uid, row["password_hash"])
         _record_failure(key, config, now)
+    raise AuthError("invalid")
+
+
+def check_current(conn: sqlite3.Connection, config: Config, who: Verified) -> None:
+    """AuthError `invalid` unless the account is enabled and its password is still the one `who`
+    was verified with. Call it in the transaction that makes something from `who`. A client
+    refused here is no longer a known one, since the password it holds is not the current one."""
+    row = conn.execute(
+        "SELECT password_hash, disabled FROM users WHERE id = ?", (who.user_id,)
+    ).fetchone()
+    if row is not None and row["password_hash"] == who.password_hash and not row["disabled"]:
+        return
+    with _FAILURES_LOCK:
+        _KNOWN.pop(_client_of_account(config, who.user_id), None)
     raise AuthError("invalid")
 
 
@@ -623,6 +653,8 @@ def _session_end(config: Config, now: int, guest_until: int | None) -> int:
 
 
 def create_session(conn: sqlite3.Connection, config: Config, user_id: int) -> str:
+    """A session for an account made in this request, a guest's or a sign-up's. After a password
+    check or a link, use `start_session`."""
     token = secrets.token_urlsafe(32)
     now = config.clock()
     (guest_until,) = conn.execute(
@@ -634,6 +666,15 @@ def create_session(conn: sqlite3.Connection, config: Config, user_id: int) -> st
         (token_hash(token), user_id, now, now, _session_end(config, now, guest_until)),
     )
     return token
+
+
+def start_session(conn: sqlite3.Connection, config: Config, who: Verified) -> str:
+    """A session for an account whose password was just checked or set, or AuthError `invalid` if
+    the password has changed since or the account is disabled. The check and the insert share one
+    write transaction, so a reset or a disable ends the session or stops it being made."""
+    with transaction(conn):
+        check_current(conn, config, who)
+        return create_session(conn, config, who.user_id)
 
 
 def session_user(conn: sqlite3.Connection, config: Config, token: str) -> SessionUser | None:
@@ -755,13 +796,15 @@ def create_token(
     name: str,
     scope: TokenScope,
     limit: int | None = None,
+    session: str | None = None,
 ) -> str:
     """A new personal API token for the user, returned this once: only its hash is kept.
 
     AuthError `token-name` for a name that is not 1 to 64 printable characters once trimmed,
     `no-user`, `disabled` or `guest`, since a disabled account's or a guest's tokens would not
     work. With a `limit`, `too-many-tokens` when the user already holds that many; the count and
-    the insert share one write transaction, so two requests cannot both take the last place."""
+    the insert share one write transaction, so two requests cannot both take the last place.
+    With the `session` that asks for it, `auth` when that session has ended meanwhile."""
     name = name.strip()
     if not 1 <= len(name) <= MAX_TOKEN_NAME or not name.isprintable():
         raise AuthError("token-name")
@@ -775,6 +818,13 @@ def create_token(
             raise AuthError("disabled")
         if user["guest_until"] is not None:
             raise AuthError("guest")
+        if session is not None:
+            live = conn.execute(
+                "SELECT 1 FROM sessions WHERE token_hash = ? AND user_id = ?",
+                (token_hash(session), user["id"]),
+            ).fetchone()
+            if live is None:
+                raise AuthError("auth")
         if limit is not None:
             held = conn.execute(
                 "SELECT COUNT(*) FROM api_tokens WHERE user_id = ?", (user["id"],)
@@ -927,8 +977,8 @@ def link_info(conn: sqlite3.Connection, config: Config, token: str) -> tuple[Lin
     return None if row is None else (row["kind"], row["username"])
 
 
-def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) -> int:
-    """Set the password for an invite or reset link, consuming it; returns the user's id."""
+def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) -> Verified:
+    """Set the password for an invite or reset link, consuming it; returns the account."""
     if not MIN_PASSWORD <= len(password) <= MAX_PASSWORD:
         raise AuthError("password")
     if link_info(conn, config, token) is None:
@@ -950,7 +1000,7 @@ def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) 
                 )
             except sqlite3.IntegrityError:
                 raise AuthError("exists") from None
-            return int(cur.lastrowid or 0)
+            return Verified(int(cur.lastrowid or 0), password_hash)
         uid = int(row["user_id"])
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (password_hash, uid))
         if row["mailed"]:
@@ -963,7 +1013,7 @@ def redeem(conn: sqlite3.Connection, config: Config, token: str, password: str) 
         conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
         end_credentials(conn, uid)
         _forget_failures(config, uid)
-        return uid
+        return Verified(uid, password_hash)
 
 
 def confirmed(conn: sqlite3.Connection, user_id: int) -> bool | None:

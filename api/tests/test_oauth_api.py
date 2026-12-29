@@ -30,6 +30,7 @@ from .test_oauth import (
     CLAUDE_CODE,
     StubFetch,
     pkce,
+    verified,
 )
 
 EMAIL = "alice@example.com"
@@ -440,7 +441,7 @@ def test_a_token_for_another_resource_gets_401(
         scope=None,
         state=None,
     )
-    approval = oauth.approve(conn, config, rid, uid, write=True)
+    approval = oauth.approve(conn, config, rid, verified(conn, uid), write=True)
     tokens = oauth.redeem_code(
         conn,
         config,
@@ -765,7 +766,7 @@ def test_a_disabled_account_cannot_approve(
     # Disabled between the password check and the approval.
     real_login = auth.login
 
-    def then_disabled(*args: Any) -> int:
+    def then_disabled(*args: Any) -> auth.Verified:
         found = real_login(*args)
         auth.set_disabled(conn, EMAIL, True)
         return found

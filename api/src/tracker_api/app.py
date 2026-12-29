@@ -77,7 +77,7 @@ AUTH_STATUS = {
     "demo-off": 403,
     "demo-full": 403,
     "not-guest": 403,
-    # A guest that ended while it was being kept: its session has ended too.
+    # The session ended meanwhile: a guest's while it was being kept, or any while making a token.
     "auth": 401,
     "too-many": 429,
     "too-soon": 429,
@@ -426,12 +426,13 @@ def create_app(
     ) -> dict[str, Any]:
         username, password = strings(body, "username", "password")
         try:
-            uid = auth.login(conn, config, username, password)
+            who = auth.login(conn, config, username, password)
+            session = auth.start_session(conn, config, who)
         except auth.AuthError as e:
             raise refused(e) from None
-        set_session_cookie(response, auth.create_session(conn, config, uid))
-        first_confirmation(conn, uid, background)
-        return account(conn, uid)
+        set_session_cookie(response, session)
+        first_confirmation(conn, who.user_id, background)
+        return account(conn, who.user_id)
 
     @app.post("/api/auth/signup")
     def signup(
@@ -523,7 +524,7 @@ def create_app(
         return {"tokens": [token_json(t) for t in auth.list_tokens(conn, user.username)]}
 
     @app.post("/api/tokens", status_code=201)
-    def create_token(body: Body, user: User, conn: Conn) -> dict[str, Any]:
+    def create_token(body: Body, user: User, request: Request, conn: Conn) -> dict[str, Any]:
         need_member(user)
         name, given = strings(body, "name", "scope")
         scope: auth.TokenScope
@@ -535,7 +536,13 @@ def create_app(
             raise ApiError(400, "invalid")
         try:
             token = auth.create_token(
-                conn, config, user.username, name, scope, limit=auth.MAX_TOKENS
+                conn,
+                config,
+                user.username,
+                name,
+                scope,
+                limit=auth.MAX_TOKENS,
+                session=request.cookies.get(config.cookie_name),
             )
         except auth.AuthError as e:
             if e.code == "too-many-tokens":
@@ -616,12 +623,13 @@ def create_app(
     ) -> dict[str, Any]:
         token, password = strings(body, "token", "password")
         try:
-            uid = auth.redeem(conn, config, token, password)
+            who = auth.redeem(conn, config, token, password)
+            session = auth.start_session(conn, config, who)
         except auth.AuthError as e:
             raise refused(e) from None
-        set_session_cookie(response, auth.create_session(conn, config, uid))
-        first_confirmation(conn, uid, background)
-        return account(conn, uid)
+        set_session_cookie(response, session)
+        first_confirmation(conn, who.user_id, background)
+        return account(conn, who.user_id)
 
     @app.get("/api/state")
     def get_state(user: User, conn: Conn) -> dict[str, Any]:

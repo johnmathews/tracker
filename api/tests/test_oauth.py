@@ -115,12 +115,18 @@ def resolver(config: Config, stub: StubFetch) -> oauth.ClientResolver:
 
 def make_user(conn: sqlite3.Connection, config: Config, name: str = "alice@example.com") -> int:
     token = auth.mint_link(conn, config, "invite", name)
-    return auth.redeem(conn, config, token, PASSWORD)
+    return auth.redeem(conn, config, token, PASSWORD).user_id
 
 
 @pytest.fixture
 def alice(conn: sqlite3.Connection, config: Config) -> int:
     return make_user(conn, config)
+
+
+def verified(conn: sqlite3.Connection, uid: int) -> auth.Verified:
+    """The account as `auth.login` returns it, without the hash's cost."""
+    row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (uid,)).fetchone()
+    return auth.Verified(uid, row["password_hash"] if row else "")
 
 
 def pkce() -> tuple[str, str]:
@@ -169,7 +175,7 @@ def approve(
         scope="read write",
         state="st-1",
     )
-    approval = oauth.approve(conn, config, rid, uid, write=write)
+    approval = oauth.approve(conn, config, rid, verified(conn, uid), write=write)
     return Flow(approval, verifier, client_id, redirect_uri)
 
 
@@ -853,15 +859,15 @@ def test_approving_or_denying_uses_the_request_up(
         )
 
     rid = request()
-    oauth.approve(conn, config, rid, alice, write=False)
+    oauth.approve(conn, config, rid, verified(conn, alice), write=False)
     with pytest.raises(AuthError, match="no-request"):
-        oauth.approve(conn, config, rid, alice, write=False)
+        oauth.approve(conn, config, rid, verified(conn, alice), write=False)
     rid = request()
     denied = oauth.deny_request(conn, config, rid)
     assert (denied.redirect_uri, denied.state) == (CLAUDE_AI_REDIRECT, "s")
     for act in (
         lambda: oauth.deny_request(conn, config, rid),
-        lambda: oauth.approve(conn, config, rid, alice, write=True),
+        lambda: oauth.approve(conn, config, rid, verified(conn, alice), write=True),
     ):
         with pytest.raises(AuthError, match="no-request"):
             act()
@@ -1443,7 +1449,7 @@ def test_a_limit_of_none_is_uncapped(
             scope=None,
             state=None,
         )
-        oauth.approve(conn, config, rid, alice, write=False, limit=None)
+        oauth.approve(conn, config, rid, verified(conn, alice), write=False, limit=None)
     assert grants(conn) == oauth.MAX_GRANTS + 1
 
 

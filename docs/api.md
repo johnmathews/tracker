@@ -1600,7 +1600,8 @@ and survives a sign-out. These calls all answer with `Cache-Control: no-store`.
   (a missing or mistyped field), 404 `no-request`, 401 `invalid` (a wrong email or password; it
   counts towards the lockout), 423 `locked` with `retryAfter` and `Retry-After`, 503 `busy` with
   `retryAfter: 1`, 403 `disabled` (only when the account is turned off between the password
-  check and the approval; before it, the password check answers 401 `invalid`), and 409
+  check and the approval; before it, the password check answers 401 `invalid`; a password changed
+  between them is 401 `invalid` too), and 409
   `too-many` when the account already holds 10
   connections (the request is kept for another try).
 - `POST /api/oauth/requests/{id}/deny` with `{}` → 200 `{redirectTo}`, the client's redirect with
@@ -2122,14 +2123,17 @@ out, an admin's export included, and import never writes it.
   `__Host-session`. They last 90 days from the last use: a request more than a day after the last
   refresh moves the expiry forward and re-sends the cookie. Logout ends one session.
   `tracker-admin revoke-sessions <email>` and a reset end them all. A disabled user's sessions stop
-  working at once.
+  working at once. Signing in or using a link makes the session in one write transaction with a check
+  that the account is enabled and its password is still the one just used (`start_session`);
+  otherwise the answer is 401 `invalid`. An approved connection (§3.3) gets the same check.
 - **API tokens** let a program act as the account, for the MCP endpoint. A person creates one in
   Settings › Connections (below), and an admin with `tracker-admin token create <email> --name
   <name>`. Either way it is `trk_` and 43 random URL-safe characters, shown once. The database
   keeps only its SHA-256 hash and its `prefix`, the 8 characters after `trk_`, which names the
   token without revealing it. A token has the `read` scope, or `write`. A name is 1 to 64
   printable characters once trimmed. Tokens do not expire, and `last_used_at` moves at most once
-  a day. Removing one in Settings or `token revoke` ends it; `revoke-sessions`, a reset (from
+  a day. The session that asks for one must still be live when it is stored, else 401 `auth`.
+  Removing one in Settings or `token revoke` ends it; `revoke-sessions`, a reset (from
   `tracker-admin` or by email) and `disable` end them all. A disabled account cannot create one,
   and its tokens stop working at once. No REST route accepts a token, and nothing logs one: the
   CLI prints it to its own output only.
@@ -2544,6 +2548,8 @@ Tests sit in `api/tests/`:
   accounts, revocation by a reset, `disable` and `revoke-sessions`, hash-only storage, and the
   daily `last_used_at`. For guests: they count towards neither `MAX_USERS` nor the hourly sign-up
   limit, and nobody signs in to one with a password, the attempt failing without a crash.
+- `test_current_password.py`: a session, a connection and a token are made only for the password,
+  or the session, the account has at that moment.
 - `test_guest.py`: the visitor demo (§4, K212–K217). The guest caps' defaults, environment and
   bad values; Try the demo making a filled account that ends in 24 hours, its row (end, client,
   no usable password), no password sign-in, each guest its own, the Origin rule, no guest left

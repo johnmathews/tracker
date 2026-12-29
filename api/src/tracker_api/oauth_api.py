@@ -334,8 +334,8 @@ def register(
             raise fail(400, "invalid")
         pending(conn, request_id)  # before the hash: a dead request costs no guess
         try:
-            uid = auth.login(conn, config, email.strip(), password)
-            approval = oauth.approve(conn, config, request_id, uid, write=write)
+            who = auth.login(conn, config, email.strip(), password)
+            approval = oauth.approve(conn, config, request_id, who, write=write)
         except auth.AuthError as e:
             if e.code == "too-many-connections":
                 raise fail(409, "too-many") from None
