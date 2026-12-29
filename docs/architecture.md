@@ -120,7 +120,7 @@ labels, `DAY_NAMES`); `src/lib/theme.ts` holds the theme names and `isDark`; `sr
 the sidebar, Edit plan's line and an empty tracker show, K296, K373), `useTrackerOnShow`
 (`src/composables/trackerOnShow.ts`, the tracker on show that the sidebar and Edit plan's bar act
 on, K316), `fitBandName`
-(`src/composables/barReveal.ts`, the band's name sized to fit its room, K350),
+(`src/composables/bandName.ts`, the band's name sized to fit its room, K350),
 `useKeyboardViewport` (`src/composables/useKeyboardViewport.ts`, the part of the screen a dialog
 sits in with the keyboard up, K355), `useDeleteTracker`
 (`src/composables/deleteTracker.ts`, Delete tracker asked first, K122), `useTightList` (`src/composables/tightList.ts`, a list taller than the
@@ -300,7 +300,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       under it as a quiet link when folded (K130, K235); one line (K350,
 │                       everyone's since K373): Menu at its start (SidebarToggle), the tracker
 │                       on show's name,
-│                       centred on the page (`band-name`, `aria-hidden`, fitted by barReveal's
+│                       centred on the page (`band-name`, `aria-hidden`, fitted by bandName.ts's
 │                       fitBandName), View current week after it, and nothing at its end
 │                       (K365, K368); PositionDots under the name, or down the left margin
 │                       folded (K443, K444); Menu opens AppSidebar, the ui/sidebar drawer of the
@@ -746,9 +746,13 @@ with storage blocked or full the app keeps working in memory.
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
 | `tracker-cache-v12:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
 | `tracker-outbox-v12:<user>`                    | writes not yet sent (§7)                                                        | yes     |
+| `tracker-runs-v1:<user>`                       | each programme tracker's run, for its locked days and values offline (§8); signing out removes it | yes     |
+| `tracker-ask-view-v1`                          | the Ask page's view on this device                                              | yes     |
+| `tracker-connections-seen-v1`                  | the new-connection banners dismissed in this tab, by connection id; in `sessionStorage`, the rest are in `localStorage` | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
 | `tracker-settings-v1`                          | `theme`, read before first paint by `public/theme-init.js`, and `markSet`; a `pressAnimation` written before K206 is read once, for the account (§3) | both    |
-| `tracker-open-groups-v1`                       | the open groups' keys, `<tracker>\|g:<lower-case name>`, per device and never synced (K277, K279) | yes     |
+| `tracker-open-groups-v1`                       | the open groups' keys, `<tracker>\|g:<lower-case name>`, per device and never synced (K277, K279); signing out removes it | yes     |
+| `tracker-cache-v11:<user>`, `-outbox-v11:<user>` | the cache and outbox from before measures; moved at sign-in as they are       | never   |
 | `tracker-cache-v10:<user>`, `-outbox-v10:<user>` | the cache and outbox from before day values; moved at sign-in as they are     | never   |
 | `tracker-cache-v9:<user>`, `-outbox-v9:<user>` | the cache and outbox from before Steps and Run; moved at sign-in as they are    | never   |
 | `tracker-cache-v8:<user>`, `-outbox-v8:<user>` | the cache and outbox from before rest days; moved at sign-in as they are        | never   |
@@ -882,6 +886,11 @@ outbox move as they are. Every plan write says each food's and habit's measure, 
 the API reads an item with no `measure` as an older tab's and keeps the saved one. A plan write moved
 from an older outbox is marked `keepMeasure` and goes without it, for the same reason.
 
+**The next rename.** `VERSION` in `src/stores/sync.ts` is the one number to raise: the prefixes, and the
+older names to move from, come from it. `SINCE` in the same file says which version each change of shape
+came in, so a change that an older cache must be converted for adds its own line there.
+`syncNewestOld.spec.ts` moves edits made offline under the version before, whatever it is.
+
 **Groups (K277).** A strength or mobility item may carry `group`, a name of 1 to 40 characters
 that `normaliseExercise` and `normaliseMobility` trim, dropping anything else (blank, too long, not
 text). Cardio and food drop it. Items with the same group, case aside, are one block in the plan,
@@ -928,6 +937,8 @@ API's replies, follow the API's rules exactly ([api.md](api.md) §3):
 - `fields` keeps keys matching `[a-z][a-z0-9_]{0,31}`, whether or not the type lists them, so
   changing a type's field list never loses text. Each value is trimmed and cut to 500 code points
   (`MAX_FIELD`), blanks drop out, and the first 32 that remain are kept.
+- `notesHidden` stays only as `true` (K335): anything else means the notes show, and is left out.
+- `recommendedDays` is the weekdays an activity is best done on (K415), left out with none.
 - Any other key is dropped, and an empty `fields` is left out.
 - A document over 32 KB as compact UTF-8 JSON (`detailsFit`) drops out of a map, as does an item id
   over 128 characters or `__proto__`. 20,000 characters of a multi-byte script can pass 32 KB, so
@@ -975,7 +986,7 @@ load as `system`, and before the mark set existed as `squiggles`.
 
 `trackers` lists every tracker, ended ones too, in the week's order and without revisions;
 `sections` and `details` hold each one's data by id. `details` maps each item id to its rows by
-week Monday, each row `{ notes?, fields? }`, without revisions. The file holds every row the
+week Monday, each row `{ notes?, fields?, notesHidden?, recommendedDays? }`, without revisions. The file holds every row the
 device has. A row of `{}` is a week cleared on purpose, as in the store (§3). `dailyPick` and `foodPick` are the `exercise` and `diet`
 trackers' targets, kept for a reader from before trackers. `settings` also
 carries `itemSections` when a type's item page is arranged (K66); a file's arrangement is
@@ -1208,8 +1219,9 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   `marked`) set up in `src/lib/notesEditor.ts`: the starter kit without headings, rules and
   underline, and a `marked` instance of the notes' own that reads with `breaks` on (as
   markdown-it renders them) and reads a heading's "#", a rule, raw HTML, a table and an image's
-  "!" as the words they are. A note read and written back renders the same under `renderNote`
-  (`src/lib/__tests__/notesEditor.spec.ts`). Each edit emits markdown, its trailing space trimmed;
+  "!" as the words they are, and a checklist's "[ ]" too. A note read and written back renders the same
+  under `renderNote` (`src/lib/__tests__/notesEditor.spec.ts`), and focus going in and out of a note
+  without an edit saves nothing (K450). Each edit emits markdown, its trailing space trimmed;
   the page saves it through the details store with the same limits and messages as before (20,000
   characters, the count from 19,000, the 32 KB check) when the editor emits `blur`, and from
   `onBeforeUnmount` or a hidden tab if they still have focus (K259). The page's notes are plain
@@ -1338,8 +1350,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   up or down (K272): a non-passive wheel listener takes them from the browser (and sets
   `overscroll-behavior-x: none` on the root while the week is mounted), so Back and Forward don't
   fire, and `SidewaysSwipe` moves one week a swipe once it has gone 40px, ignoring its momentum
-  with screenSprint's `MomentumWatch` by speed alone (`clicks` false: a late step merged while
-  the page redraws looks like a mouse wheel's click), as the screens' sprint does. `App.vue` adds H for the Today screen (K432), B for back, M and Q for the sidebar, C, T, R, P and S for their pages (K399, K431), L for Settings on Labs (K396)
+  with `MomentumWatch` by speed alone (a late step merged while
+  the page redraws looks like a mouse wheel's click). `App.vue` adds H for the Today screen (K432), B for back, M and Q for the sidebar, C, T, R, P and S for their pages (K399, K431), L for Settings on Labs (K396)
   and ? for the list of every shortcut (`ShortcutsDialog`, its content `shortcutList` in
   `src/lib/shortcutList.ts`, K383), signed in, on every page. `ownedElsewhere` leaves a key alone in a field,
   with Ctrl, ⌘ or Alt, repeating, mid-composition, or while a dialog or popover is open. In a dialog, App's Q and X press its ×, or, where the activity modal on a laptop has none, PageDialog's unseen close in its place (`dialogForKey`, `closeDialog`, K395, K404); a dialog with neither gets an Escape. Esc goes
@@ -1369,7 +1381,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
 - **Steppers mark their bounds** (goal 0/7, daily pick 1/8) with `aria-disabled` and ignore the
   click there. `disabled` would drop keyboard focus mid-press. The store still clamps as a backstop.
 - **Today refreshes.** A one-minute tick and `visibilitychange` both call `refreshNow`, which
-  updates `now` only when the date has changed. A tab left open past midnight moves today (its tab
+  updates `now` only when the date has changed. When a new week starts, another week on screen stays
+  on screen: `weekOffset` counts from this week, so it is counted again. A tab left open past midnight moves today (its tab
   stop and screen-reader name) within a minute, and the Today screen's lists with it.
 - **Export and import live in Settings.** Before accounts, data lived in one browser and the export
   file was the only way to move it or back it up. It is still each person's own copy of their data.
@@ -1503,11 +1516,11 @@ component's own.
 
 | Group      | Primitives                                                                                                                                                                                                                           |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Basics     | Button (primary, secondary and quiet, 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305; `name`, its words under the icon as a BarAction's tile, K336), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119; `orientation="vertical"`, upright down the left, K339), BrandMark, BarAction (the Header's actions, K47: icons only with a Tooltip, or `named`, K336) |
+| Basics     | Button (primary, secondary, quiet, danger (K333) and save (K377), 44px tall, `sm` 36px from 640px up), IconButton (44px, a required `label`; a toggle's `aria-pressed` draws nothing of its own, K315; a link with `href`, K296; the `week` size, K305; `name`, its words under the icon as a BarAction's tile, K336), TextLink, Tabs with TabsList, TabsTrigger and TabsContent (K119; `orientation="vertical"`, upright down the left, K339), BrandMark, BarAction (the Header's actions, K47: icons only with a Tooltip, or `named`, K336) |
 | Forms      | TextField, TextArea, SegmentedControl (TextField, SegmentedControl and GroupField beside their label under `LABEL_COLUMN`, K321), Switch, Checkbox (K191), Stepper, RadioCard, ColourSwatches (`colour-swatches`, a row of measured colours with None first, K435), FromDay (`from-day`, the day a plan change counts from, K286), DaysField (`days-field`, an activity's recommended days, K417) |
 | Overlays   | Dialog (and its Page size, PageDialog, `page-dialog`: a page in a modal 960u wide and the window's height, K319; wide for Settings and narrow for Profile, K339), ConfirmDialog with ConfirmHost, ShortcutsDialog (every keyboard shortcut, opened by ?, K383), Popover (its title in `label` for a short choice, `heading`), Menu with MenuItem (K106), Tooltip (`tooltip`, an icon's name in words, in place, K312; `disabled` while the control shows its name, and TooltipGroup, one timer for the bar's or the band's icons, K336) |
 | Pages      | PageHead (`page-head`, the top line of every page but the week: Menu, the way back by name, the title, K397), Sidebar (`sidebar`, K369; `current`, the page on screen, K398) |
-| Planner    | DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), PositionDots (`position-dots`, a ring for each screen, the one on show filled, K443), SectionHeader                                 |
+| Planner    | RowGrip (`row-grip`, the grip that moves a row, a tile or a tracker, K276), TitleField (`title-field`, a title that is its own field, K257), NotesEditor (`notes-editor`, an activity's notes, typed in place, K254) and its FormatBar (`format-bar`, K256), DayMark (a changed week's day `amount`, K287), Chip (a changed week's `parts` and `said`, K287), PositionDots (`position-dots`, a ring for each screen, the one on show filled, K443), SectionHeader                                 |
 | Feedback   | InlineMessage, Banner, DemoNotice (`demo-notice`, the visitor demo's line, K217)                                                                                                                                                     |
 | Programmes | ProgrammeGrid (`programme-grid`, the plan's weeks, K142), ChangeSheet (`change-sheet`, the two-step change, K144), ProgrammeChart (`programme-chart`, an activity's step chart, K145), WorkChart (`work-chart`, work week by week, K180) |
 | Ask        | Transcript (the turns in rows, answers through `answer()` in `src/lib/markdown.ts`), AnswerProgress (main.css's `pen-write` keyframe), QuotaChip, SidePanel (S1), HistoryList                                                        |
@@ -1544,7 +1557,7 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
 (`createGridNav` in `src/composables/gridNav.ts`, run by `useGridNav` from `TrackerGrid`):
 
 - **The stop** starts on today's DayMark in the first row (`[aria-current="date"]`), else the first
-  day, else the first cell, else, in a grid with no rows, Monday's name (K227), and then stays on
+  day, else the first name or cell, else, in a grid with no rows, Monday's name (K227), and then stays on
   the last cell focused. A `MutationObserver` keeps
   exactly one stop as rows come and go.
 - **Widgets.** A day cell's focus is its DayMark, and a name cell's is the name's link. Space and
@@ -1582,8 +1595,8 @@ Each grid is one tab stop, following the WAI-ARIA grid pattern with a roving tab
   among them, and Escape puts focus back on the cell, or on its widget: the name's link, in a name
   cell.
 
-"Skip to today", first in the tab order in `AppNavbar.vue`, focuses today's first mark in the
-first grid that has today. Tabbing to it brings the navbar into view on the planner's screens.
+"Skip to today", first in the tab order in `AppNavbar.vue`, focuses today's first mark: on the Today
+screen (K432), else in the first grid that has today. In another week it takes the first day. Tabbing to it brings the navbar into view on the planner's screens.
 
 ### 6.6 The planner's screens
 
@@ -1600,14 +1613,17 @@ and `data-planner-screen`) and its grid takes the height left (`SCREEN_GRID`). W
 the sections, is the fixed week: `sticky` at the top on the canvas, so the screens move under it
 (K88). `bandHeight()` measures it while it is sticky, or else Edit plan's sticky bar (K99), and the
 sprint takes it off the window's top, so each screen rests just under it. `useScreenSprint` (`src/composables/screenSprint.ts`) keeps the
-page from resting across two screens. A wheel or a fling sprints as soon as the line between two
+page from resting across two screens. A wheel moves on by edge push (K345, below). A fling, and a wheel
+step the browser won't let the page cancel, sprints as soon as the line between two
 screens is a step (4% of the window, at least 16px) inside it, while it is still moving (K45); a finger on the
 screen waits until it lifts; a scrollbar drag or the keyboard 120ms after the scroll stops (K38).
 `sprintTarget` picks the place, in the direction of travel, and `sprintTo` moves there, setting the
 position each frame so a fling's momentum can't carry the page past it. With a mouse or a
 trackpad it takes `SPRINT_MS` (260ms), eased out; on a touch screen it takes `slideMs`, eased in
 and out (K357, below).
-A wheel moves on by edge push (K345). A scroll inside a screen stops at its edge (`edgeOf`: its
+#### 6.6.1 Moving between the screens
+
+**Edge push (K345).** A scroll inside a screen stops at its edge (`edgeOf`: its
 foot at the window's foot going down, its top under the band going up), and the rest of that
 gesture is held there: `EdgePush.arrive()` marks the swipe (`SwipeWatch`, below) that moved the
 page, and the rest of it, its momentum or a fast spin, is swallowed. Moving on takes a fresh push from the edge:
@@ -1638,7 +1654,7 @@ by `window.scrollBy`, because Chrome lets a page cancel only a scroll sequence's
 and sends the rest uncancellable once that one goes through, which left a swipe's momentum free to
 carry the page past the edge. A pinch (Ctrl), a mostly sideways step (a Mac's Back and
 Forward), a step over an inner area that can scroll that way, and one already uncancellable stay
-the browser's (`ownWheel`). A wheel the other way stops the sprint and scrolls back (K89). After a resize or rotation, the page
+the browser's. A wheel the other way stops the sprint and scrolls back (K89). After a resize or rotation, the page
 settles on the screen that fills more of the window (K40). It replaced `scroll-snap-type: y mandatory`, which a mouse wheel couldn't
 cross from the end of a tall screen. On a touch screen (`(hover: none) and (pointer: coarse)`) the
 script mostly stands aside and main.css snaps instead (K98): `mandatory` with `scroll-snap-stop: always`, so
@@ -1733,6 +1749,8 @@ wide) and `short:` (landscape, 540px tall or less, on the week's screens and Edi
 K284), where each tracker's title is a line above its grid whether the week folds or not (K298).
 `low:` is `short:`'s query on every page, for the sidebar's columns (K441).
 
+#### 6.6.2 Sizes, rows and controls
+
 - **Sizes follow the screen.** `--u` in main.css is 1 at 1280×800, clamped between 0.75 and 1.6.
   On a laptop or desktop it is then multiplied by Interface size (`--ui-share`, K410), never under
   0.75; `--g`, the rows' and boxes' scale, is not.
@@ -1766,11 +1784,9 @@ K284), where each tracker's title is a line above its grid whether the week fold
   re-renders) and TrackerSection holds that grid's `--grid-row-min` and `--grid-row-max` there. A
   change of the window's width in Edit plan forgets them, and the rules size the rows again; a
   change of height alone (a phone's toolbar) keeps them. The measure skips the screens' wrap copies
-  (`data-wrap-copy`, K92), and a grid whose rows each take their own content's height (a tight list
-  on a laptop, `--grid-row-fill: auto`, K303), which needs no holding. Unfolded, Edit plan's screens
+  (`data-wrap-copy`, K92). Unfolded, Edit plan's screens
   start at the view's gap under the band (`--edit-screen-top`), under a bar the band's height, so
-  the title and the grid stay where they were; folded they keep 48px above the title line, the
-  arrow back above it (`--edit-arrow-top`, K306, K310).
+  the title and the grid stay where they were; folded they keep 48px above the title line (K306, K310).
 - **Edit plan on a short screen (K284).** `short:` reaches `.edit-screens` too, so TrackerRow's
   chips and note drop out and its row header loses its padding, as in the view; a folded row's grip
   is in front of its name (K379). App passes AppNavbar `overlay` on Edit plan's screens when
@@ -1782,12 +1798,8 @@ K284), where each tracker's title is a line above its grid whether the week fold
   shared by TrackerSection and AppNavbar, which brings the bar down until a `pointerdown` outside
   the bar and the week buttons, or Esc (its `escape` shortcut puts the bar back before leaving
   Edit plan). Brought down, the bar is laid out as folded (`short:` beside `folded:`), so it fits
-  the window's width (K299). TrackerSection's title slot carries Add
-  and More (`hidden edit:short:flex`, `-my-2.5`, so the line keeps the title's height) and
-  SectionHeader hides its actions and end there (`edit:short:hidden`); More is a Menu whose daily
-  target items `preventDefault` their select to stay open and their pointerup, as Reka presses an
-  item again on a pointerup after a select that kept it open. `addIn()` (lib/screens.ts) finds the
-  Add on show for the A key and focus returns (K104, K109). `--grid-row-max` is held at
+  the window's width (K299). SectionHeader hides its actions there (`edit:short:hidden`); Add is in the
+  sidebar. `--grid-row-max` is held at
   least `--grid-row-min`, so the grid's max-height never counts rows shorter than they are.
 - **A short screen's title line (K285, K295, K298).** SectionHeader is one line (`short:flex
   short:flex-nowrap`) on every short screen: its `start` slot (TrackerSection's Menu, K374), the
@@ -1820,11 +1832,8 @@ K284), where each tracker's title is a line above its grid whether the week fold
   rows and the window's `resize` decide again. Only the planner's screens decide: Edit plan keeps
   the mark the view had. main.css's `[data-tight]` rules: `--grid-row-min` 48px; folded,
   `--grid-name-top` 4n (10n otherwise) and `--grid-box-h` at most 52px (`--grid-box-loose` is the
-  size it would have); on a phone on its side 46px rows and boxes' line. Unfolded and not short, the
-  rows' tracks become `minmax(--grid-row-min, auto)` (`--grid-row-fill`), the grid aligns its
-  rows to the top (`--grid-align: start`), a name has 2px above and below (`--grid-name-y`), and
-  `--mark-h` (48px) stands in for DayMark's and a folded group's `86cqh`, so every box is one
-  size whatever its row's height.
+  size it would have); on a phone on its side 46px rows and boxes' line. Unfolded and not short, a
+  name has 2px above and below (`--grid-name-y`). Every row stays one height, tight or not (K340).
 - **The navbar and Menu.** `WeekHeader` draws Menu (`SidebarToggle`, `data-place="band"`) alone
   at the band's start, an IconButton of the `week` size, so the band keeps its height (K368,
   K373). Unfolded, Edit plan's bar is the band's height less its hairline
@@ -1832,9 +1841,10 @@ K284), where each tracker's title is a line above its grid whether the week fold
   band's did and the grid doesn't move (K306, K370). The band stays the one thing pinned along
   the top edge, so iOS Safari fills the status bar with its canvas (K233). `AppNavbar` starts Edit
   plan's bar with the toggle pressed (`data-place="bar"`, K294), drawn as the band's (K315), and on a short screen
-  TrackerSection starts each title line with one (`data-place="line"`). A press on the band's or
-  the bar's toggle flips `configMode`; if the toggle had focus, `focusEditToggle` moves it to the
-  other once Vue has drawn it. The band's and the bar's controls take `@mousedown.prevent`, so a
+  TrackerSection starts each title line with one (`data-place="line"`). A press on any of them
+  opens the sidebar (`openSidebar`, `src/composables/sidebar.ts`). As it closes, `focusSidebarToggle` puts
+  focus back on the Menu that opened it, if the keyboard did; when Edit plan has come or gone since, that is
+  the Menu in sight. The band's and the bar's controls take `@mousedown.prevent`, so a
   pointer's press doesn't focus them: on a touch screen a focused control in the sticky band
   scrolled the page up onto the copy of the last screen (K100). `WeekHeader` and `AppNavbar` each
   name the tracker on show with `useTrackerOnShow` (`src/composables/trackerOnShow.ts`, K356): it
@@ -1862,13 +1872,12 @@ K284), where each tracker's title is a line above its grid whether the week fold
   dialogs, for a day box's own long press (K201). The bar is moved out of view with a transform,
   never hidden, so its controls stay reachable by Tab.
 - **The arrows between the screens** (K42, K90). A chevron IconButton at the foot of each screen
-  but the last, and one pointing up on each screen but the first, on its title's line just under
-  the fixed week. Each names the tracker it goes to: on a new account Strength has "Go to
-  Cardio"; Cardio has "Back to Strength" and "Go to Food"; Food has "Back to Cardio". Each sprints
+  but the last. Each names the tracker it goes to: on a new account Strength has "Go to
+  Cardio" and Cardio has "Go to Food". Nothing points back up. Each sprints
   to its screen's top with `sprintToScreen`, by the heading's id. A short screen leaves them out.
 - **Test ids and heading ids** follow the tracker's id: the heading is `tracker-<id>-heading`
-  (the skip link goes to the first one), the grid `<id>-grid`, the arrows `to-<id>` and
-  `back-to-<id>` (named for the tracker they go to), and in Edit plan the title's field
+  (the skip link goes to the first one), the grid `<id>-grid`, the arrow `to-<id>`
+  (named for the tracker it goes to), and in Edit plan the title's field
   `name-field-<id>` and the daily target `<id>-a-day`. Menu is `band-sidebar-toggle`,
   `bar-sidebar-toggle` and on a short screen `line-sidebar-toggle-<id>`; Save `bar-done` and on a
   short screen `line-done-<id>`, and Edit plan's week there `bar-pull-<id>`. The sidebar's items
@@ -1893,7 +1902,9 @@ K284), where each tracker's title is a line above its grid whether the week fold
   drawer opened from the end of the top line. `#/ask` shows the week while `session.ask` is not
   `true`, and drops the address once it is `false`; signing out on either page drops it too.
 
-**The Today screen (K432, K433).** `TodayScreen` is one more `[data-planner-screen]` before the
+#### 6.6.3 The Today screen (K432, K433)
+
+`TodayScreen` is one more `[data-planner-screen]` before the
 trackers, so the sprint, the wrap, the snaps and their copies, the arrows and focus need no case for
 it. Its `data-tracker` is `TODAY_SCREEN` (`:today`, `src/lib/screens.ts`). A tracker's id never has a
 colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `today-heading` or
@@ -2093,7 +2104,8 @@ accounts, the sign-in form shows Try the demo, which calls `session.startDemo()`
 in place of the caption. A demo is an ordinary account with an end time, so everything else here
 applies to it. Once signed in, the DemoNotice line shows on each page, and Keep this account turns
 the demo into a member. When the demo's session ends, the device forgets its cache, outbox and
-runs, and the sign-in card's intro says the demo ended and was deleted. Signing out of a demo
+runs, and the sign-in card's intro says the demo ended and was deleted. If the reply to Keep this account
+was lost, the app asks `/auth/me` first, and carries on only as the account with the email that was sent (K449). Signing out of a demo
 always asks first.
 
 **Email** (`api.md` §4.1). The sign-in form asks `GET /api/auth/options` whether the API sends
@@ -2110,7 +2122,7 @@ signed-in user, ends the banner. A connect link, `#/connect/<id>`, works the sam
 `ConnectPage`: it shows signed in or out, comes ahead of every other screen, and survives a
 sign-out, so the person arriving from Claude never loses the request. The page never creates a
 session: approving takes the account's email and password, even when signed in. A mailed reset link is the same `#/reset/<token>` as before. Signing out ends the server
-session, then deletes the user's cache and outbox from the device. It is refused while offline: the
+session, then deletes the user's cache, outbox and runs, and the open groups, from the device. It is refused while offline: the
 cookie is HttpOnly, so only the server can end it.
 
 **One user per tab, always.** Every read and write sends `X-Expected-User` with the user the tab
@@ -2118,10 +2130,17 @@ shows, and the API refuses any other with 401 (`api.md` §3). A tab left open as
 never read or write the account of someone who signed in afterwards in another tab: the cookie is
 shared, the name is not. The session store also follows `storage` events on the session key, so
 when another tab signs out or in as someone else, this tab stops syncing, clears the stores, and
-follows. Every request gives up after 15 seconds and counts as offline, so one dead connection
+follows. Every request gives up after 15 seconds and counts as offline, its body included, so one dead connection
 cannot stall syncing; replies that arrive after a sign-out or a user switch are ignored. A
 `DELETE` sends no body but still sends `Content-Type: application/json`, which the API asks of
 every write.
+
+**One person per page, too** (K448). `session.person` goes up each time one person replaces another, or
+signs out. `App.vue` keys the page, the bar and the dialogs on it, so nothing typed or loaded for one person stays
+on screen for the next, and the programmes store clears. The page being replaced still saves what was
+typed as it closes, so each place that saves then asks `useSamePerson()`
+(`src/composables/samePerson.ts`) first. A first sign-in and keeping a demo leave it alone: the person is the
+same.
 
 **Ask's stream** (`api.md` §3.2). `stream()` in `src/lib/api.ts` posts the question with `fetch`
 and reads the reply's body with `getReader()`, since `EventSource` can't post. It splits the
@@ -2158,7 +2177,8 @@ in the outbox:
 - `details`: one week's row of one item's details, sent as
   `PUT /api/details/<section>/<item>/<week>` with `{ details, rev }`. The revision is that week's
   own row's, last seen (`detailRevs`, by item and week), and 0 when the week has no row yet.
-  Clearing them sends `{}`. An edit's write carries `pins`, the weeks `editWeek` pinned here
+  Clearing them sends `{}`. Taking off the last recommended day sends `recommendedDays: []`
+  (`daysCleared`, K419): the API keeps the saved days when the key is missing, since older code drops them. An edit's write carries `pins`, the weeks `editWeek` pinned here
   (§3), and `current`, the current week when the edit was made; it goes with `"pin": true` and
   that `current`; the pinned rows are not writes of their own (`withPins`, in
   `capture`). A write that replaces one with `pins` keeps both lists and the newer `current`. The server writes the pins
@@ -2187,8 +2207,10 @@ in the outbox:
   Daily goal, the week title, the rest look and colour (K218), the press animation and the item
   pages' arrangement,
   `PUT /api/settings`. The goals go only when `goalsKnown`, the limits only when `limitsKnown`,
-  and Daily goal, the week title, the rest look, the rest colour and the press animation each once known; a body without one keeps
-  the saved one on the server. After a read whose settings have no press animation, a pick this
+  and every other choice only once known: Daily goal, the week title, the rest look and colour, the press
+  animation, the week view and its shading, the section, group and Today layouts, the names under the icons, the Labs choices and
+  the sizes. A body without a key keeps the saved value on the server, so an older tab can't reset a setting
+  it doesn't have. After a read whose settings have no press animation, a pick this
   device kept before K206 is marked known and so goes up once (`offerDevicePressAnimation`).
   `itemSections` always goes, `{}` for the default: the API keeps the saved arrangement when the
   key is missing (a tab on older code), so leaving it out could never reset one.
@@ -2202,7 +2224,8 @@ before its plans, marks and details reach it; a daily target change is a `tracke
 settings write.
 
 A newer operation for the same plan, cell, rest day, week of an item's details or settings replaces a queued
-one. Each
+one. A plan that replaces a queued one keeps its place, so a day's count still goes after the plan whose
+sets it was made against (K446). Each
 carries an id, so the reply to one already in flight removes only that one. Plan, details and
 settings operations read their values when sent, so the server always gets the latest. Operations
 go out one at a time, in order. A tick on a week with no plan of its own creates the plan first, as
@@ -2219,13 +2242,24 @@ pending (`readPending`), and runs once the held details are sent and the outbox 
 | Reply                                               | What happens                                                                                                                  |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | success                                             | dequeued; a plan's or details' new revision is stored                                                                         |
-| 409 with the server copy                            | that week shows the server's plan and its day values, or that week of the item the server's details, with a notice            |
+| 409 with a copy this device sent                    | sent again at the server's revision: only the reply to the earlier write was lost (K445)                                      |
+| 409 with any other server copy                      | that week shows the server's plan and its day values, or that week of the item the server's details, with a notice            |
 | 409 with no server plan or details                  | sent again as a create                                                                                                        |
 | offline, a timeout, or a 5xx with no API error code | kept; retried after 5 s, doubling to 60 s, and at once when the browser is back online                                        |
 | 404 to a details write or a rest write              | kept and retried as for a 5xx, holding the operations behind it (below)                                                       |
 | 409 `locked-day` to a rest write                    | dropped, with a notice naming the tracker and day; the state is read again so the change is undone here (§8)                  |
 | 401                                                 | kept; the sign-in form appears, and sending resumes after signing in                                                          |
-| any other refusal                                   | dropped, so one bad write cannot block the rest, with a notice that it was undone (for 413 `quota`, that the account is full) |
+| any other refusal                                   | dropped, so one bad write cannot block the rest, with a notice that it was undone (for 413 `quota`, that the account is full); the state is read again, which undoes it here |
+
+**A write whose reply was lost** may have been saved, so the next edit would conflict with this device's own
+copy. Each queued plan, details or tracker write therefore keeps a fingerprint of what it last sent (`sent`,
+`src/lib/fingerprint.ts`), and an operation that replaces it keeps those too. A 409 whose copy has one of
+them is this device's own, and the newer edit goes again (K445).
+
+**Storage that is full or blocked.** `writeKey` says whether it saved. When the outbox can't be saved, the
+sync store keeps it in memory and sends from there (`unsaved`), and no read replaces the state while it
+holds anything. `saveFailed` is true until a save works again, and while changes wait `SyncStatus` says
+they aren't saved on this device and to keep the page open (K447).
 
 Two devices creating the same week from the same carried plan send identical items, which the API
 accepts without a conflict (P7 in [decisions.md](decisions.md)), so the common case raises no notice.
@@ -2276,7 +2310,9 @@ code; the app reads them only when `detailsByWeek` is missing. That is an API fr
 had weeks, mid-deploy. Each document then goes at its tracker's first week, as the `-v6` move puts
 it (§4).
 
-**Export and import** write and send version 7, rows by week (§4). `exportFile` writes every row
+**Export and import** write and send version 7, rows by week (§4). The file also has the server's Ask
+conversations, programme library and runs, from `GET /api/export`; when that can't be read, the file goes without
+them and the page says so. Import says how many programmes a file adds. `exportFile` writes every row
 the details store holds, cleared ones too, and each tracker's day values as `planDays`.
 `importFile` sends the parsed file's rows by week and its `planDays`. A
 file of version 6 or older was given its weeks when it was read, so the server stores the rows as
@@ -2305,6 +2341,7 @@ empty). That stays true when this tab saves one note, until the next read, so th
 open; it never makes a note known, so nothing is sent for a note the person didn't type in. A box
 saves
 its draft when typing pauses for 600 ms or the box loses focus, so one pause is one write (F18).
+A reload or a closed tab (`pagehide`) saves it at once.
 Goals that change elsewhere show in the box unless the person is mid-pause. The cache is validated with the
 storage normalisers when read, and outbox entries one by one, so a damaged key cannot break the app
 or stick the outbox. A plan write for a week the stores no longer hold is dropped rather than sent

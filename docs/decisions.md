@@ -2144,6 +2144,20 @@ the colours. The options are in mockup `261229-sidebar-steady`.
 | K441 | The sidebar's **Manage trackers is at one height** on Today, on every tracker and on every other page. The first group's place is always four items tall, the most a tracker has. Today has a group of its own, "Today", with Ask in it, so Ask no longer moves to the foot. On a short screen Manage trackers is the middle column, and the columns are now on every page, not only the week. Amends K374, K375 and K432 | John's pick of A, over Ask always in the foot (B) and Manage trackers first (C). It moved between two trackers too, because a programme has no Add exercise |
 | K442 | Arrange trackers is now **Customise trackers**, with a palette for its icon, at `#/customise-trackers`. R still opens it, and so does the old address. Amends K431 and K435 | John: "rename "arrange trackers" to something that doesnt exclude doing things in addition to just arranging them". The name covers the order, the colours and what comes later |
 
+**Nothing typed is lost or shown to someone else.** On 2026-12-29 a review of the whole app found ways for
+an edit to be lost, and for one person's page to outlive their session. John asked for them to be fixed.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K445 | A queued write keeps a **fingerprint of what it last sent**. When the server answers 409 with a copy that matches one, it is this device's own: the newer edit goes again, with no notice | The server had saved the write and only the reply was lost. The next edit was thrown away, and the notice blamed another device. A fingerprint is a few letters, so the outbox stays small |
+| K446 | A plan edited again while it waits **keeps its place** in the queue, ahead of the day counts made against it | It moved behind them, and the server refused a count for sets its plan didn't have yet |
+| K447 | When the browser's storage is full or blocked, unsent changes are kept in memory and sent from there, and the page says to **stay open** | They were neither saved nor sent, and the next read removed them. Nothing the app can do saves them across a reload, so the person has to know |
+| K448 | When one person replaces another in a tab, the page is **made again**, and what the old page saves as it closes is dropped | It showed the last person's programmes and their open page. Saving as it closed would put one person's words in the next person's account |
+| K449 | When the reply to **Keep this account** is lost, the app asks who is signed in before it says the demo ended, and goes on only as the account with the email that was sent | It said a kept account had been deleted. Any other account could be someone who signed in from another tab |
+| K450 | The notes editor changes **only what was typed**. What the app doesn't format, such as a checklist's boxes, stays as the words it is, and a visit without an edit saves nothing | Opening a note and leaving it could delete its checkboxes and rewrite its links |
+| K451 | A programme start, add or copy with **no answer** says it may have worked and where to look | It said nothing had changed, and trying again made a second one |
+| K452 | Two groups of a tracker never share a name by accident: a row dropped on "Squats" when a group has that name makes **"Squats 2"**, its name open to change (K282) | Groups are told apart by name (K277), so both rows jumped into the other group |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

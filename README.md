@@ -62,8 +62,8 @@
   with a preview first; the days before yesterday stay locked, so the record of the past never
   moves. See [docs/programmes.md](docs/programmes.md).
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
-  week stays fixed at the top centre as the page's title, and Today and the trackers move under it,
-  one screen at a time, each a step smaller under the week.
+  line at the top stays put and names the screen on show, and Today and the trackers move under it,
+  one screen at a time.
   **Edit plan** in the sidebar (or **E**) turns on config mode, for changing the plan. Its line
   keeps Menu at the start, the tracker's name in the middle and a green **Save** at the end (a tick on a phone);
   Save, **Finish editing** in the sidebar, **E** or **Esc** goes back:
@@ -158,14 +158,14 @@
 - **One screen per tracker.** The week fills the screen, and the bar stays out of sight. Edit plan
   puts its line in the week's place, so nothing below it moves. The sidebar's **Add exercise**
   opens a new item page for the tracker on screen, and **Progress** (a line going up) its Work
-  page, or **Programme** a programme's overview. A food tracker has no Progress, and a programme
+  page, or **Programme** a programme's overview. A food or habit tracker has no Progress, and a programme
   tracker no Add. On a phone on its side, which has no room for the week's line, each tracker's
   title line has Menu at its start, then the name and the week; in Edit plan it ends with the
   week, "Week 51 ⌄", which brings the week's arrows down, then the green tick, Save. The sidebar there
   is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:
-  every row is one height, two lines tall. Scrolling brings
+  every row is one height. Scrolling brings
   each tracker in turn, each taking the screen. A scroll stops at a tracker's edge, and moving on takes a fresh push from it: two clicks of a mouse wheel, a push on a trackpad, or a finger's pull past about a third of the screen (a quick flick needs less). Only the current tracker shows, and the others fade out. An arrow at the
-  foot of a screen leads to the next one, and an arrow at the top back to the one before. The
+  foot of a screen leads to the next one. The
   screens wrap round: scrolling on past the last brings the first up from below, and scrolling up
   past the first brings the last down from above. Held upright, a phone or an iPad folds the week: each row's name
   above its seven boxes. A day that reaches its daily target turns green (while Daily goal is on).

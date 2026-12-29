@@ -133,11 +133,13 @@ icon and favicon with `python3 scripts/app_icon.py` and commit what it writes in
   lets a utility beside them win (`caption font-semibold` is semibold).
 - **Template accessibility** (`eslint-plugin-vuejs-accessibility`, recommended rules): a click
   handler on a non-interactive element, a control without a label, and so on. The explicit grid roles
-  on `tr` and `th` are allowed, since `gridNav` and the specs find cells by role. Two lines disable a
-  rule with a reason: the hidden username field password managers use (`PasswordForm.vue`) and the
-  Stepper's live-region `<output>`.
-- **Single-word names** are kept where the design system or shadcn-vue gives them: Banner, Button,
-  Checkbox, Chip, Dialog, Popover, Stepper and Switch in `src/components/ui/` each open with a comment that
+  on `tr` and `th` are allowed, since `gridNav` and the specs find cells by role. A line that disables a
+  rule gives its reason beside it, such as the hidden username field password managers use
+  (`PasswordForm.vue`). `grep -rn "eslint-disable.*vuejs-accessibility" src` lists them.
+- **`v-html`** (`vue/no-v-html`): each use is between a disable and an enable comment that says why its
+  HTML is safe.
+- **Single-word names** are kept where the design system or shadcn-vue gives them, such as Banner, Dialog and
+  Tabs in `src/components/ui/`. Each opens with a comment that
   disables `vue/multi-word-component-names` and says whose name it is.
 - **No `<style>` blocks** in components (`vue/no-restricted-block`): styling is utilities on roles.
 
@@ -738,7 +740,8 @@ listed in [api.md](api.md) §10):
   text; and the row's one line, where a link is its text.
 - `src/lib/__tests__/notesEditor.spec.ts`: the notes editor's markdown (K254): every sample note
   read and written back renders the same under `renderNote` (headings, rules, raw HTML, images and
-  tables kept as their words), and `safeLink` takes web addresses only.
+  tables kept as their words, block HTML and checklists too), a stored link to an unsafe address loses it, and
+  `safeLink` takes web addresses only.
 - `src/lib/__tests__/format.spec.ts`: K14 as a test (K41). Each cache key version has a row
   recording what it stores (the marks, the fields an exercise, a cardio item and a food keep, the
   keys a cache holds, a cached section's and a cached tracker's; `-v5` added Cardio, K90; `-v6` the
@@ -1083,8 +1086,6 @@ listed in [api.md](api.md) §10):
   the words of the count and of how a week stands.
 - `src/lib/__tests__/trackers.spec.ts`: a tracker's colour (K434): one of seven, none of them green or
   red, each a token.
-- `src/lib/__tests__/screens.spec.ts`: a tracker's Add button (K104, K109, K284): the one on
-  show, else the worded one, else none.
 - `src/composables/__tests__/openGroups.spec.ts`: which groups are open, per device, in
   `tracker-open-groups-v1` (K279): folded until opened, each tracker's apart, and a renamed group
   kept open under its new key (K282).
@@ -1210,6 +1211,17 @@ listed in [api.md](api.md) §10):
   `ask-off`, a deleted conversation's 404, opening and deleting conversations and why a delete
   failed, offline, Try again, an ended session, and everything forgotten on sign-out or another
   user.
+- `src/stores/__tests__/syncLostReply.spec.ts`: a write saved on the server whose reply was lost (K445): the next
+  edit goes again with no notice, for a plan, details and a tracker, and a real conflict still takes the
+  server's copy.
+- `src/stores/__tests__/syncStorageFull.spec.ts`: edits made while the browser's storage is full or blocked (K447):
+  sent from memory, kept from the next read, and said to be unsaved.
+- `src/stores/__tests__/syncNewestOld.spec.ts`: edits made offline under the storage version before this one,
+  whatever its number, moved and sent.
+- `src/lib/__tests__/fingerprint.spec.ts`: a value's short fingerprint: the same for the same value, and different
+  for each of many.
+- `src/styles/__tests__/designSystem.spec.ts`: the design-system gate requires every component that has a card.
+- `src/composables/__tests__/carry.spec.ts`: a press on a grip follows the finger that made it, and no other.
 - `src/stores/__tests__/session.spec.ts`: sign-in from a remembered user (online, offline, ended), a
   still-valid cookie, switching user, every login refusal, invite links, sign-out forgetting the
   device's data, and sign-out refused offline. For a demo: starting it, a remembered guest known
