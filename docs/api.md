@@ -2308,8 +2308,8 @@ A background thread writes `$DATA_DIR/backup/fitness-YYYYMMDD.db` with `VACUUM I
 database even while the API is writing. PBS backs up the whole directory on infra-vm. Settings →
 Export gives each person a JSON copy of their own data as well.
 
-**Before a migration** (K468). When the API starts on a database with a migration pending, it first
-writes `before-migration-YYYYMMDD-vN.db` beside the daily copies, where N is the version the
+**Before a migration** (K468). When the API starts on a database with a migration pending, or a
+`tracker-admin` command opens one, it first writes `before-migration-YYYYMMDD-vN.db` beside the daily copies, where N is the version the
 database is at.
 
 - If the copy can't be written, the API doesn't migrate and doesn't start. The database stays as it was.

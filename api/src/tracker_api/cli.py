@@ -10,8 +10,9 @@ from dataclasses import replace
 from datetime import UTC, datetime
 
 from . import auth, seed
+from .backup import migrate_with_copy
 from .config import Config
-from .db import connect, migrate
+from .db import connect
 
 MESSAGES: dict[auth.AuthCode, str] = {
     "email": "invites name an email address, like name@example.com",
@@ -120,7 +121,7 @@ def main(
         config = replace(config, clock=clock)
     conn = connect(config.db_path)
     try:
-        migrate(conn)
+        migrate_with_copy(conn, config)
         return _run(args, config, conn)
     except seed.NotLocal as e:
         print(f"tracker-admin: {e}", file=sys.stderr)

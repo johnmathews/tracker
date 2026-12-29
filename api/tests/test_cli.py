@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from tracker_api import auth
+from tracker_api import auth, db
 from tracker_api.cli import main
 from tracker_api.config import Config
 
@@ -45,6 +45,24 @@ def test_invite_prints_a_link_that_works(
         "invite",
         "alice@example.com",
     )
+
+
+def test_a_command_that_migrates_copies_the_database_first(
+    env: dict[str, str],
+    config: Config,
+    conn: sqlite3.Connection,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """As the API does at startup: `tracker-admin` may be the first to run a new version."""
+    pending = "CREATE TABLE extra (x INTEGER) STRICT;"
+    monkeypatch.setattr(db, "MIGRATIONS", [*db.MIGRATIONS, pending])
+    assert run(env, capsys, "users")[0] == 0
+    (copy_path,) = config.backup_dir.glob("before-migration-*.db")
+    copy = sqlite3.connect(copy_path)
+    assert copy.execute("SELECT 1 FROM sqlite_master WHERE name = 'extra'").fetchone() is None
+    copy.close()
+    assert conn.execute("SELECT count(*) FROM extra").fetchone()[0] == 0
 
 
 def test_reset_disable_enable_and_revoke(
