@@ -491,7 +491,7 @@ but the same `Content-Type` header.
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?, colour?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
 | `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work |
-| `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below). `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
+| `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below), or for more than 200 items (K465); a plan already over 200 can be saved with no more than it has. `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
@@ -1959,15 +1959,15 @@ last day, later than before. Undo never applies to it. A run with a re-open can 
   MCP connection's name) and `late`. Ticks stay the fast path every reader uses.
 - **Sealing.** Before every start, change, end, restart and re-open, and on the first read each day
   (`/state`, `GET /runs/{tracker}`, `/export`, Ask's context, and the MCP's `list_programmes`,
-  `get_programme`, `change_programme`, `end_programme` and `restart_programme`), every unsealed
-  day up to yesterday is copied into `programme_days`. A read with nothing to seal takes no write
+  `get_programme`, `change_programme`, `end_programme`, `restart_programme` and
+  `reopen_programme`), every unsealed day up to yesterday is copied into `programme_days`. A read with nothing to seal takes no write
   lock. Sealing never checks the quota.
 - **Stored runs.** A stored run loads without checking each week's value against the item's
   limits (K158). A run that still fails to load, seal or replay raises `RunUnreadable`: its own
   routes answer 500 `run-unreadable` and log the cause, `/state` and Ask's context leave it out
   and log it, and `/export` leaves it unsealed and exports its stored rows as they are. The MCP's
-  `get_programme`, `change_programme`, `end_programme` and `restart_programme` refuse it in a
-  sentence ([mcp.md](mcp.md) §1.1), and `list_programmes` lists the other runs.
+  `get_programme`, `change_programme`, `end_programme`, `restart_programme` and `reopen_programme`
+  refuse it in a sentence ([mcp.md](mcp.md) §1.1), and `list_programmes` lists the other runs.
 
 ### 3.5 Shared library
 
