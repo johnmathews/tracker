@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { inlineMessageVariants, type InlineMessageTone } from '.'
 
 const props = defineProps<{
-  /** error: something failed and needs the person; caution: over the daily pick only;
+  /** error: something failed and needs the person; caution: a risk to weigh first, as on the consent screen (K73);
    * success: something finished they may not see otherwise; info: a neutral fact. */
   tone: InlineMessageTone
   /** Classes for the message, for layout. */

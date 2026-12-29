@@ -2,6 +2,12 @@
 
 Ten standard roles carry every screen: `canvas` (the page), `panel` (dialogs, popovers, cards), `tile` (quiet fills and hover), `line` (hairline rules, never a control border), `control-border` (inputs, outlined buttons, the day's box), `ink` (text, icons and the primary button's fill), `on-ink`, `ink-secondary` (dates, goals, hints), `error-ink` and `focus`.
 
+Six more belong to controls:
+
+- `tile-hover`: a chosen SegmentedControl segment or DaysField day, inside its `ink` ring (K405), and a day's name under the pointer in the WeekGrid's heading.
+- `danger-fill` and `danger-fill-hover`: the danger Button's fill, under `error-ink` words (K333).
+- `save-fill`, `save-fill-hover` and `save-ink`: the save Button's fill and words (K377).
+
 Eleven project roles each mean exactly one thing:
 
 | Role | Means | Never |
@@ -48,9 +54,9 @@ The type is set for the gym, not the desk: big enough to read at arm's length fr
 
 ## The marks
 
-- **Empty:** the box, drawn by hand in `control-border`. On screen it fills 86% of its cell, up to 128px (K24); on paper it is about 45px across in a 76px cell.
+- **Empty:** the box, drawn by hand in `control-border`. On screen it fills 86% of its cell, up to 144px (128px folded; K24); on paper it is about 45px across in a 76px cell.
 - **Great, partial, missed:** the box filled in `pen`, `pen-partial` or `pen-missed` with one of three marker drawings traced from the owner's own ink (an open zigzag, a solid fill, a dense hatch). The box is drawn over the fill. The ink runs a little past the box, as a quick hand does, and every kind counts towards the week.
-- **A press** chooses both, drawing first (K17): in the squiggles an exercise's day goes great, partial and missed in the zigzag, then in the hatch, then back to empty; a food goes great in each, then empty. The drawing is saved with the day. On a strength or mobility item with 1 or more sets a press counts one set instead, the count on the solid fill (DayMark, K198, K207).
+- **A press** chooses both, drawing first (K17): in the squiggles an exercise's day goes great, partial and missed in the zigzag, then in the hatch, then back to empty. A food or a habit goes yes, no, then empty, or green, yellow, red, then empty as a traffic light, in every set (K424). The drawing is saved with the day. On a strength or mobility item with 1 or more sets a press counts one set instead, the count on the solid fill (DayMark, K198, K207).
 - **Mark sets:** Settings' **Marks** chooses how a marked day is drawn on this device (K20): **Squiggles** (the zigzag and the hatch; a solid fill saved earlier shows as the zigzag), **Filled in** (the solid fill alone, K141), **Ticks** (a tick, then a wave in yellow or red), **Faces** (happy, then so-so in yellow or red), or either **Stamped**, the box coloured in solid with the symbol in paper. Ticks and faces are a marker stroke in the pen, the box drawn over it. A set changes only the look; in Filled in, a tick or a face set a press steps great, partial, missed, then empty (K21, K141).
 - **Today:** "today" in the accessible name; nothing on screen (K36), or with Labs › Today's highlight its day name filled (K363).
 - **A rest day** (K218): chosen by pressing the day's name in the WeekGrid's heading, per tracker. The name and "rest" under it, in serif italic, take the rest ink; with Rest days on **Band**, a soft band of the rest colour runs down the column behind the boxes. Marks still work on it, and it counts as a kept day in the run of met days (K219). A rest day whose marks also meet the daily pick shows as rest. No weekly rest goal.

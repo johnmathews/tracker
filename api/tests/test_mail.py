@@ -29,6 +29,7 @@ CARD = (
     Path(__file__).resolve().parents[2]
     / "brand/design-system/project/components/EmailLayout/preview.html"
 )
+TOKENS = Path(__file__).resolve().parents[2] / "brand/design-system/project/tokens.json"
 
 
 def token_in(message: Message, kind: str) -> str:
@@ -166,6 +167,14 @@ def test_the_design_system_card_is_current() -> None:
     assert CARD.read_text(encoding="utf-8") == emails.card(), (
         "Regenerate it: uv run python -m tracker_api.emails " + str(CARD)
     )
+
+
+def test_the_email_colours_are_the_light_theme() -> None:
+    tokens = json.loads(TOKENS.read_text(encoding="utf-8"))["color"]["tokens"]
+    light = {token["name"]: token["value"]["light"] for token in tokens}
+    names = ("canvas", "panel", "line", "ink", "on-ink", "ink-secondary")
+    used = {name: getattr(emails, name.replace("-", "_").upper()) for name in names}
+    assert used == {name: light[name] for name in names}
 
 
 # --- options and me -----------------------------------------------------------------------------

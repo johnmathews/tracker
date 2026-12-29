@@ -81,7 +81,7 @@ One day of one exercise or food: a box drawn as if on a whiteboard, empty or mar
 | Has a note | any of the above plus the folded corner |
 | Keyboard focus | solid 2px `focus` outline at 2px offset around the 64px button, never clipped |
 
-A marked box doesn't change on hover. A press draws the next mark at once; the box's hover colour changes in 120ms at most, and not at all under `prefers-reduced-motion`. Nothing celebrates: no pop, bounce, draw-on animation or confetti.
+A marked box doesn't change on hover. A press draws the next mark at once; the box's hover colour changes in 120ms at most, and not at all under `prefers-reduced-motion`. Nothing celebrates, except the account's press animation when a press adds a set (above, K204). No confetti.
 
 ## Accessibility
 

@@ -19,7 +19,7 @@ are in the [brand design](specs/2026-10-24-brand-design.md), and the rulings in
 
 The design system is a claude.ai Design System artifact:
 <https://claude.ai/artifact/9pkE17ugXFGGyBirapyCgH>. It holds the brand book, the tokens in a light
-and a dark theme, 69 components with live previews and guidelines (Basics, Forms, Overlays, Planner,
+and a dark theme, every component with a live preview and its guidelines (Basics, Forms, Overlays, Planner,
 Feedback, Screens, Ask), the cover and the assets. The artifact is private to its owner until it is shared, so
 other readers work from the source below. Agents designing for Tracker read its README
 first.
@@ -48,7 +48,12 @@ page), `panel` (dialogs, the popover), `tile` (quiet fills, hover, chips), `line
 never a control border), `control-border` (inputs, outlined buttons, the day's box), `ink`
 (text, icons, the primary button's fill), `on-ink` (text on an `ink` fill), `ink-secondary` (dates,
 goals, hints), `error-ink` (form errors) and `focus` (the focus ring). `scrim` dims the page behind a
-dialog.
+dialog. Six more belong to controls:
+
+- `tile-hover`: a chosen SegmentedControl segment or DaysField day, inside its `ink` ring (K405), and a day's
+  name under the pointer in the week's heading.
+- `danger-fill` and `danger-fill-hover`: the danger Button's fill, under `error-ink` words (K333).
+- `save-fill`, `save-fill-hover` and `save-ink`: the save Button's fill and words (K377).
 
 Eleven project roles each mean one thing, and nothing else may use them:
 

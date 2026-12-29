@@ -8,7 +8,7 @@ This document shows each part of the Tracker web app in light and dark. New scre
 
 Tracker should feel like a well-made notebook kept for years: plain, dependable and calm, with today and this week in one bold, obvious place and everything older quiet and dense.
 
-Tracker is a weekly plan for exercise and diet: one row per exercise or food, one mark per day, and a day that turns green once it reaches the daily pick (while Daily goal is on, K85). A personal trainer could recommend it and use it with a client. It is (almost) as simple as a paper star chart, and it never pretends to be more than the record of someone showing up.
+Tracker is a weekly plan for exercise and diet: one row per exercise, food or habit, one mark per day, and a day that turns green once it reaches the daily pick (while Daily goal is on, K85). A personal trainer could recommend it and use it with a client. It is (almost) as simple as a paper star chart, and it never pretends to be more than the record of someone showing up.
 
 ## The feeling
 
@@ -21,7 +21,7 @@ Tracker is a weekly plan for exercise and diet: one row per exercise or food, on
 
 | Layer | Where | How it behaves |
 | --- | --- | --- |
-| 1. Now | The Exercises, Cardio and Food screens, each filling the screen | One obvious thing to do. The week fills the screen, the bar keeps out of sight, 44px targets. |
+| 1. Now | Today, then a screen for each of the person's trackers, each filling the window | One obvious thing to do. The week fills the screen, the bar keeps out of sight, 44px targets. |
 | 2. Record | The year strip, notes, search, an item's recent weeks | Quiet and dense: `caption` type, `ink-secondary`, small marks. |
 
 ## How to use this system

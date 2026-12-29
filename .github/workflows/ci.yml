@@ -33,6 +33,9 @@ jobs:
       # forbidden words, and every required component card (ubuntu-latest's python3; stdlib only).
       - name: Design-system gate
         run: python3 scripts/check_design_system.py brand/design-system --complete
+      # The gate and the token compiler check themselves, so an edit that weakens one fails here.
+      - name: Design-system scripts check themselves
+        run: python3 scripts/check_design_system.py --selftest && python3 scripts/design_preview.py --selftest
       # tokens.css is generated from tokens.json; a hand edit, or a tokens.json change without
       # `npm run tokens`, fails here.
       - name: tokens.css is current

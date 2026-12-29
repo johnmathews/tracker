@@ -18,6 +18,12 @@ const ROLES = [
   'pen-missed',
   'caution-ink',
   'paused-ink',
+  'tile-hover',
+  'danger-fill',
+  'danger-fill-hover',
+  'save-fill',
+  'save-fill-hover',
+  'save-ink',
 ] as const
 </script>
 

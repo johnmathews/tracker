@@ -98,7 +98,7 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     id: 'sg-button',
     title: 'Button',
     summary:
-      'The text button in three weights: primary for the one action a step exists for, secondary for the other choices beside it, and quiet for the least of them. A fourth, danger, is the one red button: the activity modal’s Delete (K333).',
+      'The text button in three weights: primary for the one action a step exists for, secondary for the other choices beside it, and quiet for the least of them. Two more have a colour: danger, the red Delete (K333), and save, the green Save that ends an edit (K377).',
     component: ButtonSection,
   },
   {
