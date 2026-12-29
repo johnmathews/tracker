@@ -2158,6 +2158,14 @@ an edit to be lost, and for one person's page to outlive their session. John ask
 | K451 | A programme start, add or copy with **no answer** says it may have worked and where to look | It said nothing had changed, and trying again made a second one |
 | K452 | Two groups of a tracker never share a name by accident: a row dropped on "Squats" when a group has that name makes **"Squats 2"**, its name open to change (K282) | Groups are told apart by name (K277), so both rows jumped into the other group |
 
+**Signing in, and what a reset ends.** The same review covered sign-in, OAuth and mail, in the API.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K453 | A session or a connection is stored only if the account's **password is still the one just checked**, and an API token only if the session asking for it is still live. Each check shares a write transaction with what it allows | A reset, `disable` and `revoke-sessions` end every credential (P37). What is made has to agree with what they left |
+| K454 | A **disabled account's reset links do nothing**. `disable` deletes the unused ones, and one minted while it is disabled answers 410 `gone` until `enable` | A link changed the password of an account that was turned off, and whoever used it was signed in once the account was enabled |
+| K455 | The page a refused app gets says **what can be done**: try again, ask whoever runs the tracker, or nothing, because the fault is in the app. The reason's code comes last | It showed only the code, and always said to start again, which fixes few of the causes |
+
 **Releases and backups that can be trusted.** The same review looked at how a change reaches production and
 how the data would come back. John asked for these to be fixed too.
 
