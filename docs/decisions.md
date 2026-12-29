@@ -2118,6 +2118,14 @@ to know each tracker by. The rules are in
 | K434 | A tracker can have a **colour**: blue, teal, violet, pink, orange, yellow or brown, or none, the default. It is a line under the tracker's name, as wide as the name, in the band, Edit plan's bar and a short screen's title line. It is saved with the account (`trackers.colour`, migration 37), exported, and kept when a programme restarts. It is never printed | John: "the accent could be the color of the underline for the tracker title", and the pick of 2A from mockup `261229-today-and-colours`. The colours are fixed so that each can be measured at 3:1 on `canvas` and `panel` in both themes. Green and red are left out because marks use them. The name is always there, so colour is never the only cue |
 | K435 | The colour is picked on **Arrange trackers**, from eight swatches on each tracker's row, None first (ColourSwatches). A pick is saved at once. The "Opens first" tag goes, and the page says "Today comes first, then your trackers in this order." Amends K431 | Arrange trackers already lists every tracker, so the colours are chosen side by side. With Today first (K432), no tracker is the one the app opens on |
 
+**Today's two lists.** On 2026-12-29 John tried the Today screen and asked for the day's plan at full
+width: "the main purpose of the "today" view is the "planned for <today>" content". The options are in
+mockup `261229-today-sections`.
+
+| ID   | Decision | Why |
+| ---- | -------- | --- |
+| K438 | Today's lists are one over the other, **Planned for** today first, both as wide as a tracker's week. Settings › Labs has **Today screen**, a SegmentedControl: **Names beside** (`beside`, the default) puts each tracker's name to the left of its activities, and **Names above** (`above`) puts it over them. It is saved with the account (`settings.today_layout`, migration 38). Folded, the name is always above. Amends K432's two columns | John asked for A (above) and C (beside) of the mockup, with a Labs setting to try both. Beside is the default because it is the shorter, and leaves the least space between an activity and how its week stands |
+
 **A new desktop's mouse.** On 2026-12-29 John was on a Windows desktop with another mouse, and asked
 for "a little bit" less effort to scroll on to the next or previous tracker. John used a test page that
 recorded the wheel and tried several settings.

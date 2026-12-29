@@ -15,13 +15,15 @@ async function week(page: Page) {
   return page.locator('[data-planner-screen][data-tracker="exercise"]').evaluate((screen) => {
     const font = (selector: string) =>
       parseFloat(getComputedStyle(screen.querySelector(selector)!).fontSize)
+    // From the screen's own top: Today above it has a height of its own at each size (K432).
+    const top = screen.getBoundingClientRect().top
     return {
       name: font('[data-testid="item-name"]'),
       detail: font('[data-testid="item-detail"]'),
       boxes: [...screen.querySelectorAll('[data-slot="day-mark-button"]')].map((b) => {
         const r = b.getBoundingClientRect()
         // Not its x: the name column fits its widest name (K343), so the days move with it a little.
-        return [r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10)
+        return [r.y - top, r.width, r.height].map((n) => Math.round(n * 10) / 10)
       }),
       // A name's line, for its letters: under 1.2 of their size a g or a y would be cut.
       line: parseFloat(

@@ -195,7 +195,7 @@ Every reader keeps these rules:
 | `oauth_retired`     | `(grant_id, refresh_hash)`          | the hashes of a grant's replaced refresh tokens, kept so a reused one is recognised                                                                                                                                                                                                                                                                            |
 | `oauth_codes`       | `code_hash`                         | `grant_id`, `client_id`, `redirect_uri`, `code_challenge`, `resource`, `expires_at`, `redeemed_at`: one authorization code                                                                                                                                                                                                                                     |
 | `oauth_access`      | `token_hash`                        | `grant_id`, `created_at`, `expires_at`: an access token                                                                                                                                                                                                                                                                                                        |
-| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `ui_size` (an integer or NULL for not set, K410), `group_layout` (`name`, `section` or NULL for not set, K407), `recommended_colour` (NULL for unpicked, read as Violet, K416), `wheel_clicks` (NULL for unpicked, read as 3, K420) |
+| `settings`          | `user_id`                           | `accent`, `daily_pick`, `food_pick` (K57), `item_sections` (JSON or NULL, K66), `goals` (My goals, `''` for none), `daily_goal` (0 or 1, K85), `limits` (the limits note, `''` for none), `week_title` (`dates` or `number`, K131), `press_animation` (NULL for unpicked, K206), `rest_look` (`band` or `name`, K218), `rest_colour` (`green`, `blue`, `violet` or `sand`, K218), `week_view` (`week`, `last7` or `last14`), `shade_weeks` (0, 1 or NULL for not set, K301), `section_look` (`tiles`, `dividers`, `bands` or NULL for not set, K325), `icon_names` (0, 1 or NULL for not set, K336), `name_title` (0, 1 or NULL for not set, K350), `today_border` (`none`, `orange`, `pale-red`, `ink`, `violet`, `sand` or NULL for not set, no CHECK, K352), `today_fill` (0, 1 or NULL for not set, K353), `name_size` and `sidebar_size` (integers or NULL for not set, K391), `ui_size` (an integer or NULL for not set, K410), `group_layout` (`name`, `section` or NULL for not set, K407), `recommended_colour` (NULL for unpicked, read as Violet, K416), `wheel_clicks` (NULL for unpicked, read as 2, K436), `today_layout` (`beside`, `above` or NULL for not set, no CHECK, K438) |
 | `plans`             | `(user_id, section, week)`          | `items_json`, `days_json` (the week's day values, NULL for none: §3, Plans), `rev`                                                                                                                                                                                                                                                                             |
 | `ticks`             | `(user_id, section, week, item_id)` | `days`, `partial`, `missed`, `solid`, `hatch`: 7-bit masks (bit 0 is Monday); `counts`: seven 5-bit counted sets (K198); see below                                                                                                                                                                                                                             |
 | `rest_days`         | `(user_id, section, week)`          | `days`: a 7-bit mask of the week's rest days, 0 to 127 (bit 0 is Monday), K218. `week` is a Monday. A week with no rest day has no row                                                                                                                                                                                                                         |
@@ -432,6 +432,10 @@ Version 37 adds a tracker's colour (K434): `trackers.colour`, nullable text with
 35's. NULL, or a colour this version doesn't know, reads as none. It only adds a column, so rolling
 the code back leaves it unused.
 
+Version 38 adds the Labs tab's Today screen (K438): `settings.today_layout`, nullable text with no
+CHECK, as version 35's. NULL, or a layout this version doesn't know, reads as not set. It only adds a
+column, so rolling the code back leaves it unused.
+
 Version 12 adds OAuth's five tables: `oauth_requests`, `oauth_grants`, `oauth_retired`, `oauth_codes` and `oauth_access` (§3.3). It only adds, so it reshapes no data. Every code and token is stored as its SHA-256 only. `oauth_grants` cascades from its user, and the other three grant tables from the grant, so removing a grant removes its codes, access tokens and retired refresh tokens. Rolling the API back leaves the tables unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -485,7 +489,7 @@ but the same `Content-Type` header.
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
 | `PUT /details/{section}/{item}/{week}`     | session | `{details, rev, pin?, current?}` → `{rev}`, or `{rev, pins}` with `pin`: the item's details for that week, a Monday; 409 `conflict` with that week's server copy (below) |
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
-| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, uiSize, wheelClicks, groupLayout, recommendedColour, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
+| `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, uiSize, wheelClicks, groupLayout, todayLayout, recommendedColour, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
 | `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
@@ -585,7 +589,7 @@ keys. Plan items differ by kind:
   dropped (K428). An exercise's fields and measures drop.
   `fixtures/measures.json` holds the app and the API to the same cases.
 
-`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, uiSize?, wheelClicks?, groupLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
+`settings` is `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation?, restLook, restColour, weekView, shadeWeeks?, sectionLook?, iconNames?, nameTitle?, todayBorder?, todayFill?, nameSize?, sidebarSize?, uiSize?, wheelClicks?, groupLayout?, todayLayout?, recommendedColour?, goals, limits, itemSections?}`, or null before any are saved.
 
 **Trackers** (K123, the spec `docs/specs/2026-11-14-account-trackers.md`). A tracker is
 `{id, name, kind, position, dailyTarget, startWeek, endWeek, colour?, rev}`:
@@ -711,6 +715,9 @@ body with a value outside that range, or not a whole number, keeps the saved one
 a laptop or desktop. It follows the same rules; left out, the app reads 100.
 `wheelClicks` is the Labs tab's Wheel clicks to change tracker (K420), a whole number from 1 to 6. It
 follows the same rules; left out, the app reads 2 (K436).
+`todayLayout` is the Labs tab's Today screen (K438): `"beside"` puts each tracker's name beside its
+activities on the Today screen, and `"above"` over them. It follows the same rules; left out, the app
+reads `"beside"`.
 `groupLayout` is the Labs tab's Activity group (K407, K408): `"name"` puts an activity's group in
 brackets after its name on the activity page, and `"section"` gives it a Group section of its own.
 It is saved, left out, exported and imported as `sectionLook` is; left out, the app reads `"name"`.
@@ -1017,7 +1024,7 @@ of the wrong type. A `planDays` that isn't an object reads as none, and a sectio
 has no `planDays` key.
 
 A settings `restLook`,
-`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, a `sectionLook` that isn't one of its three, a `groupLayout` that isn't `name` or `section`, a `recommendedColour` that isn't one of its eight, a `nameSize`, `sidebarSize` or `uiSize` that isn't a whole number from 70 to 110, or a `wheelClicks` that isn't one from 1 to 6, is
+`restColour`, `weekView` or `todayBorder` that isn't one of its choices, a `shadeWeeks`, `iconNames`, `nameTitle` or `todayFill` that isn't a boolean, a `sectionLook` that isn't one of its three, a `groupLayout` that isn't `name` or `section`, a `todayLayout` that isn't `beside` or `above`, a `recommendedColour` that isn't one of its eight, a `nameSize`, `sidebarSize` or `uiSize` that isn't a whole number from 70 to 110, or a `wheelClicks` that isn't one from 1 to 6, is
 left out, so the account's saved one stays.
 
 A file of version 6 or older holds one document per item. Reading it puts each document at one
@@ -2495,8 +2502,9 @@ Tests sit in `api/tests/`:
   `test_settings_carry_the_header_labs_settings_left_out_until_each_is_set`,
   `test_settings_without_the_header_labs_settings_keep_the_saved_ones` and
   `test_header_labs_settings_export_and_import_into_unsaved_settings_only`. Interface size (K410)
-  has `test_settings_carry_the_interface_size_and_keep_the_saved_one`, and the wheel's clicks (K420)
-  `test_settings_carry_the_wheel_clicks_and_keep_the_saved_ones`.
+  has `test_settings_carry_the_interface_size_and_keep_the_saved_one`, the wheel's clicks (K420)
+  `test_settings_carry_the_wheel_clicks_and_keep_the_saved_ones`, and Today's layout (K438)
+  `test_settings_carry_the_today_layout_and_keep_the_saved_one`.
 - `test_trackers.py`: the tracker endpoints (create, the client's id sent again, rename, move, the
   daily target, revisions and conflicts, 400s, 404s and the cap), the weeks a tracker shows in and
   Delete tracker keeping its history, writes checked against the user's trackers and validated by
@@ -2630,7 +2638,8 @@ Tests sit in `api/tests/`:
   a no-op, and, cut short after its first two columns, leaves schema 30 with none of the three and
   runs whole on the next start. Step 34 keeps every saved setting and leaves `ui_size` NULL,
   and step 36 leaves `wheel_clicks` NULL the same way. Step 37 keeps every tracker and leaves its
-  `colour` NULL, and one this version doesn't know reads as none.
+  `colour` NULL, and one this version doesn't know reads as none. Step 38 leaves `today_layout` NULL
+  as step 36 does its own.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

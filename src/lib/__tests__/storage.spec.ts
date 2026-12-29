@@ -9,7 +9,9 @@ import {
   TODAY_BORDERS,
   normaliseWeekdays,
   DEFAULT_RECOMMENDED_COLOUR,
+  DEFAULT_TODAY_LAYOUT,
   RECOMMENDED_COLOURS,
+  TODAY_LAYOUTS,
   DEFAULT_NAME_SIZE,
   DEFAULT_WHEEL_CLICKS,
   MAX_WHEEL_CLICKS,
@@ -491,6 +493,20 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
     for (const other of [undefined, null, 'green', 'Orange', 'pale red', '', 1, true, [], {}]) {
       expect(normalisePortableSettings({ ...base, todayBorder: other })).toEqual(base)
+    }
+  })
+
+  it('keeps todayLayout only as beside or above, beside by default (K438)', () => {
+    expect(TODAY_LAYOUTS).toEqual(['beside', 'above'])
+    expect(DEFAULT_TODAY_LAYOUT).toBe('beside')
+    for (const layout of TODAY_LAYOUTS) {
+      expect(normalisePortableSettings({ ...base, todayLayout: layout })).toEqual({
+        ...base,
+        todayLayout: layout,
+      })
+    }
+    for (const other of [undefined, null, 'Beside', 'below', '', 1, true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, todayLayout: other })).toEqual(base)
     }
   })
 

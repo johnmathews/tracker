@@ -26,6 +26,7 @@ import {
   MIN_TEXT_SIZE,
   MIN_WHEEL_CLICKS,
   GROUP_LAYOUTS,
+  TODAY_LAYOUTS,
   SECTION_LOOKS,
   TEXT_SIZE_STEP,
   RECOMMENDED_COLOURS,
@@ -33,6 +34,7 @@ import {
   WEEK_VIEWS,
   isMarkSet,
   isGroupLayout,
+  isTodayLayout,
   isSectionLook,
   isRecommendedColour,
   isTodayBorder,
@@ -41,6 +43,7 @@ import {
   type RestColour,
   type RestLook,
   type GroupLayout,
+  type TodayLayout,
   type SectionLook,
   type RecommendedColour,
   type TodayBorder,
@@ -278,6 +281,21 @@ const groupLayout = computed({
   get: () => store.groupLayout,
   set: (value: string) => {
     if (isGroupLayout(value)) store.setGroupLayout(value)
+  },
+})
+/**
+ * Labs › Today screen (K438): each tracker's name beside its activities, or above them. Saved with
+ * the account and synced like the section look.
+ */
+const TODAY_LAYOUT_NAMES: Record<TodayLayout, string> = {
+  beside: 'Names beside',
+  above: 'Names above',
+}
+const TODAY_LAYOUT_OPTIONS = TODAY_LAYOUTS.map((l) => ({ value: l, label: TODAY_LAYOUT_NAMES[l] }))
+const todayLayout = computed({
+  get: () => store.todayLayout,
+  set: (value: string) => {
+    if (isTodayLayout(value)) store.setTodayLayout(value)
   },
 })
 /**
@@ -779,7 +797,7 @@ async function confirmImport(data: ExportData): Promise<void> {
             </h2>
             <!-- Designs still being tried: the interface's size on a laptop (K410), and the names'
                  and the sidebar's shares of it (K391); a mouse wheel's clicks to the next tracker
-                 (K420); the activity page's sections, in one of three looks, and its group; then names under the bar's and the band's icons (K336) and
+                 (K420); where Today has the trackers' names (K438); the activity page's sections, in one of three looks, and its group; then names under the bar's and the band's icons (K336) and
                  today's highlight (K363), each on its own. -->
             <div class="flex min-w-0 flex-col gap-(--set-gap)">
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
@@ -848,6 +866,20 @@ async function confirmImport(data: ExportData): Promise<void> {
                   data-testid="wheel-clicks-hint"
                 >
                   For a mouse wheel only.
+                </p>
+              </div>
+              <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+                <SegmentedControl
+                  v-model="todayLayout"
+                  label="Today screen"
+                  :options="TODAY_LAYOUT_OPTIONS"
+                  data-testid="today-layout-control"
+                />
+                <p
+                  class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+                  data-testid="today-layout-hint"
+                >
+                  Where each tracker’s name goes. Above on an upright phone.
                 </p>
               </div>
               <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">

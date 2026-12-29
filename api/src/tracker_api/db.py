@@ -689,6 +689,13 @@ MIGRATIONS = [
     """
     ALTER TABLE trackers ADD COLUMN colour TEXT;
     """,
+    # Where the Today screen has each tracker's name, saved with the account (the Labs tab, K438):
+    # `beside` its activities or `above` them. NULL is not set, as every account already here reads:
+    # the app uses its own default. No CHECK, as `recommended_colour` (step 35). It only adds a
+    # column, so older code reads the table unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN today_layout TEXT;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

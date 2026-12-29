@@ -80,8 +80,8 @@ const HEAD =
 <!--
   The planner's first screen (brand/design-system/project/components/TodayScreen, K432, mockup
   261229-today-and-colours, 1A): what is planned for today across the trackers, and what can be done
-  any day this week, each under its tracker's name (TodayGroup). Two columns, stacked folded; with
-  nothing for any day the first stands alone, centred. It is a planner screen like the trackers'
+  any day this week, each by tracker (TodayGroup). One list over the other, both as wide as a
+  tracker's week (K438, mockup 261229-today-sections). It is a planner screen like the trackers'
   (`data-planner-screen`), under an id of its own, so the edge push, the wrap, the snaps, the arrows
   and focus treat it as one. It doesn't print.
 -->
@@ -116,12 +116,7 @@ const HEAD =
       </template>
     </SectionHeader>
     <div
-      class="mx-auto grid w-full items-start gap-x-[calc(var(--u)*56)] gap-y-8 pt-[calc(var(--u)*16)] folded:grid-cols-[minmax(0,1fr)] folded:pt-4 short:pt-0"
-      :class="
-        anyDay.length
-          ? 'max-w-[calc(var(--u)*1232)] grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)]'
-          : 'max-w-[calc(var(--u)*660)] folded:max-w-none'
-      "
+      class="flex flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:gap-y-8 folded:pt-4 short:pt-0"
     >
       <section class="min-w-0" aria-labelledby="today-planned" data-testid="today-planned">
         <h3 id="today-planned" :class="HEAD">

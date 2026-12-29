@@ -3,7 +3,7 @@
 **Question:** how Today's two lists stack. John asked for "Planned for" at full width, and "Any day this week" as
 a full-width section below it. What counts for each list, the marks and the band stay as they are.
 
-**Status:** open
+**Status:** decided, 2026-12-29: A and C, chosen in Settings › Labs (K438)
 
 **Link:** https://claude.ai/artifact/AvugFVkRozQPcSwewS7D3t (slug `50692184-e071-4497-846e-e82d223216d7`)
 
@@ -21,7 +21,8 @@ In all three, both sections run between the same edges as a tracker's week, 48u 
 
 ## Decision
 
-Open.
+John picked two on 2026-12-29: "lets build options A and C into the app and let a section in the labs tab (in
+settings) let the user experiment with choosing either A or C." C is the default until a pick is made.
 
 ## Rounds
 

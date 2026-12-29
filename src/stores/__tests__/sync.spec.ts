@@ -998,6 +998,23 @@ describe('sync', () => {
     })
   })
 
+  describe('Today screen’s layout (K438)', () => {
+    const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
+
+    it('sends the layout once picked and caches it; another device then reads it', async () => {
+      const { sync, planner } = await start(emptyState())
+      planner.setTodayLayout('above')
+      await settle()
+      expect(api.calls.at(-1)!.body).toEqual({ ...PICKS, todayLayout: 'above', itemSections: {} })
+      expect(cached().settings).toEqual({ ...PICKS, todayLayout: 'above' })
+      sync.stop()
+      localStorage.clear()
+      setActivePinia(createPinia())
+      const other = await start()
+      expect(other.planner.todayLayout).toBe('above')
+    })
+  })
+
   describe('Wheel clicks (K420)', () => {
     const PICKS = { accent: '#30d158', dailyPick: 3, foodPick: 2 }
 
@@ -2482,6 +2499,16 @@ describe('diff', () => {
     expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
     const base = empty()
     base.settings.recommendedColour = 'violet'
+    expect(diff(base, on)).toEqual([{ kind: 'settings' }])
+    expect(diff(on, structuredClone(on))).toEqual([])
+  })
+
+  it('finds a changed Today layout, and a first pick (K438)', () => {
+    const on = empty()
+    on.settings.todayLayout = 'above'
+    expect(diff(empty(), on)).toEqual([{ kind: 'settings' }])
+    const base = empty()
+    base.settings.todayLayout = 'beside'
     expect(diff(base, on)).toEqual([{ kind: 'settings' }])
     expect(diff(on, structuredClone(on))).toEqual([])
   })

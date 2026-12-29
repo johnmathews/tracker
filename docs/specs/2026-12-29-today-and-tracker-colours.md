@@ -22,15 +22,17 @@ person scrolls through every tracker and matches the days by eye.
 - The band names it "Today", with no colour. No tracker is on show there, so the sidebar leaves out the
   tracker's own group, and the keys that act on a tracker do nothing, except E: Edit plan opens on the
   first tracker.
-- A laptop has two columns, **Planned for Tue 29 Dec** and **Any day this week**. Folded they stack.
-- Each column groups its activities under their tracker's name, a button that goes to that tracker's
+- **Planned for Tue 29 Dec** is over **Any day this week**, both as wide as a tracker's week (K438; two
+  columns at first). Each tracker's name is beside its activities, or above them, as Settings › Labs ›
+  Today screen says. Folded it is always above.
+- Each list groups its activities under their tracker's name, a button that goes to that tracker's
   screen. An activity in a group of its tracker is listed on its own.
 - A row is today's DayMark, the name (a link to the activity's page), its plan's chips, and how the week
   stands ("1 of 3 this week"). The DayMark is the tracker's own: the same press, count, keys, animation
   and store action, so a mark made in either place shows in both.
 - The Planned heading ends with how many are left: "Four to do", "Two of four done", "All four done".
 - Nothing planned: "Nothing planned for today." with no guilt and no suggestion to do more. An empty Any
-  day column is left out.
+  day list is left out.
 - The messages at the top of the first screen (demo, sync, email, import) move to Today when it shows.
 
 ## 3. What is listed (K433)

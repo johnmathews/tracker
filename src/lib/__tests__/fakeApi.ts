@@ -20,6 +20,7 @@ import {
   isRestLook,
   isWeekTitle,
   isGroupLayout,
+  isTodayLayout,
   isSectionLook,
   isTextSize,
   isWheelClicks,
@@ -787,6 +788,8 @@ export class FakeApi {
         sectionLook: isSectionLook(body.sectionLook) ? body.sectionLook : a.settings?.sectionLook,
         // The group layout the same way (K407, K408), with no default: unknown stays unknown.
         groupLayout: isGroupLayout(body.groupLayout) ? body.groupLayout : a.settings?.groupLayout,
+        // The Today screen's layout the same way (K438).
+        todayLayout: isTodayLayout(body.todayLayout) ? body.todayLayout : a.settings?.todayLayout,
         // Names under the icons the same way, with no default: unknown stays unknown.
         iconNames: typeof body.iconNames === 'boolean' ? body.iconNames : a.settings?.iconNames,
         // Today's highlight the same way, with no default.

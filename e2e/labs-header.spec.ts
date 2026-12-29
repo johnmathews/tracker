@@ -147,7 +147,8 @@ for (const { width, height } of [
       expect((await screen.locator('h2').boundingBox())!.width).toBeLessThanOrEqual(1)
       const bandBox = (await band(page).boundingBox())!
       const head = (await screen.getByTestId('day-head').first().boundingBox())!
-      expect(head.y - (bandBox.y + bandBox.height)).toBeCloseTo(12 * u, 0)
+      // Under a pixel off: the page scrolls in whole ones, and Today above it isn't one (K432).
+      expect(Math.abs(head.y - (bandBox.y + bandBox.height) - 12 * u)).toBeLessThan(1)
       await expect(page.getByTestId('back-to-exercise')).toHaveCount(0)
       // The name follows the tracker on show.
       await page.getByTestId('to-cardio').click()

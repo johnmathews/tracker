@@ -9,6 +9,7 @@ from tracker_api.types import CARDIO, MOBILITY, STRENGTH
 from tracker_api.validate import (
     RECOMMENDED_COLOURS,
     TODAY_BORDERS,
+    TODAY_LAYOUTS,
     Invalid,
     PlanDaysInvalid,
     SectionData,
@@ -273,6 +274,20 @@ def test_wheel_clicks_are_kept_only_as_a_whole_number_in_range() -> None:
     file = {"format": "tracker-export", "version": 7, "settings": {"wheelClicks": 2}}
     kept = parse_export(json.dumps(file))["settings"]
     assert kept is not None and kept.get("wheelClicks") == 2
+
+
+def test_today_layout_is_kept_only_as_one_of_its_two() -> None:
+    """The Today screen's layout (K438): `beside` or `above`. Anything else, or nothing, leaves the
+    key out. A file carries it through."""
+    assert list(TODAY_LAYOUTS) == ["beside", "above"]
+    for layout in TODAY_LAYOUTS:
+        assert normalise_portable({"todayLayout": layout}).get("todayLayout") == layout
+    others: list[Any] = [None, "Beside", "below", "", 1, True, [], {}]
+    for other in others:
+        assert "todayLayout" not in normalise_portable({"todayLayout": other}), other
+    file = {"format": "tracker-export", "version": 7, "settings": {"todayLayout": "above"}}
+    kept = parse_export(json.dumps(file))["settings"]
+    assert kept is not None and kept.get("todayLayout") == "above"
 
 
 def test_recommended_colour_is_kept_only_as_one_of_its_choices() -> None:

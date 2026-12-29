@@ -111,6 +111,7 @@ from .validate import (
     is_section_look,
     is_text_size,
     is_today_border,
+    is_today_layout,
     is_tracker_colour,
     is_week_title,
     is_week_view,
@@ -735,7 +736,7 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
         "SELECT accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks"
+        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks, today_layout"
         " FROM settings"
         " WHERE user_id = ?",
         (user_id,),
@@ -792,6 +793,9 @@ def load_settings(conn: sqlite3.Connection, user_id: int) -> Portable | None:
     # The wheel's clicks (K420) the same way.
     if is_wheel_clicks(row["wheel_clicks"]):
         settings["wheelClicks"] = row["wheel_clicks"]
+    # NULL is not set, and so is a layout this version doesn't know (K438).
+    if is_today_layout(row["today_layout"]):
+        settings["todayLayout"] = row["today_layout"]
     # NULL is unpicked (K206): the key is left out, so each device chooses by reduced motion.
     if is_press_animation(row["press_animation"]):
         settings["pressAnimation"] = row["press_animation"]
@@ -1450,7 +1454,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
     # choices, keeps the saved one the same way, each on its own; unset reads as off, None and off.
     # A recommendedColour (K416) that isn't one of its choices does too; unset reads as Violet.
     # A nameSize, sidebarSize or uiSize that isn't a whole percent in range keeps the saved one too,
-    # as does a wheelClicks (K420) that isn't a whole number in range.
+    # as does a wheelClicks (K420) that isn't a whole number in range, and a todayLayout (K438) that
+    # isn't one of its two.
     saved = load_settings(conn, user_id)
     if saved is not None:
         if "foodPick" not in raw:
@@ -1491,6 +1496,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             raw = {**raw, "uiSize": saved.get("uiSize")}
         if not is_wheel_clicks(raw.get("wheelClicks")):
             raw = {**raw, "wheelClicks": saved.get("wheelClicks")}
+        if not is_today_layout(raw.get("todayLayout")):
+            raw = {**raw, "todayLayout": saved.get("todayLayout")}
         if "itemSections" not in raw:
             raw = {**raw, "itemSections": saved.get("itemSections", {})}
         if not isinstance(raw.get("goals"), str):
@@ -1509,8 +1516,8 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " (user_id, accent, daily_pick, food_pick, goals, limits, daily_goal, week_title,"
         " press_animation, rest_look, rest_colour, week_view, shade_weeks, section_look,"
         " icon_names, name_title, today_border, today_fill, name_size, sidebar_size,"
-        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        " item_sections, group_layout, ui_size, recommended_colour, wheel_clicks, today_layout)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         " ON CONFLICT (user_id) DO UPDATE SET accent = excluded.accent,"
         " daily_pick = excluded.daily_pick, food_pick = excluded.food_pick,"
         " goals = excluded.goals, limits = excluded.limits, daily_goal = excluded.daily_goal,"
@@ -1523,7 +1530,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
         " sidebar_size = excluded.sidebar_size, item_sections = excluded.item_sections,"
         " group_layout = excluded.group_layout, ui_size = excluded.ui_size,"
         " recommended_colour = excluded.recommended_colour,"
-        " wheel_clicks = excluded.wheel_clicks",
+        " wheel_clicks = excluded.wheel_clicks, today_layout = excluded.today_layout",
         (
             user_id,
             settings["accent"],
@@ -1550,6 +1557,7 @@ def put_settings(conn: sqlite3.Connection, user_id: int, raw: dict[str, Any]) ->
             settings.get("uiSize"),
             settings.get("recommendedColour"),
             settings.get("wheelClicks"),
+            settings.get("todayLayout"),
         ),
     )
     # The `exercise` and `diet` trackers hold the daily targets now; a tab on older code still

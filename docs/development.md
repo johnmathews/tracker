@@ -244,8 +244,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At six
   widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
-- `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan and
-  any day side by side, 1.12 to 1, by tracker. A mark made here shows in the tracker and one made
+- `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan
+  over any day, both between the edges of a tracker's week, by tracker. Labs › Today screen puts each
+  tracker's name beside its rows or above them, and a reload keeps the pick (K438). A mark made here shows in the tracker and one made
   there shows here, under the same name. It says when nothing is planned. Another week and Edit plan
   leave it out, H brings it back, and a tracker on show stays put as it comes and goes. A push moves
   on from it and wraps round over it, and its arrow and a tracker's name go to the tracker. By

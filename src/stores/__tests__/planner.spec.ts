@@ -366,6 +366,22 @@ describe('planner store', () => {
     ])
   })
 
+  it('has Today’s names beside until the account’s layout is known, and sends only a known one (K438)', () => {
+    const s = usePlannerStore()
+    expect([s.todayLayout, s.todayLayoutKnown]).toEqual(['beside', false])
+    expect('todayLayout' in s.portableSettings()).toBe(false)
+    s.setTodayLayout('above')
+    expect(s.savedSettings()).toMatchObject({ todayLayout: 'above' })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.todayLayout).toBe('above')
+    s.adopt({ accent: '#30d158', goals: '', limits: '', todayLayout: 'beside' })
+    expect(s.todayLayout).toBe('beside')
+    s.setTodayLayout('above')
+    s.clear()
+    expect([s.todayLayout, s.todayLayoutKnown]).toEqual(['beside', false])
+  })
+
   it('has two wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420, K436)', () => {
     const s = usePlannerStore()
     expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([2, false])

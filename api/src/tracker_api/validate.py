@@ -370,6 +370,10 @@ SECTION_LOOKS: tuple[SectionLook, ...] = ("tiles", "dividers", "bands")
 #: name line until it is set. Only the app reads it.
 type GroupLayout = Literal["name", "section"]
 GROUP_LAYOUTS: tuple[GroupLayout, ...] = ("name", "section")
+#: Where the Today screen has each tracker's name (the Labs tab, K438): beside its activities or
+#: above them. Saved with the account; the app's default until it is set. Only the app reads it.
+type TodayLayout = Literal["beside", "above"]
+TODAY_LAYOUTS: tuple[TodayLayout, ...] = ("beside", "above")
 #: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
@@ -441,6 +445,9 @@ class Portable(TypedDict):
     #: line or a section. Left out where it isn't known (a file or a tab from before it, or an
     #: account that never set it), which reads as the name line.
     groupLayout: NotRequired[GroupLayout]
+    #: The Today screen (the Labs tab, K438): each tracker's name beside its activities or above.
+    #: Left out where it isn't known, which the app reads as its own default.
+    todayLayout: NotRequired[TodayLayout]
     #: Names under the icons (the Labs tab): whether the bar's and the week band's icons show
     #: their names under them. Left out where it isn't known (a file or a tab from before it, or
     #: an account that never set it), which reads as off: icons only.
@@ -1824,6 +1831,10 @@ def is_group_layout(v: object) -> TypeIs[GroupLayout]:
     return isinstance(v, str) and v in GROUP_LAYOUTS
 
 
+def is_today_layout(v: object) -> TypeIs[TodayLayout]:
+    return isinstance(v, str) and v in TODAY_LAYOUTS
+
+
 def is_text_size(v: object) -> TypeIs[int]:
     """A whole percent from MIN_TEXT_SIZE to MAX_TEXT_SIZE; a boolean is not a number here."""
     return isinstance(v, int) and not isinstance(v, bool) and MIN_TEXT_SIZE <= v <= MAX_TEXT_SIZE
@@ -1897,6 +1908,9 @@ def normalise_portable(v: dict[str, Any]) -> Portable:
     group_layout = v.get("groupLayout")
     if is_group_layout(group_layout):
         out["groupLayout"] = group_layout
+    today_layout = v.get("todayLayout")
+    if is_today_layout(today_layout):
+        out["todayLayout"] = today_layout
     # Kept only when it is a boolean, as `shadeWeeks` is: anything else is not known.
     icon_names = v.get("iconNames")
     if isinstance(icon_names, bool):

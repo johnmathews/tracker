@@ -1,7 +1,7 @@
 # 2026-12-29: Today, a colour for each tracker, and a lighter wheel
 
 > Purpose: what John asked for, what was built, and what the measuring showed. The decisions are
-> K432 to K437. The rules for Today and the colours are in
+> K432 to K438. The rules for Today and the colours are in
 > [the spec](../docs/specs/2026-12-29-today-and-tracker-colours.md).
 
 ## 1. What John asked for
@@ -25,6 +25,11 @@ before the first tracker, and 2A, a line under the name.
   Monday even when Monday was done.
 - Tab was trapped between Today and the first tracker, because the page settled away from the focused
   control. A scroll made by focus now rests on that control's screen.
+
+- **The two lists** were side by side at first. John's view on trying it: "the main purpose of the
+  "today" view is the "planned for <today>" content". Planned is now at full width with Any day under
+  it (K438). The mockup `261229-today-sections` had three ways to set the rows. John took two of them, to
+  compare in Settings › Labs › Today screen: each tracker's name beside its rows (the default) or above.
 
 ## 4. Colours
 

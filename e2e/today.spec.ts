@@ -38,6 +38,12 @@ function planToday(s: MockState): void {
   recommend(s, 'cardio', 'cy', ['mon', 'tue'])
 }
 
+/** The same, with Labs › Today screen picked (K438). */
+const withLayout = (todayLayout: 'beside' | 'above') => (s: MockState) => {
+  planToday(s)
+  s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, todayLayout }
+}
+
 const today = (page: Page) => page.locator('[data-planner-screen][data-tracker=":today"]')
 const planned = (page: Page) => today(page).getByTestId('today-planned')
 const anyDay = (page: Page) => today(page).getByTestId('today-any-day')
@@ -50,6 +56,17 @@ const inTracker = (page: Page, tracker: string, name: string) =>
   page
     .locator(`[data-planner-screen][data-tracker="${tracker}"]`)
     .getByRole('button', { name: new RegExp(`^${name}, Wednesday 21 October`) })
+/** Both lists between the edges of a tracker's week, Any day under Planned (K438). */
+async function expectFullWidth(page: Page): Promise<void> {
+  const top = (await planned(page).boundingBox())!
+  const below = (await anyDay(page).boundingBox())!
+  const week = (await page.getByTestId('exercise-grid').boundingBox())!
+  for (const list of [top, below]) {
+    expect(Math.abs(list.x - week.x)).toBeLessThan(1)
+    expect(Math.abs(list.x + list.width - (week.x + week.width))).toBeLessThan(1)
+  }
+  expect(below.y).toBeGreaterThanOrEqual(top.y + top.height)
+}
 const bandName = (page: Page) => page.locator('[data-slot="band-name"]')
 /** How far the top of a screen is from the band's foot. */
 const under = (page: Page, id: string) =>
@@ -69,7 +86,7 @@ async function push(page: Page, dy: number): Promise<void> {
 test.describe('a laptop, 1280×800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('the app opens on it: today’s plan and any day side by side, by tracker (K432, K433)', async ({
+  test('the app opens on it: today’s plan at full width over any day, by tracker (K432, K433, K438)', async ({
     page,
   }) => {
     await openApp(page, { today: true, seed: planToday })
@@ -94,12 +111,7 @@ test.describe('a laptop, 1280×800', () => {
     await expect(row(page, 'Cycling').getByTestId('today-standing')).toHaveText(
       '1 of 2, planned for Tue',
     )
-    // Side by side, Planned the wider, 1.12 to 1.
-    const left = (await planned(page).boundingBox())!
-    const right = (await anyDay(page).boundingBox())!
-    expect(Math.abs(left.y - right.y)).toBeLessThan(1)
-    expect(right.x).toBeGreaterThan(left.x + left.width)
-    expect(left.width / right.width).toBeCloseTo(1.12, 1)
+    await expectFullWidth(page)
     await expectNoSidewaysScroll(page)
   })
 
@@ -134,7 +146,51 @@ test.describe('a laptop, 1280×800', () => {
     await expect(mark(page, 'Back extensions')).toHaveAttribute('aria-pressed', 'false')
   })
 
-  test('nothing planned says so, beside what can be done any day', async ({ page }) => {
+  for (const layout of ['beside', 'above'] as const) {
+    test(`Labs › Today screen, ${layout}: where each tracker’s name goes (K438)`, async ({
+      page,
+    }) => {
+      await openApp(page, { today: true, seed: withLayout(layout) })
+      await expectFullWidth(page)
+      const name = (await planned(page).getByTestId('today-go-exercise').boundingBox())!
+      const first = (await mark(page, 'Push-ups').boundingBox())!
+      const second = (await mark(page, 'Back extensions').boundingBox())!
+      const middle = (b: { y: number; height: number }) => b.y + b.height / 2
+      if (layout === 'beside') {
+        // Level with the first row, before it, and the rows start on one line.
+        expect(name.x + name.width).toBeLessThan(first.x)
+        expect(Math.abs(middle(name) - middle(first))).toBeLessThan(4)
+      } else {
+        expect(name.y + name.height).toBeLessThanOrEqual(first.y + 1)
+        expect(first.x - name.x).toBeLessThan(12)
+      }
+      expect(second.x).toBeCloseTo(first.x, 0)
+      expect(second.y).toBeGreaterThan(first.y + first.height)
+      await expectNoSidewaysScroll(page)
+      await expectNoAxeViolations(page)
+    })
+  }
+
+  test('Labs › Today screen changes it, and a reload keeps the pick (K438)', async ({ page }) => {
+    const s = await openApp(page, { today: true, seed: planToday })
+    const nameX = async () =>
+      (await planned(page).getByTestId('today-name').first().boundingBox())!.x
+    const beside = await nameX()
+    await page.goto('/#/settings/labs')
+    await page
+      .getByTestId('today-layout-control')
+      .getByRole('button', { name: 'Names above' })
+      .click()
+    await expect.poll(() => s.settings).toMatchObject({ todayLayout: 'above' })
+    await leaveSettings(page)
+    await settle(page)
+    expect(await nameX()).toBeLessThan(beside - 200)
+    await page.reload()
+    await settle(page)
+    expect(await nameX()).toBeLessThan(beside - 200)
+  })
+
+  test('nothing planned says so, over what can be done any day', async ({ page }) => {
     await openApp(page, { today: true })
     await expect(planned(page)).toContainText('Nothing planned for today.')
     await expect(today(page).getByTestId('today-count')).toHaveCount(0)
@@ -330,11 +386,15 @@ test.describe('a laptop, 1280×800', () => {
 test.describe('a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('one column, the week under each name, marks of 44px, nothing sideways at 375px', async ({
+  test('each layout the same: the name above, the week under each activity, marks of 44px, nothing sideways at 375px', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await openApp(page, { today: true, seed: planToday })
+    await openApp(page, { today: true, seed: withLayout('beside') })
+    const tracker = (await planned(page).getByTestId('today-go-cardio').boundingBox())!
+    const run = (await mark(page, 'Running').boundingBox())!
+    expect(tracker.y + tracker.height).toBeLessThanOrEqual(run.y + 1)
+    expect(Math.abs(run.x - tracker.x)).toBeLessThan(6)
     await expect(bandName(page)).toHaveText('Today')
     const top = (await planned(page).boundingBox())!
     const below = (await anyDay(page).boundingBox())!

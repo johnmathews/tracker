@@ -362,7 +362,11 @@ describe('Labs in Settings', () => {
     expect(page.get('[aria-selected="true"]').text()).toBe('Labs')
     expect(page.findAll('[role="tab"]').at(-1)!.text()).toBe('Labs')
     expect(page.findAll('h2').map((h) => h.text())).toEqual(['Labs'])
-    expect(page.get('[data-slot="segmented-control-label"]').text()).toBe('Activity sections')
+    expect(page.findAll('[data-slot="segmented-control-label"]').map((l) => l.text())).toEqual([
+      'Today screen',
+      'Activity sections',
+      'Activity group',
+    ])
     expect(
       control()
         .findAll('button')
@@ -719,6 +723,36 @@ describe('Text sizes in Labs (K391)', () => {
     await settle()
     expect(share('--side-share')).toBe('0.8')
     expect(api.accounts.get(USER)!.settings).toMatchObject({ nameSize: 85, sidebarSize: 80 })
+  })
+})
+
+describe('Today screen in Labs (K438)', () => {
+  const button = (name: string) =>
+    doc()
+      .get('[data-testid="today-layout-control"]')
+      .findAll('button')
+      .find((b) => b.text() === name)!
+  const picked = () =>
+    ['Names beside', 'Names above'].filter((n) => button(n).attributes('aria-pressed') === 'true')
+
+  it('has Names beside chosen, with its hint, and sends nothing until a press', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(picked()).toEqual(['Names beside'])
+    expect(doc().get('[data-testid="today-layout-hint"]').text()).toBe(
+      'Where each tracker’s name goes. Above on an upright phone.',
+    )
+    expect(puts()).toEqual([])
+  })
+
+  it('saves a pick with the account, and back again', async () => {
+    await openSettings({ tab: 'labs' })
+    await button('Names above').trigger('click')
+    await settle()
+    expect(picked()).toEqual(['Names above'])
+    expect(puts().at(-1)).toMatchObject({ todayLayout: 'above' })
+    await button('Names beside').trigger('click')
+    await settle()
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayLayout: 'beside' })
   })
 })
 

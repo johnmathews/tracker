@@ -290,6 +290,19 @@ export function isGroupLayout(v: unknown): v is GroupLayout {
 export const DEFAULT_GROUP_LAYOUT: GroupLayout = 'name'
 
 /**
+ * Where the Today screen has each tracker's name (Settings › Labs, Today screen, K438): beside its
+ * activities, in a column of its own, or above them. Folded it is always above. Saved with the
+ * account; the API's TODAY_LAYOUTS.
+ */
+export const TODAY_LAYOUTS = ['beside', 'above'] as const
+export type TodayLayout = (typeof TODAY_LAYOUTS)[number]
+export function isTodayLayout(v: unknown): v is TodayLayout {
+  return (TODAY_LAYOUTS as readonly unknown[]).includes(v)
+}
+/** Beside until the account's layout is known, as the API reads one never set. */
+export const DEFAULT_TODAY_LAYOUT: TodayLayout = 'beside'
+
+/**
  * Today's highlight (Settings › Labs, K363; named Today's border at first, K352, hence the key):
  * None, or today's day name filled in one of five colours, Orange first. Saved with the account;
  * the API's TODAY_BORDERS.
@@ -1063,6 +1076,11 @@ export type PortableSettings = Pick<
    */
   groupLayout?: GroupLayout
   /**
+   * Settings › Labs › Today screen (K438), left out while unknown, which the app reads as
+   * DEFAULT_TODAY_LAYOUT.
+   */
+  todayLayout?: TodayLayout
+  /**
    * Names under the icons (Labs, K336), saved with the account: whether the bar's and the week
    * band's icons show their names under them. Left out where it isn't known (a cache, file or tab
    * from before it): it then reads as off, icons only, and a body without it keeps the account's.
@@ -1122,7 +1140,7 @@ export type KnownSettings = Omit<PortableSettings, 'goals' | 'limits'> & {
  * its default, Daily goal only when it is a boolean, the week title only when it is one of
  * WEEK_TITLES, the press animation only when it is one of its choices (K206), the rest look and
  * colour each only when it is one of REST_LOOKS and REST_COLOURS (K218), the week view only when
- * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, the group layout only when it is one of GROUP_LAYOUTS (K407), Names under the icons only when it is a boolean, Today's highlight only when it is one of
+ * it is one of WEEK_VIEWS, Shade even weeks only when it is a boolean, the section look only when it is one of SECTION_LOOKS, the group layout only when it is one of GROUP_LAYOUTS (K407), the Today screen's only when it is one of TODAY_LAYOUTS (K438), Names under the icons only when it is a boolean, Today's highlight only when it is one of
  * TODAY_BORDERS, recommended days' colour only when it is one of RECOMMENDED_COLOURS (K416) (a `todayFill` is left out, K363, and a `nameTitle`, K373), My goals and Your limits as `normaliseGoals` and `normaliseLimits` read
  * them, the text sizes each only when `isTextSize` takes it (K391), and the item pages' arrangement as
  * `normaliseItemSections` reads it, left out when every page has the default.
@@ -1156,6 +1174,7 @@ export function normalisePortableSettings(v: Record<string, unknown>): PortableS
     ...(typeof v.shadeWeeks === 'boolean' ? { shadeWeeks: v.shadeWeeks } : {}),
     ...(isSectionLook(v.sectionLook) ? { sectionLook: v.sectionLook } : {}),
     ...(isGroupLayout(v.groupLayout) ? { groupLayout: v.groupLayout } : {}),
+    ...(isTodayLayout(v.todayLayout) ? { todayLayout: v.todayLayout } : {}),
     ...(typeof v.iconNames === 'boolean' ? { iconNames: v.iconNames } : {}),
     ...(isTodayBorder(v.todayBorder) ? { todayBorder: v.todayBorder } : {}),
     ...(isRecommendedColour(v.recommendedColour) ? { recommendedColour: v.recommendedColour } : {}),

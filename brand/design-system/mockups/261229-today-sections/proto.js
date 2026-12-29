@@ -112,7 +112,7 @@
     }
     const tabs = () => `<nav class="tabs" aria-label="Trackers">${world.trackers.map((t) => `<button type="button" data-go="${t.id}" aria-label="${t.name}" title="${t.name}" style="${tint(t.id)}"${t.id === screens[s.at].id ? ' aria-current="true"' : ''}><i></i></button>`).join('')}</nav>`
     const arrange = () => {
-      const list = `<ul class="arr">${world.trackers.map((t, i) => `<li><span class="grip">${svg('grip')}</span><span class="t"><span class="n"><span class="ttl2" style="${tint(t.id)}">${t.name}</span></span><span class="c">${t.kind}</span></span>${swatches(t)}</li>`).join('')}</ul>`
+      const list = `<ul class="arr">${world.trackers.map((t) => `<li><span class="grip">${svg('grip')}</span><span class="t"><span class="n"><span class="ttl2" style="${tint(t.id)}">${t.name}</span></span><span class="c">${t.kind}</span></span>${swatches(t)}</li>`).join('')}</ul>`
       const say = '<p class="say">Today comes first, then your trackers in this order.</p>'
       return phone
         ? `<div class="page"><button type="button" class="p-back" data-act="close">${svg('back')}${screens[s.at].name}</button><h3>Arrange trackers</h3>${say}${list}</div>`
