@@ -813,9 +813,7 @@ def create_app(
             parsed = parse_export(text, week=config.this_week())
         except ExportError as e:
             raise ApiError(400, e.code) from None
-        result = data.import_data(
-            conn, user.id, parsed, quota=config.user_quota_bytes, zone=config.timezone
-        )
+        result = data.import_data(conn, user.id, parsed, quota=config.user_quota_bytes, when=now())
         return dict(result)
 
     # --- the programme library (docs/specs/2026-11-17-programmes.md §3.4, §11.2) ----------------

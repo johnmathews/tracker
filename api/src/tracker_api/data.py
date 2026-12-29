@@ -19,6 +19,7 @@ from .config import DEFAULT_TIMEZONE
 from .db import reading, transaction
 from .item_sections import normalise_item_sections, with_old_keys
 from .programme import (
+    MAX_SPAN,
     Activity,
     Programme,
     ProgrammeError,
@@ -26,6 +27,7 @@ from .programme import (
     check_programme,
     parse_programme,
     resolve,
+    whole_in,
 )
 from .programme_replay import (
     END_PROGRAMME,
@@ -84,6 +86,7 @@ from .validate import (
     Portable,
     ProgrammeFile,
     RestLog,
+    RunChangeFile,
     RunFile,
     SectionData,
     Tracked,
@@ -2168,6 +2171,18 @@ def _stored_run(doc: object, params: Mapping[str, object], start: str) -> Run:
     )
 
 
+def _ending_of(changes: Sequence[Change]) -> _Ending | None:
+    """The latest End programme in a log, in `seq` order, that no re-open follows (K165)."""
+    ending = None
+    for c in changes:
+        kind = c.body.get("type")
+        if kind == END_PROGRAMME:
+            ending = _Ending(c.seq, c.from_date, c.reason, c.body.get("restarted") is True)
+        elif kind == REOPEN_PROGRAMME:
+            ending = None
+    return ending
+
+
 def _load_run(
     conn: sqlite3.Connection, user_id: int, tracker_id: str, when: When
 ) -> _Loaded | None:
@@ -2185,30 +2200,23 @@ def _load_run(
     changes: list[Change] = []
     sources: dict[int, str] = {}
     made: dict[int, int] = {}
-    ending = None
     for r in conn.execute(
         "SELECT seq, made_at, from_date, change_json, reason, source, undone_by FROM run_changes"
         " WHERE user_id = ? AND tracker_id = ? ORDER BY seq",
         key,
     ):
-        body: dict[str, Any] = json.loads(r["change_json"])
-        reason = r["reason"] or None
-        from_date = date.fromisoformat(r["from_date"])
         changes.append(
             Change(
                 seq=r["seq"],
-                from_date=from_date,
+                from_date=date.fromisoformat(r["from_date"]),
                 made_at=when.local(r["made_at"]),
-                body=body,
-                reason=reason,
+                body=json.loads(r["change_json"]),
+                reason=r["reason"] or None,
                 undone_by=r["undone_by"],
             )
         )
         sources[r["seq"]], made[r["seq"]] = r["source"], r["made_at"]
-        if body.get("type") == END_PROGRAMME:
-            ending = _Ending(r["seq"], from_date, reason, body.get("restarted") is True)
-        elif body.get("type") == REOPEN_PROGRAMME:
-            ending = None  # K165
+    ending = _ending_of(changes)
     if (
         ending is not None
         and not ending.restarted
@@ -2274,30 +2282,55 @@ def _seal_span(loaded: _Loaded, when: When) -> tuple[date, date]:
     return first, stop
 
 
-def _seal(conn: sqlite3.Connection, user_id: int, loaded: _Loaded, when: When) -> _Loaded:
-    """Copy every unsealed day of the run up to yesterday into `programme_days` (§8): the plan
-    in force that day with its programme and activity weeks, from the replay with the days sealed
-    before it. Days after the run's last, and from End programme's on, are no longer the run's and
-    stay unsealed. Inside the caller's transaction. It never checks the quota (P1). Returns the
-    run with the new days."""
+def _unsealed(loaded: _Loaded, when: When) -> dict[date, tuple[int | None, str]]:
+    """Every unsealed day of the run up to yesterday (§8), as `programme_days` holds it: its
+    programme week and its plan's JSON, from the replay with the days sealed before it. Days
+    after the run's last, and from End programme's on, are no longer the run's and stay out."""
     first, stop = _seal_span(loaded, when)
     if first > stop:
-        return loaded
+        return {}
     rp = loaded.replay(until=stop)
-    added: dict[date, DayPlan] = {}
+    out: dict[date, tuple[int | None, str]] = {}
     day = first
     while day <= stop and (plan := _day_of(rp, day)) is not None:
         text = json.dumps(day_to_json(plan), ensure_ascii=False, separators=(",", ":"))
-        conn.execute(
-            "INSERT INTO programme_days"
-            " (user_id, tracker_id, date, programme_week, items_json, sealed_at)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (user_id, loaded.tracker_id, day.isoformat(), plan.programme_week, text, when.now),
-        )
-        # Read back as a later read will, so what the replay sees now is what it sees then.
-        added[day] = day_from_json(json.loads(text))
+        out[day] = (plan.programme_week, text)
         day += _DAY
+    return out
+
+
+def _with_days(loaded: _Loaded, days: Mapping[date, tuple[int | None, str]]) -> _Loaded:
+    """The run with `days` sealed. They are read back as a later read will, so what the replay
+    sees now is what it sees then."""
+    added = {day: day_from_json(json.loads(text)) for day, (_, text) in days.items()}
     return replace(loaded, sealed={**loaded.sealed, **added})
+
+
+def _insert_days(
+    conn: sqlite3.Connection,
+    user_id: int,
+    tracker_id: str,
+    days: Mapping[date, tuple[int | None, str]],
+    now: int,
+) -> None:
+    conn.executemany(
+        "INSERT INTO programme_days"
+        " (user_id, tracker_id, date, programme_week, items_json, sealed_at)"
+        " VALUES (?, ?, ?, ?, ?, ?)",
+        [
+            (user_id, tracker_id, day.isoformat(), week, text, now)
+            for day, (week, text) in days.items()
+        ],
+    )
+
+
+def _seal(conn: sqlite3.Connection, user_id: int, loaded: _Loaded, when: When) -> _Loaded:
+    """Copy the run's `_unsealed` days into `programme_days`: the plan in force each day with its
+    programme and activity weeks. Inside the caller's transaction. It never checks the quota
+    (P1). Returns the run with the new days."""
+    days = _unsealed(loaded, when)
+    _insert_days(conn, user_id, loaded.tracker_id, days, when.now)
+    return _with_days(loaded, days)
 
 
 def _store_status(
@@ -3952,32 +3985,132 @@ def _import_programmes(
     return added
 
 
-def _usable_run(run: RunFile, kind: str, zone: tzinfo) -> bool:
-    """Whether a file's run can be stored as it is: its document passes the format and has the
-    tracker's kind, its parameters fit, every sealed day reads, and its log replays."""
+#: No run is older than this: the app had no programmes before November 2026.
+FIRST_RUN = date(2026, 1, 1)
+#: How far ahead of today a file's run may start or change.
+RUN_AHEAD = timedelta(weeks=208)
+#: The changes a file's run may have, each hand-edit a change drops counted as one more.
+MAX_RUN_LOG = 2000
+
+
+def _change_fits(body: Mapping[str, object], weeks: int) -> bool:
+    """Whether a file's change has the weeks one made in the app has: a pause's 1 to MAX_SPAN,
+    or none given, and a programme week from 1 to the programme's `weeks`."""
+    kind = body.get("type")
+    if kind in ("pause-programme", "pause-activity") and "weeks" in body:
+        return whole_in(body["weeks"], 1, MAX_SPAN) is not None
+    if kind in ("go-to-week", "edit-week"):
+        return whole_in(body.get("week"), 1, weeks) is not None
+    return True
+
+
+def _reopens_fit(changes: list[RunChangeFile]) -> bool:
+    """Whether each re-open in a file's log can lift its end: none is undone, and none is from a
+    day before its end's (K165). The app makes no other."""
+    undone = {c["seq"] for c in changes if c["undoneBy"] is not None}
+    undone |= {c["change"]["change"] for c in changes if c["change"].get("type") == "undo"}
+    end: str | None = None
+    for c in sorted(changes, key=lambda c: c["seq"]):
+        kind = c["change"].get("type")
+        if kind == END_PROGRAMME:
+            end = c["from"]
+        elif kind == REOPEN_PROGRAMME:
+            if c["seq"] in undone or (end is not None and c["from"] < end):
+                return False
+            end = None
+    return True
+
+
+@dataclass(frozen=True)
+class _FileRun:
+    """A file's run that passed `_file_run`, with all its import writes worked out."""
+
+    run: RunFile
+    #: The run with its past days sealed, its replay to today, and the days that sealed it.
+    loaded: _Loaded
+    replay: Replay
+    days: Mapping[date, tuple[int | None, str]]
+
+    @property
+    def size(self) -> int:
+        """The new days' share of the quota, as `usage` counts them."""
+        return sum(len(text.encode()) + RUN_ROW_BYTES for _, text in self.days.values())
+
+
+def _file_run(run: RunFile, kind: str, when: When) -> _FileRun | None:
+    """A file's run ready to store, or None for one that can't be: its dates are ones a run can
+    have, its log no longer than MAX_RUN_LOG, its document passes the format and has the tracker's
+    kind, its parameters fit, its changes are ones the app could have made, every sealed day
+    reads, and its log replays. The replay comes last, on a run the checks before it keep to a few
+    years."""
+    first, last = FIRST_RUN.isoformat(), (when.today + RUN_AHEAD).isoformat()
+    log_rows = run["changes"]
+    dates = [run["start"], *(c["from"] for c in log_rows), *(d["date"] for d in run["days"])]
+    if not all(first <= day <= last for day in dates):
+        return None
     try:
+        if sum(1 + len(c["change"].get("dropHandEdits") or ()) for c in log_rows) > MAX_RUN_LOG:
+            return None
         started = _stored_run(run["doc"], run["params"], run["start"])
         programme = started.programme
+        if programme.kind != kind or not _reopens_fit(log_rows):
+            return None
+        if not all(_change_fits(c["change"], programme.weeks) for c in log_rows):
+            return None
         sealed = {date.fromisoformat(d["date"]): day_from_json(d["plan"]) for d in run["days"]}
-        changes = [
+        for d in run["days"]:
+            plan = sealed[date.fromisoformat(d["date"])]
+            if plan.programme_week != d["programmeWeek"] or plan.date.isoformat() != d["date"]:
+                return None
+        changes = tuple(
             Change(
                 seq=c["seq"],
                 from_date=date.fromisoformat(c["from"]),
-                made_at=datetime.fromtimestamp(c["madeAt"], zone),
+                made_at=when.local(c["madeAt"]),
                 body=c["change"],
                 reason=c["reason"],
                 undone_by=c["undoneBy"],
             )
-            for c in run["changes"]
-        ]
-        replay(started, changes, sealed=sealed)
-    except (ProgrammeInvalid, ArithmeticError, KeyError, TypeError, ValueError, AttributeError):
-        return False
-    return programme.kind == kind and all(
-        sealed[date.fromisoformat(d["date"])].programme_week == d["programmeWeek"]
-        and sealed[date.fromisoformat(d["date"])].date.isoformat() == d["date"]
-        for d in run["days"]
-    )
+            for c in sorted(log_rows, key=lambda c: c["seq"])
+        )
+        loaded = _Loaded(
+            tracker_id=run["tracker"],
+            programme_id=run["programmeId"],
+            doc=run["doc"],
+            params=run["params"],
+            run=started,
+            changes=changes,
+            sources={c["seq"]: c["source"] for c in log_rows},
+            made={c["seq"]: c["madeAt"] for c in log_rows},
+            sealed=sealed,
+            ending=_ending_of(changes),
+            stored_status="running",
+        )
+        days = _unsealed(loaded, when)
+        loaded = _with_days(loaded, days)
+        return _FileRun(run, loaded, loaded.replay(until=when.today), days)
+    except Exception as e:  # whatever a file holds, a run that doesn't read costs only itself
+        # The error's class alone: its message can quote the file.
+        log.info("a run in an import doesn't read (%s), so it is passed over", type(e).__name__)
+        return None
+
+
+def _file_runs(
+    runs: list[RunFile], kinds: Mapping[str, str], taken: Container[str], when: When, quota: int
+) -> list[_FileRun]:
+    """A file's runs ready to store, for the trackers of `kinds` that aren't `taken`. Raises
+    QuotaExceeded as soon as their past days alone are over the quota, so the runs after that are
+    never replayed."""
+    out: list[_FileRun] = []
+    for run in runs:
+        tracker = run["tracker"]
+        if tracker in taken or tracker not in kinds:
+            continue
+        ready = _file_run(run, kinds[tracker], when)
+        if ready is not None:
+            out.append(ready)
+            _check_growth(0, sum(r.size for r in out), quota)
+    return out
 
 
 def _import_run(conn: sqlite3.Connection, user_id: int, run: RunFile) -> None:
@@ -4314,7 +4447,7 @@ def import_data(
     data: ExportData,
     *,
     quota: int,
-    zone: tzinfo = UTC,
+    when: When | None = None,
 ) -> ImportResult:
     """Merge a parsed export in, never deleting (architecture.md §4); returns what it added.
 
@@ -4324,10 +4457,16 @@ def import_data(
 
     Programmes (docs/specs/2026-11-17-programmes.md §11.2): the file's library programmes the
     account has no id for are added. A run comes whole, with its log, sealed days and mark
-    events, and only with a tracker this import adds; one whose document, parameters, days or log
-    don't read is passed over, and its tracker comes in as an ordinary one. A programme tracker
-    the account already has takes nothing from a file: its plans are its run's, and its past
-    days are locked. `zone` reads the log's times, as the server's time zone does.
+    events, and only with a tracker this import adds; one the app could not have made, or whose
+    document, parameters, days or log don't read, is passed over (`_file_run`), and its tracker
+    comes in as an ordinary one. A programme tracker the account already has takes nothing from a
+    file: its plans are its run's, and its past days are locked. `when` is today and the time zone
+    the log's times are read in; it defaults as `state`'s does.
+
+    The runs are checked, and what each one stores worked out, before the transaction: a replay
+    takes time, and other people's writes would wait for it. A stored run has its days up to
+    yesterday sealed and its weeks written here, not at the next read, so the quota counts all of
+    it (K459).
 
     Details merge by item (`merge_tracked`). An item with any rows keeps them all. A cleared row
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6). An item
@@ -4343,8 +4482,12 @@ def import_data(
     account has keeps its own, none included. A run that is stored takes its tracker's day values
     off again: a programme tracker's plans hold none."""
     weeks = ticks = details = rest_added = 0
+    when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
     kinds: dict[str, TypeId] = {s: t.id for s, t in SECTION_TYPES.items()}
     kinds.update({t["id"]: t["kind"] for t in data["trackers"]})
+    full = cast(ImportData, data)
+    ours = {t["id"] for t in load_trackers(conn, user_id)}
+    ready = _file_runs(full.get("runs", []), kinds, ours, when, quota)
     with transaction(conn):
         before = usage(conn, user_id)
         had = {t["id"] for t in load_trackers(conn, user_id)}
@@ -4463,23 +4606,25 @@ def import_data(
         }
         if any("rest" in s for s in data["sections"].values()):
             result["rest"] = rest_added
-        full = cast(ImportData, data)
         if "programmes" in full:
             result["programmes"] = _import_programmes(conn, user_id, full["programmes"])
         if "runs" in full:
             result["runs"] = 0
-            for run in full["runs"]:
-                tracker = run["tracker"]
+            for found in ready:
+                tracker = found.run["tracker"]
                 if tracker in had or tracker not in have:
                     continue
-                if _usable_run(run, have[tracker], zone):
-                    _import_run(conn, user_id, run)
-                    # The plans came in with the tracker's data, before the run was read.
-                    conn.execute(
-                        "UPDATE plans SET days_json = NULL WHERE user_id = ? AND section = ?",
-                        (user_id, tracker),
-                    )
-                    result["runs"] += 1
+                _import_run(conn, user_id, found.run)
+                _insert_days(conn, user_id, tracker, found.days, when.now)
+                # The plans came in with the tracker's data, before the run was read.
+                conn.execute(
+                    "UPDATE plans SET days_json = NULL WHERE user_id = ? AND section = ?",
+                    (user_id, tracker),
+                )
+                rp, ended_after = found.replay, found.loaded.ended_after
+                _store_status(conn, user_id, found.loaded, rp, when.today)
+                _write_weeks(conn, user_id, tracker, rp, when.today, ended_after=ended_after)
+                result["runs"] += 1
         # Raising inside the transaction rolls the whole merge back.
         _check_growth(before, usage(conn, user_id), quota)
     return result

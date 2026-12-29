@@ -1068,8 +1068,12 @@ the account has is never changed. A file's library programmes are added where th
 no programme with the id, up to 100, each with its times; one the format refuses, or over
 128 KiB, is passed over, and `programmes` in the result counts those added. A run comes whole,
 with its log, sealed days and mark events, and only with a tracker this import adds. It is
-stored only when its document passes the format with the tracker's kind, its parameters fit, each
-sealed day reads and its log replays; otherwise its tracker comes in as an ordinary one. A run
+stored only when the app could have made it: its document passes the format with the tracker's
+kind, its parameters fit, its dates lie between 1 January 2026 and 208 weeks from today, a pause is
+1 to 52 weeks or open, a week is one of the programme's, its log has at most 2,000 changes, each
+sealed day reads and the log replays.
+Otherwise its tracker comes in as an ordinary one. The import seals the run's days up to
+yesterday and writes its weeks, so the quota counts all it stores (K459). A run
 that is stored drops any day values the file gave its tracker's plans, since a programme tracker's
 rows hold none. `runs`
 counts the runs added. A programme tracker the account already has takes nothing from a file,
@@ -2635,7 +2639,9 @@ Tests sit in `api/tests/`:
   sealing), the lock on past days and sealing, a stored run loading after an engine change
   and an unreadable one leaving the rest answering, End programme, the tracker's colour through end,
   re-open and restart (K434), and export and import of the
-  library and the runs.
+  library and the runs: a file's run held to what the app can make, at the limits and past them,
+  its past days sealed with the import and counted in the quota, and every replay done before
+  the write lock is taken.
 - `test_ask.py`: Ask with no network. An `httpx2.MockTransport` behind the SDK replays Messages
   API event streams, built in the documented wire format: a plain answer, a tool round, every
   tool, a refusal, `max_tokens`, the last round, 529, 429, 500, a dropped connection, a timeout,

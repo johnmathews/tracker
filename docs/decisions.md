@@ -2199,3 +2199,4 @@ current one filled. The options are in mockup `261229-position-dots`.
 | ID   | Decision | Why |
 | ---- | -------- | --- |
 | K458 | Ending an activity before its first day **keeps its notes, link and recommended days** stored, where nothing shows them. Adding an activity **replaces** any an undone add left behind | Undo brought the activity back without what had been typed. An add made again after an undo showed the first add's notes and dropped the new ones |
+| K459 | An imported run is held to **what a run made in the app can be**: its dates, the length of its pauses and its week numbers. Its past days are sealed with the import, so they count towards the account's 5 MiB before anything is saved. A run that doesn't fit is passed over and its tracker comes in as an ordinary one, as before | The quota was checked before the days were stored, so an account could end up over it. A file edited by hand could stop the whole import |

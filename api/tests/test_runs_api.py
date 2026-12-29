@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data
+from tracker_api import data, programme_replay
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -2218,6 +2218,237 @@ def test_a_run_that_doesnt_read_is_passed_over(
         r = post_import(bob, file).json()
         assert (r["trackers"], r["runs"]) == (1, 0)
         assert bob.get(f"/api/runs/{tracker}").status_code == 404
+
+
+def log_row(seq: int, body: dict[str, Any], on: str, **extra: Any) -> dict[str, Any]:
+    """A change as a file carries it."""
+    row = {"seq": seq, "madeAt": START, "from": on, "change": body, "source": "app"}
+    return {**row, "reason": None, "undoneBy": None, **extra}
+
+
+END = {"type": "end-programme"}
+REOPEN = {"type": "reopen-programme"}
+
+
+@pytest.mark.parametrize(
+    "spoil",
+    [
+        pytest.param({"changes": [log_row(1, body, "2026-10-28")]}, id=json.dumps(body))
+        for body in (
+            {"type": "pause-programme", "weeks": 0},
+            {"type": "pause-programme", "weeks": -1},
+            {"type": "pause-programme", "weeks": 53},
+            {"type": "pause-activity", "activity": "squat", "weeks": 0},
+            {"type": "go-to-week", "week": 0},
+            {"type": "go-to-week", "week": 9},
+            {"type": "edit-week", "activity": "squat", "week": 9, "field": "weight", "value": 50},
+            {"type": "go-to-week"},
+        )
+    ]
+    + [
+        pytest.param(
+            {"changes": [log_row(i, SQUAT_50, "2026-10-28") for i in range(1, 2002)]},
+            id="a log too long",
+        ),
+        pytest.param(
+            {
+                "changes": [
+                    log_row(1, {**SQUAT_50, "dropHandEdits": list(range(2000))}, "2026-10-28")
+                ]
+            },
+            id="too many hand-edits dropped",
+        ),
+        pytest.param({"start": "2025-12-29"}, id="starts before any run could"),
+        pytest.param({"start": "2030-10-25"}, id="starts too far ahead"),
+        pytest.param(
+            {"changes": [log_row(1, SQUAT_50, "2030-10-25")]}, id="a change too far ahead"
+        ),
+        pytest.param(
+            {"changes": [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-10-28")]},
+            id="re-opened before its end",
+        ),
+        pytest.param(
+            {
+                "changes": [
+                    log_row(1, END, "2026-11-02"),
+                    log_row(2, REOPEN, "2026-11-02", undoneBy=3),
+                ]
+            },
+            id="an undone re-open",
+        ),
+        pytest.param(
+            {
+                "changes": [
+                    log_row(1, END, "2026-11-02"),
+                    log_row(2, REOPEN, "2026-11-02"),
+                    log_row(3, {"type": "undo", "change": 2}, "2026-11-02"),
+                ]
+            },
+            id="an undo of a re-open",
+        ),
+    ],
+)
+def test_a_run_no_app_could_have_made_is_passed_over(
+    client: TestClient,
+    config: Config,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+    spoil: dict[str, Any],
+) -> None:
+    """A file's run is held to what a run in the app can be: its dates, the weeks of a pause, the
+    programme's own weeks. Its tracker comes in as an ordinary one, and so does the rest of the
+    file."""
+    step = programme_replay._Sim._step
+
+    def bounded(sim: programme_replay._Sim, day: date) -> None:
+        if day.year > 2040:
+            pytest.fail("the replay never ends")  # no Exception, so nothing takes it for a bad file
+        step(sim, day)
+
+    monkeypatch.setattr(programme_replay._Sim, "_step", bounded)
+    made = alices_run(client, config, clock)
+    tracker = made["tracker"]["id"]
+    file = client.get("/api/export").json()
+    file["runs"][0].update(days=[], marks=[])
+    file["runs"][0].update(spoil)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        r = post_import(bob, file)
+        assert r.status_code == 200, r.text
+        assert (r.json()["trackers"], r.json()["runs"], r.json()["programmes"]) == (1, 0, 1)
+        assert bob.get(f"/api/runs/{tracker}").status_code == 404
+        assert len(plans(bob, tracker)) == 8
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        [log_row(1, {"type": "pause-programme", "weeks": 52}, NEXT_MONDAY)],
+        [log_row(1, {"type": "pause-programme"}, NEXT_MONDAY)],
+        [log_row(1, {"type": "go-to-week", "week": 8}, NEXT_MONDAY)],
+        [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-11-02")],
+        [log_row(1, END, "2026-11-02"), log_row(2, REOPEN, "2026-11-09")],
+        [
+            log_row(1, SQUAT_50, NEXT_MONDAY, undoneBy=2),
+            log_row(2, {"type": "undo", "change": 1}, NEXT_MONDAY),
+        ],
+    ],
+)
+def test_a_run_at_the_limits_of_the_app_comes_in(
+    client: TestClient, config: Config, clock: Clock, changes: list[dict[str, Any]]
+) -> None:
+    made = alices_run(client, config, clock)
+    file = client.get("/api/export").json()
+    file["runs"][0].update(days=[], marks=[], changes=changes)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["runs"] == 1
+        assert len(run_of(bob, made["tracker"]["id"])["log"]) == len(changes)
+
+
+def months_old_run(client: TestClient, config: Config, clock: Clock) -> dict[str, Any]:
+    """A file with a run paused since the first Monday of 2026, none of its days sealed."""
+    alices_run(client, config, clock)
+    file: dict[str, Any] = client.get("/api/export").json()
+    pause = log_row(1, {"type": "pause-programme"}, "2026-01-05")
+    file["runs"][0].update(start="2026-01-05", days=[], marks=[], changes=[pause])
+    return file
+
+
+def test_an_import_seals_a_runs_past_days_and_counts_them_in_the_quota(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """The days a file's run leaves unsealed are sealed with the import, so what it stores is all
+    there when the quota is checked, and the next read adds nothing."""
+    file = months_old_run(client, config, clock)
+    conn = connect(config.db_path)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).json()["runs"] == 1
+        days = "SELECT count(*) FROM programme_days WHERE user_id = 2"
+        # 5 January to yesterday, 27 October.
+        assert rows(config, days) == [(296,)]
+        used = data.usage(conn, 2)
+        bob.get("/api/state")
+        assert rows(config, days) == [(296,)]
+        assert data.usage(conn, 2) == used
+    conn.close()
+    # One byte short of that: the whole import is refused, and nothing of it stays.
+    tight = replace(config, user_quota_bytes=used - 1)
+    with TestClient(
+        create_app(tight, run_backups=False), base_url=ORIGIN, headers={"Origin": ORIGIN}
+    ) as carol:
+        sign_up(carol, config, "carol@example.com")
+        r = post_import(carol, file)
+        assert (r.status_code, r.json()["error"]) == (413, "quota")
+        assert rows(config, "SELECT 1 FROM programme_days WHERE user_id = 3") == []
+        assert len(carol.get("/api/trackers").json()["trackers"]) == 3
+
+
+def test_a_run_that_cant_be_sealed_costs_the_import_nothing_else(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    file = months_old_run(client, config, clock)
+
+    def broken(*_: object) -> None:
+        raise RuntimeError("engine broke")
+
+    monkeypatch.setattr(data, "_unsealed", broken)
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        r = post_import(bob, file).json()
+        assert (r["trackers"], r["runs"], r["programmes"]) == (1, 0, 1)
+    assert rows(config, "SELECT 1 FROM programme_runs WHERE user_id = 2") == []
+
+
+def test_an_import_never_replays_a_run_while_it_holds_the_write_lock(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Replaying a run takes time, and other people's saves must not wait for it."""
+    file = months_old_run(client, config, clock)
+    replay = programme_replay.replay
+    saved = 0
+
+    def while_replaying(*args: Any, **kwargs: Any) -> Any:
+        nonlocal saved
+        other = connect(config.db_path)
+        other.execute("PRAGMA busy_timeout = 0")
+        other.execute("UPDATE trackers SET rev = rev + 1 WHERE user_id = 1")
+        other.close()
+        saved += 1
+        return replay(*args, **kwargs)
+
+    with other_client(config) as bob:
+        sign_up(bob, config, "bob@example.com")
+        monkeypatch.setattr(data, "replay", while_replaying)
+        assert post_import(bob, file).json()["runs"] == 1
+    assert saved == 2
+
+
+def test_an_import_stops_at_the_run_the_account_has_no_room_for(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The runs after the one whose days pass the quota are never replayed."""
+    file = months_old_run(client, config, clock)
+    [run] = file["runs"]
+    tracker = next(t for t in file["trackers"] if t["id"] == run["tracker"])
+    file["trackers"] += [{**tracker, "id": f"more{i}"} for i in range(3)]
+    file["runs"] += [{**run, "tracker": f"more{i}"} for i in range(3)]
+    read = data._file_run
+    checked: list[str] = []
+
+    def counted(run: Any, *args: Any) -> Any:
+        checked.append(run["tracker"])
+        return read(run, *args)
+
+    monkeypatch.setattr(data, "_file_run", counted)
+    small = replace(config, user_quota_bytes=50_000)
+    with TestClient(
+        create_app(small, run_backups=False), base_url=ORIGIN, headers={"Origin": ORIGIN}
+    ) as bob:
+        sign_up(bob, config, "bob@example.com")
+        assert post_import(bob, file).status_code == 413
+    assert checked == [tracker["id"]]
 
 
 def test_a_file_brings_at_most_max_trackers_programmes_and_runs(

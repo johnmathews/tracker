@@ -1,6 +1,6 @@
 # 2026-12-29: the server keeps what was typed
 
-> Purpose: what the review of 2026-12-29 changed in the API's data layer. The decision so far is K458.
+> Purpose: what the review of 2026-12-29 changed in the API's data layer. The decisions are K458 and K459.
 
 ## 1. What changed
 
@@ -11,6 +11,9 @@
   still sends its own copy of the targets with every settings change. That half comes next, once this is live.
 - **Programmes:** Undo after End activity brings back the notes, link and recommended days, also when the activity had no
   day yet. An activity added again after an undone add shows its new notes.
+- **Import:** a programme run in a file is checked the way the app checks its own, and its stored days count towards
+  the account's storage limit before anything is saved. The check runs before the import holds the database, so other
+  people's saves don't wait for it.
 
 ## 2. Worth knowing
 
