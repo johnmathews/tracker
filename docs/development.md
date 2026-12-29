@@ -693,7 +693,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   one off and opens no Edit plan; a triple press empties it; each sends its tick (K198, K201).
 
 CI (`.github/workflows/ci.yml`) runs three jobs on every pull request and every push to `main`.
-`check` runs lint, format, types, unit tests with coverage, the build, the design gate and
+`check` runs `npm audit --omit=dev` (only what the app ships), lint, format, types, unit tests with
+coverage, the build, the design gate and
 "tokens.css is current" (`npm run tokens` followed by
 `git diff --exit-code src/styles/tokens.css`), and "App icon is current"
 (`python3 scripts/app_icon.py --check`). `check` also fails if the style

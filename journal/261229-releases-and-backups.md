@@ -25,6 +25,8 @@ to be fixed.
 - **The README** says to set the client address behind a proxy.
 - **The API takes 40 requests at once** and answers 503 past that, and the docs give its container 256 MB (K472). In a
   burst uvicorn counts open connections, so it can refuse more than the ones past 40. They pass on the next try.
+- **On the home server** the API's container has had 256 MB since 23:29 CET, and the alert was created that evening. In a
+  dry run it stayed quiet on the live logs and fired on words that never occur. No test message was sent to a phone.
 
 ## 3. Worth knowing
 

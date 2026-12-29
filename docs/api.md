@@ -2395,7 +2395,7 @@ database is at.
 - A `tracker-admin` command that finds a migration pending makes the copy too.
 
 **Restoring** a copy has its own steps, since copying it over `fitness.db` can leave a database that
-doesn't open: [deployment.md](deployment.md) §4.1.
+doesn't open: [deployment.md](deployment.md) §4.1. An alert says when the daily copies stop (§4.2 there).
 
 A deleted guest (§4), like any deleted data, stays in the copies until they roll off, up to
 `BACKUP_KEEP` days.

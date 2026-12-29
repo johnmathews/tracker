@@ -316,6 +316,7 @@ whole path through nginx:
 
 - a user redeems a `tracker-admin` invite, writes a tick and reads it back;
 - a write from a foreign `Origin` gets 403;
+- of 60 requests at once some get a 503, and the API answers afterwards without having restarted (§1, K472);
 - with a client in the compose network holding `tools/list` responses open without reading them,
   `docker stop -t 10` stops each container in 7 seconds or less with exit 0 (§1, Stopping);
 - with the API stopped, `/api/` answers 502 or 504 within seconds while nginx still serves the app.
@@ -337,7 +338,8 @@ copy was made is lost.
 **The copies** are in the data directory's `backup/` ([api.md](api.md) §7):
 
 - `fitness-YYYYMMDD.db`: one a day, made just after midnight UTC or at the first start of that day.
-- `before-migration-YYYYMMDD-vN.db`: made as a new version of the API started, before it changed anything.
+- `before-migration-YYYYMMDD-vN.db`: made before a new version changed anything, as the API started or a
+  `tracker-admin` command ran.
 
 **Steps.** Run them where the compose file is. `DATA` is the directory mounted at `/data`.
 

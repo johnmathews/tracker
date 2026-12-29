@@ -382,7 +382,7 @@ end to end.
 | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | [docs/architecture.md](docs/architecture.md)                                           | Components, stores, storage format, design decisions                                                                         |
 | [docs/development.md](docs/development.md)                                             | Toolchain, scripts, conventions, tests                                                                                       |
-| [docs/deployment.md](docs/deployment.md)                                               | Docker images, nginx, CI, GHCR publishing, sign-up, turning on email, Cloudflare and the egress proxy for Claude and ChatGPT |
+| [docs/deployment.md](docs/deployment.md)                                               | Docker images, nginx, CI, GHCR publishing, restoring a backup, sign-up, email, Cloudflare and the egress proxy for agents    |
 | [docs/api.md](docs/api.md)                                                             | The API service: endpoints, accounts, email, CLI, backups                                                                    |
 | [docs/mcp.md](docs/mcp.md)                                                             | Connecting an agent over MCP: OAuth, tokens, clients, example questions                                                      |
 | [docs/programmes.md](docs/programmes.md)                                               | The `tracker-programme/1` format for people and agents: values, progressions, changes, the lock on past days                |
