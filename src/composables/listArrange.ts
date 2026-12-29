@@ -1,16 +1,13 @@
-import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { nextTick, ref, watch, type Ref } from 'vue'
 import {
-  GRIP,
   SETTLE_MS,
   SLIDE_MS,
-  START_PX,
-  carryKey,
-  claim,
   edgeStep,
-  followPress,
-  leaveCarry,
   slideFrom,
   useAnnouncer,
+  useCarry,
+  useCarryOn,
+  type Dragging,
 } from '@/composables/carry'
 
 /** A row of the list, its key in `data-arrange-row`. */
@@ -78,20 +75,10 @@ export function landingOf(rows: readonly Measured[], from: number, dy: number): 
  */
 export function useListArrange(o: ListArrangeOptions) {
   const { said, announce } = useAnnouncer()
-  /** The order while a key carries a row. */
-  const preview = ref<string[] | null>(null)
   /** The order a pointer's drag would leave now. */
   const landing = ref<string[] | null>(null)
-  const carried = ref<string | null>(null)
   const lifted = ref<string | null>(null)
   const shift = ref<Record<string, number>>({})
-  let stop: (() => void) | null = null
-
-  const rows = (): readonly string[] => preview.value ?? o.order()
-  const places = (): readonly string[] => landing.value ?? rows()
-  const held = (): string | null => lifted.value ?? carried.value
-  const same = (a: readonly string[], b: readonly string[]): boolean =>
-    a.length === b.length && a.every((k, i) => k === b[i])
 
   function elements(): HTMLElement[] {
     return [...(o.root.value?.querySelectorAll<HTMLElement>(ROW) ?? [])]
@@ -111,15 +98,9 @@ export function useListArrange(o: ListArrangeOptions) {
     }
   }
 
-  /* ---- The pointer. ---- */
-
-  function onPointerDown(ev: PointerEvent): void {
-    const root = o.root.value
-    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!root || !grip || ev.button > 0 || carried.value || stop) return
-    const key = grip.dataset.row!
-    // No text selection, no focus ring from a press, and no scroll from a finger on the grip.
-    ev.preventDefault()
+  /** A pointer's drag of the row `key`, from where the rows stand at the press. */
+  function lift(key: string, _: HTMLElement, at: Readonly<{ y: number }>): Dragging | null {
+    const root = o.root.value!
     const corner = root.getBoundingClientRect().top
     const boxes: Measured[] = elements().map((el) => {
       const box = el.getBoundingClientRect()
@@ -127,79 +108,54 @@ export function useListArrange(o: ListArrangeOptions) {
     })
     const from = boxes.findIndex((b) => b.key === key)
     const me = boxes[from]
-    if (!me) return
+    if (!me) return null
     const order = boxes.map((b) => b.key)
     const last = boxes.at(-1)!
     const scroller = root.closest<HTMLElement>(SCROLLER)
-    const y0 = ev.clientY - corner
-    let lastY = ev.clientY
-    let started = false
+    const y0 = at.y - corner
     let to = from
+    const gone = (): number => at.y - root.getBoundingClientRect().top - y0
 
-    const update = (): void => {
-      const moved = lastY - root.getBoundingClientRect().top - y0
-      if (!started && Math.abs(moved) < START_PX) return
-      started = true
-      lifted.value = key
-      // It keeps to the list.
-      const dy = Math.max(
-        boxes[0]!.top - me.top,
-        Math.min(last.top + last.height - me.height - me.top, moved),
-      )
-      to = landingOf(boxes, from, dy)
-      const shifts: Record<string, number> = { [key]: dy }
-      boxes.forEach((b, i) => {
-        if (i >= to && i < from) shifts[b.key] = me.height
-        else if (i <= to && i > from) shifts[b.key] = -me.height
-      })
-      shift.value = shifts
-      landing.value = placeAt(order, key, to)
-    }
-
-    stop = followPress(ev, grip, {
-      move: (e) => {
-        lastY = e.clientY
-        update()
+    return {
+      moved: () => Math.abs(gone()),
+      start: () => (lifted.value = key),
+      draw: () => {
+        // It keeps to the list.
+        const dy = Math.max(
+          boxes[0]!.top - me.top,
+          Math.min(last.top + last.height - me.height - me.top, gone()),
+        )
+        to = landingOf(boxes, from, dy)
+        const shifts: Record<string, number> = { [key]: dy }
+        boxes.forEach((b, i) => {
+          if (i >= to && i < from) shifts[b.key] = me.height
+          else if (i <= to && i > from) shifts[b.key] = -me.height
+        })
+        shift.value = shifts
+        landing.value = placeAt(order, key, to)
       },
-      frame: () => {
-        if (!started) return
+      scroll: () => {
         const box = scroller?.getBoundingClientRect()
-        const step = edgeStep(lastY, box?.top ?? 0, box?.bottom ?? window.innerHeight)
-        if (!step) return
+        const step = edgeStep(at.y, box?.top ?? 0, box?.bottom ?? window.innerHeight)
+        if (!step) return false
         if (scroller) scroller.scrollTop += step
         else window.scrollBy(0, step)
-        update()
+        return true
       },
       end: (cancel) => {
-        stop = null
-        if (!started) return
         const before = tops()
-        const next = placeAt(order, key, to)
         lifted.value = null
         landing.value = null
         shift.value = {}
         if (cancel) announce(`${o.name(key)} put back.`)
         else {
-          if (to !== from) o.commit(next)
+          if (to !== from) o.commit(placeAt(order, key, to))
           announce(`${o.name(key)}, ${to + 1} of ${order.length}.`)
         }
         // It settles from where it was let go into its place.
         void nextTick(() => slide(before, SETTLE_MS))
       },
-    })
-  }
-
-  /* ---- The keyboard. ---- */
-
-  /** Draws `next` (or the saved order, for null), sliding each row, with focus kept on the grip. */
-  async function redraw(next: string[] | null, key: string): Promise<void> {
-    const before = tops()
-    preview.value = next
-    await nextTick()
-    const row = elements().find((el) => el.dataset.arrangeRow === key)
-    row?.querySelector<HTMLElement>(GRIP)?.focus({ preventScroll: true })
-    if (row) keepInView(row)
-    slide(before, SLIDE_MS)
+    }
   }
 
   /** Scrolls the dialog's body, or the window on a page, so the row a key moved stays in sight. */
@@ -213,85 +169,49 @@ export function useListArrange(o: ListArrangeOptions) {
     else window.scrollBy(0, by)
   }
 
-  /** Puts the carried row down where it is, and saves the order. */
-  function putDown(): void {
-    const key = carried.value
-    const next = preview.value
-    if (!key || !next) return
-    carried.value = null
-    preview.value = null
-    if (!same(next, o.order())) o.commit(next)
-    announce(`${o.name(key)} put down.`)
-  }
+  const place = (key: string, order: readonly string[]): string =>
+    `${order.indexOf(key) + 1} of ${order.length}`
 
-  function onKeydown(ev: KeyboardEvent): void {
-    const key = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)?.dataset.row
-    const step = carryKey(ev)
-    if (!key || !step || stop) return
-    if (step === 'take') {
-      claim(ev)
-      if (carried.value === key) return putDown()
-      putDown()
-      const order = [...o.order()]
-      carried.value = key
-      preview.value = order
-      const place = `${order.indexOf(key) + 1} of ${order.length}`
-      announce(`${o.name(key)} picked up, ${place}. Up and Down move it.`)
-      return
-    }
-    if (carried.value !== key || !preview.value) return
-    claim(ev)
-    if (step === 'back') {
-      carried.value = null
-      announce(`${o.name(key)} put back.`)
-      void redraw(null, key)
-      return
-    }
-    if (step !== 'up' && step !== 'down') return
-    const at = preview.value.indexOf(key)
-    const to = Math.max(0, Math.min(preview.value.length - 1, at + (step === 'up' ? -1 : 1)))
-    announce(`${o.name(key)}, ${to + 1} of ${preview.value.length}.`)
-    if (to !== at) void redraw(placeAt(preview.value, key, to), key)
-  }
-
-  function onFocusout(ev: FocusEvent): void {
-    leaveCarry(ev, () => carried.value, putDown)
-  }
+  const carry = useCarry<string, readonly string[]>({
+    root: () => o.root.value,
+    order: () => [...o.order()],
+    same: (a, b) => a.length === b.length && a.every((k, i) => k === b[i]),
+    name: o.name,
+    place,
+    how: () => 'Up and Down move it.',
+    step: (order, key, to) => {
+      // The list has one column: a carried row keeps the other two arrows, and stays.
+      if (to === 'left' || to === 'right') return { next: null, said: null }
+      const at = order.indexOf(key)
+      const now = Math.max(0, Math.min(order.length - 1, at + (to === 'up' ? -1 : 1)))
+      const next = placeAt(order, key, now)
+      return { next: now === at ? null : next, said: `${o.name(key)}, ${place(key, next)}.` }
+    },
+    commit: (next) => o.commit([...next]),
+    announce,
+    lift,
+    redraw: (key) => {
+      const before = tops()
+      return () => {
+        const row = elements().find((el) => el.dataset.arrangeRow === key)
+        if (row) keepInView(row)
+        slide(before, SLIDE_MS)
+      }
+    },
+  })
+  useCarryOn(o.root, carry)
+  const { preview, carried } = carry
 
   // The order changed under a carried row (another tab, a sync): it is put back, saving nothing.
   watch(
     () => o.order().join(),
-    () => {
-      stop?.()
-      const key = carried.value
-      if (!key) return
-      carried.value = null
-      preview.value = null
-      announce(`${o.name(key)} put back.`)
-    },
+    () => carry.cancel(),
     { flush: 'sync' },
   )
 
-  // Added to the element itself, as tileArrange's are: Vue's own handler drops an event stamped no
-  // later than the handler was attached.
-  function listen(el: HTMLElement | null, on: boolean): void {
-    const call = on ? 'addEventListener' : 'removeEventListener'
-    el?.[call]('pointerdown', onPointerDown as EventListener)
-    el?.[call]('keydown', onKeydown as EventListener)
-    el?.[call]('focusout', onFocusout as EventListener)
-  }
-  watch(
-    o.root,
-    (el, was) => {
-      listen(was ?? null, false)
-      listen(el, true)
-    },
-    { immediate: true, flush: 'sync' },
-  )
-  onBeforeUnmount(() => {
-    stop?.()
-    listen(o.root.value, false)
-  })
+  const rows = (): readonly string[] => preview.value ?? o.order()
+  const places = (): readonly string[] => landing.value ?? rows()
+  const held = (): string | null => lifted.value ?? carried.value
 
   return { said, rows, places, held, carried, lifted, shift }
 }

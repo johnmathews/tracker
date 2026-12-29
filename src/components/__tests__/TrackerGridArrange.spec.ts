@@ -251,6 +251,17 @@ describe('moving rows in Edit plan (K276)', () => {
       delete (Element.prototype as { animate?: unknown }).animate
     }
   })
+
+  it('picks nothing up by a key while a pointer has a grip', async () => {
+    mountGrid()
+    await nextTick()
+    pointer('pointerdown', 350, grip(wrapper!, 2).element)
+    pointer('pointermove', 340)
+    await grip(wrapper!, 0).trigger('keydown', { key: ' ' })
+    expect(said(wrapper!)).toEqual([])
+    await wrapper!.setProps({ arrange: false })
+    expect(said(wrapper!)).toEqual(['Pull-ups put back.'])
+  })
 })
 
 describe('a carried row whose plan goes (K276)', () => {

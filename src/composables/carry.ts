@@ -1,11 +1,12 @@
-import { nextTick, ref, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 
 /**
  * Carrying a thing by its grip (RowGrip card): the parts a row of Edit plan (K276,
  * `rowArrange.ts`), a tile of an activity's page (K334, `tileArrange.ts`) and a tracker on Customise
- * trackers (K431, `listArrange.ts`) share. A press on the grip that moves far enough becomes a drag, followed until the pointer lets go, with a frame each
- * step for the scroll near an edge; the keys that pick it up, move it and put it down; the live
- * region's words; and the slides, which reduced motion leaves out.
+ * trackers (K431, `listArrange.ts`) share. `useCarry` holds when a thing is picked up, put down and
+ * put back; the rest are its parts: a press followed until the pointer lets go, with a frame each
+ * step for the scroll near an edge; the keys; the live region's words; and the slides, which
+ * reduced motion leaves out.
  */
 
 /** A grip (RowGrip card): the one place a row or a tile is picked up by. Its key is `data-row`. */
@@ -158,4 +159,227 @@ export function useAnnouncer(): { said: Ref<string>; announce: (text: string) =>
     void nextTick(() => (said.value = text))
   }
   return { said, announce }
+}
+
+/** What a pointer's drag does, for the thing it was started on (`CarryOptions.lift`). */
+export interface Dragging {
+  /** How far the thing has gone from where it was, scrolling included. */
+  moved: () => number
+  /** It has gone `START_PX`: the drag begins. */
+  start: () => void
+  /** Draws the thing where the pointer is, and what would make room. */
+  draw: () => void
+  /** A frame passed: scrolls near an edge. True to draw again, for what moved under the pointer. */
+  scroll: () => boolean
+  /** Let go (false), or put back (true), once the drag had begun. */
+  end: (cancel: boolean) => void
+}
+
+/** What an arrow does to a carried thing: the order it makes, or null at an end; what is said. */
+export interface Step<Order> {
+  next: Order | null
+  /** Null says nothing. */
+  said: string | null
+}
+
+export interface CarryOptions<Key extends string, Order> {
+  /** What the grips are in. */
+  root: () => HTMLElement | null
+  /** The order saved, as the page draws it. */
+  order: () => Order
+  same: (a: Order, b: Order) => boolean
+  /** What a thing is called in what is said. */
+  name: (key: Key, order: Order) => string
+  /** Its place in what is said: "2 of 3". */
+  place: (key: Key, order: Order) => string
+  /** How the keys move it: "Up and Down move it." */
+  how: () => string
+  /** An arrow's step; null leaves the key to whatever else hears it. */
+  step: (order: Order, key: Key, to: 'up' | 'down' | 'left' | 'right') => Step<Order> | null
+  /** An order a key made, to save. */
+  commit: (next: Order) => void
+  /** Words for a screen reader (an aria-live region). */
+  announce: (text: string) => void
+  /** Reads the page at a press on `key`'s grip; null when there is nothing to carry. */
+  lift: (key: Key, grip: HTMLElement, at: Readonly<{ x: number; y: number }>) => Dragging | null
+  /**
+   * A key is about to redraw the page: reads where things stand, and returns what plays their move
+   * once they stand in their new places, with focus back on the grip.
+   */
+  redraw: (key: Key) => (next: Order | null) => void | Promise<void>
+  /** A key picked `key` up (its name), or it is carried no more, with nothing to redraw (null). */
+  held?: (key: Key | null) => void
+}
+
+/**
+ * Carrying one thing of an arrangement by its grip, with a pointer or the keyboard: when it is
+ * picked up, put down and put back, and what is said. Each arranger brings its own measuring,
+ * drawing and saving.
+ *
+ * One hand at a time: while a pointer has a grip no key picks anything up, and while a key carries
+ * something no press does.
+ */
+export function useCarry<Key extends string, Order>(o: CarryOptions<Key, Order>) {
+  /** The order while a key carries something, unsaved. */
+  const preview = shallowRef<Order | null>(null)
+  /** What a key carries. */
+  const carried = shallowRef<Key | null>(null)
+  /** Ends a pointer's press, putting back what it carries. */
+  let stop: (() => void) | null = null
+
+  function onPointerDown(ev: PointerEvent): void {
+    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
+    if (!grip || !o.root()?.contains(grip) || ev.button > 0 || carried.value || stop) return
+    // No text selection, no focus ring from a press, and no scroll from a finger on the grip.
+    ev.preventDefault()
+    const at = { x: ev.clientX, y: ev.clientY }
+    const drag = o.lift(grip.dataset.row as Key, grip, at)
+    if (!drag) return
+    let started = false
+    const update = (): void => {
+      if (!started) {
+        if (drag.moved() < START_PX) return
+        started = true
+        drag.start()
+      }
+      drag.draw()
+    }
+    stop = followPress(ev, grip, {
+      move: (e) => {
+        at.x = e.clientX
+        at.y = e.clientY
+        update()
+      },
+      frame: () => {
+        if (started && drag.scroll()) update()
+      },
+      end: (cancel) => {
+        stop = null
+        if (started) drag.end(cancel)
+      },
+    })
+  }
+
+  /** Draws `next` (or the order saved, for null), with focus kept on the grip. */
+  async function redraw(next: Order | null, key: Key): Promise<void> {
+    const settle = o.redraw(key)
+    preview.value = next
+    await nextTick()
+    const grips = o.root()?.querySelectorAll<HTMLElement>(GRIP) ?? []
+    ;[...grips].find((g) => g.dataset.row === key)?.focus({ preventScroll: true })
+    await settle(next)
+  }
+
+  /** Carried no more, with the page drawing the order saved. */
+  function release(): void {
+    carried.value = null
+    preview.value = null
+    o.held?.(null)
+  }
+
+  /** Puts the carried thing down where it is, and saves the order. */
+  function putDown(): void {
+    const key = carried.value
+    const order = preview.value
+    if (!key || !order) return
+    const name = o.name(key, order)
+    release()
+    if (!o.same(order, o.order())) o.commit(order)
+    o.announce(`${name} put down.`)
+  }
+
+  function onKeydown(ev: KeyboardEvent): void {
+    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
+    const does = carryKey(ev)
+    if (!grip || !o.root()?.contains(grip) || !does || stop) return
+    const key = grip.dataset.row as Key
+    const mine = carried.value === key
+    if (does === 'take') {
+      claim(ev)
+      if (mine) return putDown()
+      putDown()
+      const order = o.order()
+      carried.value = key
+      preview.value = order
+      o.held?.(key)
+      o.announce(`${o.name(key, order)} picked up, ${o.place(key, order)}. ${o.how()}`)
+      return
+    }
+    const order = preview.value
+    if (!mine || !order) return
+    if (does === 'back') {
+      claim(ev)
+      const name = o.name(key, order)
+      carried.value = null
+      void redraw(null, key)
+      o.announce(`${name} put back.`)
+      return
+    }
+    const step = o.step(order, key, does)
+    if (!step) return
+    claim(ev)
+    if (step.said !== null) o.announce(step.said)
+    if (step.next) void redraw(step.next, key)
+  }
+
+  /** Focus that leaves a carried thing's grip puts it down where it is. */
+  function onFocusout(ev: FocusEvent): void {
+    leaveCarry(ev, () => carried.value, putDown)
+  }
+
+  /**
+   * Puts back whatever is carried, saving nothing: a pointer's drag and the keyboard's. For an
+   * order that changed under it (Edit plan closed, another week, another tab, a sync): the one it
+   * carried is the old one, and saving it later would put that back.
+   */
+  function cancel(): void {
+    stop?.()
+    const key = carried.value
+    if (!key) return
+    const name = o.name(key, preview.value ?? o.order())
+    release()
+    o.announce(`${name} put back.`)
+  }
+
+  onBeforeUnmount(() => stop?.())
+
+  return { preview, carried, onPointerDown, onKeydown, onFocusout, cancel }
+}
+
+/**
+ * Listens for the grips' presses, keys and focus on their box itself rather than through the
+ * template: Vue's handler drops an event stamped no later than the handler was attached, and an
+ * event a Reka layer's own handler stamped first can carry the same time (a frozen clock in a test
+ * does it). `active` is whether the box is being arranged now.
+ */
+export function useCarryOn(
+  root: Readonly<Ref<HTMLElement | null>>,
+  carry: Pick<ReturnType<typeof useCarry>, 'onPointerDown' | 'onKeydown' | 'onFocusout'>,
+  active: () => boolean = () => true,
+): void {
+  const onDown = (ev: PointerEvent): void => {
+    if (active()) carry.onPointerDown(ev)
+  }
+  const onKey = (ev: KeyboardEvent): void => {
+    if (active()) carry.onKeydown(ev)
+  }
+  const onOut = (ev: FocusEvent): void => {
+    if (active()) carry.onFocusout(ev)
+  }
+  function ignore(el: HTMLElement | null | undefined): void {
+    el?.removeEventListener('pointerdown', onDown)
+    el?.removeEventListener('keydown', onKey)
+    el?.removeEventListener('focusout', onOut)
+  }
+  watch(
+    root,
+    (el, was) => {
+      ignore(was)
+      el?.addEventListener('pointerdown', onDown)
+      el?.addEventListener('keydown', onKey)
+      el?.addEventListener('focusout', onOut)
+    },
+    { immediate: true, flush: 'sync' },
+  )
+  onBeforeUnmount(() => ignore(root.value))
 }

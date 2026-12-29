@@ -1,15 +1,12 @@
-import { nextTick, onBeforeUnmount, ref, watch, type Ref } from 'vue'
+import { nextTick, ref, type Ref } from 'vue'
 import {
-  GRIP,
   SETTLE_MS,
   SLIDE_MS,
-  START_PX,
-  carryKey,
-  claim,
   edgeStep,
-  followPress,
-  leaveCarry,
   slideFrom,
+  useCarry,
+  useCarryOn,
+  type Dragging,
 } from '@/composables/carry'
 import {
   columnsOf,
@@ -141,22 +138,16 @@ function slide(root: HTMLElement, before: Map<string, DOMRect>, ms: number): voi
  * other tile's move up or down) and `slot` (where it will land).
  */
 export function useTileArrange(o: TileArrangeOptions) {
-  const preview = ref<Arrangement | null>(null)
   /** The arrangement as the page draws it (`shown`). */
   const view = (a: Arrangement): Arrangement => o.shown?.(a) ?? a
-  const carried = ref<SectionKey | null>(null)
   const lifted = ref<SectionKey | null>(null)
   const shift = ref<{ dx: number; dy: number } | null>(null)
   const offsets = ref<Partial<Record<SectionKey, number>>>({})
   const slot = ref<Slot | null>(null)
   /** Whether a pointer is carrying a tile: the other tiles slide to their places. */
   const dragging = ref(false)
-  let stop: (() => void) | null = null
 
   const motion = (): boolean => !o.reduced()
-  const name = (key: SectionKey): string => o.title(key)
-
-  /* ---- The pointer. ---- */
 
   function measure(root: HTMLElement): Measured[] {
     const corner = root.getBoundingClientRect()
@@ -180,227 +171,127 @@ export function useTileArrange(o: TileArrangeOptions) {
     })
   }
 
-  function onPointerDown(ev: PointerEvent): void {
-    const root = o.root.value
-    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!root || !grip || !root.contains(grip) || ev.button > 0 || carried.value || stop) return
-    const key = grip.dataset.row as SectionKey
-    // No text selection, no focus ring from a press, and no scroll from a finger on the grip.
-    ev.preventDefault()
+  /** A pointer's drag of the tile `key`, from where the tiles stand at the press. */
+  function lift(
+    key: SectionKey,
+    _: HTMLElement,
+    at: Readonly<{ x: number; y: number }>,
+  ): Dragging | null {
+    const root = o.root.value!
     const cols = measure(root)
     const from = cols.find((c) => c.tiles.some((t) => t.key === key))
     const me = from?.tiles.find((t) => t.key === key)
-    if (!from || !me) return
+    if (!from || !me) return null
     const scroller = root.closest<HTMLElement>(SCROLLER)
     const a = view(o.arrangement())
-    const corner0 = root.getBoundingClientRect()
-    const x0 = ev.clientX - corner0.left
-    const y0 = ev.clientY - corner0.top
-    let lastX = ev.clientX
-    let lastY = ev.clientY
-    let started = false
+    /** The pointer from the columns' corner, which scrolls with them. */
+    const pointer = (): { x: number; y: number } => {
+      const corner = root.getBoundingClientRect()
+      return { x: at.x - corner.left, y: at.y - corner.top }
+    }
+    const p0 = pointer()
     let landing: { column: SectionColumn; index: number } | null = null
 
-    const update = (): void => {
-      const corner = root.getBoundingClientRect()
-      const px = lastX - corner.left
-      const py = lastY - corner.top
-      const dx = px - x0
-      const dy = py - y0
-      if (!started && Math.hypot(dx, dy) < START_PX) return
-      if (!started) {
-        started = true
+    return {
+      moved: () => {
+        const p = pointer()
+        return Math.hypot(p.x - p0.x, p.y - p0.y)
+      },
+      start: () => {
         dragging.value = true
         lifted.value = key
-      }
-      // The column under the pointer: the last one it has passed the start of, less half the gap.
-      let col = cols[0]!
-      for (const c of cols) if (px >= c.left - 8) col = c
-      // The place in it: after every other tile whose middle is above the pointer.
-      const others = col.tiles.filter((t) => t.key !== key)
-      let y = col.top
-      let index = 0
-      for (const t of others) {
-        if (y + t.height / 2 < py) index++
-        y += t.height + col.gap
-      }
-      landing = { column: col.name, index }
-      // Every tile to its place with the carried one there: the others' moves, and the slot.
-      const shifts: Partial<Record<SectionKey, number>> = {}
-      let at = { top: me.top, left: from.left, width: from.width }
-      for (const c of cols) {
-        const keys = c.tiles.filter((t) => t.key !== key)
-        let top = c.top
-        keys.forEach((t, i) => {
-          if (c === col && i === index) {
-            at = { top, left: c.left, width: c.width }
-            top += me.height + c.gap
-          }
-          if (Math.abs(top - t.top) >= 0.5) shifts[t.key] = top - t.top
-          top += t.height + c.gap
-        })
-        if (c === col && index >= keys.length) at = { top, left: c.left, width: c.width }
-      }
-      offsets.value = shifts
-      shift.value = { dx, dy }
-      slot.value = { ...at, height: me.height, column: col.name, index }
+      },
+      draw: () => {
+        const p = pointer()
+        // The column under the pointer: the last one it has passed the start of, less half the gap.
+        let col = cols[0]!
+        for (const c of cols) if (p.x >= c.left - 8) col = c
+        // The place in it: after every other tile whose middle is above the pointer.
+        const others = col.tiles.filter((t) => t.key !== key)
+        let y = col.top
+        let index = 0
+        for (const t of others) {
+          if (y + t.height / 2 < p.y) index++
+          y += t.height + col.gap
+        }
+        landing = { column: col.name, index }
+        // Every tile to its place with the carried one there: the others' moves, and the slot.
+        const shifts: Partial<Record<SectionKey, number>> = {}
+        let place = { top: me.top, left: from.left, width: from.width }
+        for (const c of cols) {
+          const keys = c.tiles.filter((t) => t.key !== key)
+          let top = c.top
+          keys.forEach((t, i) => {
+            if (c === col && i === index) {
+              place = { top, left: c.left, width: c.width }
+              top += me.height + c.gap
+            }
+            if (Math.abs(top - t.top) >= 0.5) shifts[t.key] = top - t.top
+            top += t.height + c.gap
+          })
+          if (c === col && index >= keys.length) place = { top, left: c.left, width: c.width }
+        }
+        offsets.value = shifts
+        shift.value = { dx: p.x - p0.x, dy: p.y - p0.y }
+        slot.value = { ...place, height: me.height, column: col.name, index }
+      },
+      // Near the scroller's top or foot, it scrolls under the tile.
+      scroll: () => {
+        const box = scroller?.getBoundingClientRect()
+        const step = edgeStep(at.y, box?.top ?? 0, box?.bottom ?? window.innerHeight)
+        if (step && scroller) scroller.scrollTop += step
+        else if (step) window.scrollBy(0, step)
+        return true
+      },
+      end: (cancel) => {
+        const landed = boxesOf(root)
+        let next: Arrangement | null = null
+        if (!cancel && landing) {
+          next = view(placeSection(a, key, landing.column, landing.index))
+          if (sameArrangement(next, a)) next = null
+        }
+        offsets.value = {}
+        shift.value = null
+        slot.value = null
+        lifted.value = null
+        dragging.value = false
+        if (next) {
+          o.commit(next)
+          o.announce(`${o.title(key)}, ${placeIn(next, key, o.twoColumns())}.`)
+        } else if (cancel) o.announce(`${o.title(key)} put back.`)
+        // It settles from where it was let go into its place; put back, the others slide back too.
+        if (motion()) void nextTick(() => slide(root, landed, SETTLE_MS))
+      },
     }
-
-    // Near the scroller's top or foot, it scrolls under the tile.
-    const edge = (): void => {
-      if (!started) return
-      const box = scroller?.getBoundingClientRect()
-      const step = edgeStep(lastY, box?.top ?? 0, box?.bottom ?? window.innerHeight)
-      if (step && scroller) scroller.scrollTop += step
-      else if (step) window.scrollBy(0, step)
-      update()
-    }
-
-    const onMove = (e: PointerEvent): void => {
-      lastX = e.clientX
-      lastY = e.clientY
-      update()
-    }
-
-    const end = (cancel: boolean): void => {
-      stop = null
-      if (!started) return
-      const landed = boxesOf(root)
-      let next: Arrangement | null = null
-      if (!cancel && landing) {
-        next = view(placeSection(a, key, landing.column, landing.index))
-        if (sameArrangement(next, a)) next = null
-      }
-      offsets.value = {}
-      shift.value = null
-      slot.value = null
-      lifted.value = null
-      dragging.value = false
-      if (next) {
-        o.commit(next)
-        o.announce(`${name(key)}, ${placeIn(next, key, o.twoColumns())}.`)
-      } else if (cancel) o.announce(`${name(key)} put back.`)
-      // It settles from where it was let go into its place; put back, the others slide back too.
-      if (motion()) void nextTick(() => slide(root, landed, SETTLE_MS))
-    }
-
-    stop = followPress(ev, grip, { move: onMove, frame: edge, end })
   }
 
-  /* ---- The keyboard. ---- */
-
-  /** Focus back on a tile's grip, once the tiles have moved under it. */
-  function refocus(key: SectionKey): void {
-    const grips = o.root.value?.querySelectorAll<HTMLElement>(GRIP) ?? []
-    ;[...grips].find((g) => g.dataset.row === key)?.focus({ preventScroll: true })
-  }
-
-  /** Draws `next` (or the arrangement, for null), sliding each tile from where it was. */
-  async function redraw(next: Arrangement | null, key: SectionKey): Promise<void> {
-    const root = o.root.value
-    const before = root ? boxesOf(root) : new Map<string, DOMRect>()
-    preview.value = next
-    await nextTick()
-    refocus(key)
-    if (root) keepInView(root, key)
-    if (root && motion()) slide(root, before, SLIDE_MS)
-  }
-
-  /** Puts the carried tile down where it is, and saves the arrangement. */
-  function putDown(): void {
-    const key = carried.value
-    const next = preview.value
-    if (!key || !next) return
-    carried.value = null
-    preview.value = null
-    if (!sameArrangement(next, view(o.arrangement()))) o.commit(next)
-    o.announce(`${name(key)} put down.`)
-  }
-
-  function onKeydown(ev: KeyboardEvent): void {
-    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!grip || !o.root.value?.contains(grip)) return
-    const key = grip.dataset.row as SectionKey
-    const mine = carried.value === key
-    const step = carryKey(ev)
-    if (step === 'take') {
-      claim(ev)
-      if (mine) return putDown()
-      if (carried.value) putDown()
-      const a = view(o.arrangement())
-      carried.value = key
-      preview.value = a
-      const how = o.twoColumns() ? 'The arrow keys move it.' : 'Up and Down move it.'
-      o.announce(`${name(key)} picked up, ${placeIn(a, key, o.twoColumns())}. ${how}`)
-      return
-    }
-    if (!mine || !preview.value || !step) return
-    claim(ev)
-    if (step === 'back') {
-      carried.value = null
-      void redraw(null, key)
-      o.announce(`${name(key)} put back.`)
-      return
-    }
-    const stepped = stepSection(preview.value, key, step, o.twoColumns())
-    const next = stepped && view(stepped)
-    o.announce(`${name(key)}, ${placeIn(next ?? preview.value, key, o.twoColumns())}.`)
-    if (next) void redraw(next, key)
-  }
-
-  /** Focus that leaves a carried tile's grip puts the tile down where it is. */
-  function onFocusout(ev: FocusEvent): void {
-    leaveCarry(ev, () => carried.value, putDown)
-  }
-
-  /**
-   * Puts back whatever is carried, saving nothing: a pointer's drag and the keyboard's tile. For
-   * arranging that ends, or an arrangement that changed under it (another tab, a sync).
-   */
-  function cancel(): void {
-    stop?.()
-    const key = carried.value
-    if (!key) return
-    carried.value = null
-    preview.value = null
-    o.announce(`${name(key)} put back.`)
-  }
-
-  /*
-   * The box's listeners, added to the element itself rather than through the template: Vue's
-   * handler drops an event stamped no later than the handler was attached, and an event a Reka
-   * layer's own handler stamped first can carry the same time (a frozen clock in a test does it).
-   */
-  const active = (): boolean => o.active?.() ?? true
-  const onDown = (ev: PointerEvent): void => {
-    if (active()) onPointerDown(ev)
-  }
-  const onKey = (ev: KeyboardEvent): void => {
-    if (active()) onKeydown(ev)
-  }
-  const onOut = (ev: FocusEvent): void => {
-    if (active()) onFocusout(ev)
-  }
-  watch(
-    o.root,
-    (el, was) => {
-      was?.removeEventListener('pointerdown', onDown)
-      was?.removeEventListener('keydown', onKey)
-      was?.removeEventListener('focusout', onOut)
-      el?.addEventListener('pointerdown', onDown)
-      el?.addEventListener('keydown', onKey)
-      el?.addEventListener('focusout', onOut)
+  const carry = useCarry<SectionKey, Arrangement>({
+    root: () => o.root.value,
+    order: () => view(o.arrangement()),
+    same: sameArrangement,
+    name: o.title,
+    place: (key, a) => placeIn(a, key, o.twoColumns()),
+    how: () => (o.twoColumns() ? 'The arrow keys move it.' : 'Up and Down move it.'),
+    step: (a, key, to) => {
+      const stepped = stepSection(a, key, to, o.twoColumns())
+      const next = stepped && view(stepped)
+      return { next, said: `${o.title(key)}, ${placeIn(next ?? a, key, o.twoColumns())}.` }
     },
-    { immediate: true, flush: 'sync' },
-  )
-
-  onBeforeUnmount(() => {
-    stop?.()
-    const el = o.root.value
-    el?.removeEventListener('pointerdown', onDown)
-    el?.removeEventListener('keydown', onKey)
-    el?.removeEventListener('focusout', onOut)
+    commit: o.commit,
+    announce: o.announce,
+    lift,
+    redraw: (key) => {
+      const root = o.root.value
+      const before = root ? boxesOf(root) : new Map<string, DOMRect>()
+      return () => {
+        if (!root) return
+        keepInView(root, key)
+        if (motion()) slide(root, before, SLIDE_MS)
+      }
+    },
   })
+  useCarryOn(o.root, carry, o.active)
+  const { preview, carried, cancel } = carry
 
   return {
     preview,

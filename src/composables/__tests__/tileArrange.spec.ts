@@ -335,6 +335,23 @@ describe('carrying a tile by the keyboard (K334)', () => {
   })
 })
 
+describe('one hand at a time', () => {
+  it('picks nothing up by a key while a pointer has a grip', async () => {
+    const { saved } = mountTiles()
+    pointer('pointerdown', 330, 50, grip('notes'))
+    pointer('pointermove', 330, 45)
+    grip('details').dispatchEvent(
+      new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }),
+    )
+    await flushPromises()
+    expect(said()).toBe('')
+    expect(state().lifted).toBe('notes')
+    pointer('pointerup', 330, 45)
+    await flushPromises()
+    expect(saved).toEqual([])
+  })
+})
+
 describe('a section’s place, as it is said (K334)', () => {
   it('counts in its column on a laptop, and in the order folded', () => {
     const a = arrangementOf({}, 'strength')

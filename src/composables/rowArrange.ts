@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, ref, type Ref } from 'vue'
+import { nextTick, ref, type Ref } from 'vue'
 import {
   NO_DROP,
   applyDrop,
@@ -24,12 +24,10 @@ import {
   SETTLE_MS,
   SLIDE_MS,
   START_PX,
-  carryKey,
-  claim,
   edgeStep,
-  followPress,
-  leaveCarry,
   slideFrom,
+  useCarry,
+  type Dragging,
 } from '@/composables/carry'
 
 /** A row's grip (RowGrip card): the one place a row is picked up by. */
@@ -158,49 +156,42 @@ function slide(
  * keys), `onto` (the row or group it would group with) and `lift` (its box and tag).
  */
 export function useRowArrange(o: RowArrangeOptions) {
-  const preview = ref<Arranged[] | null>(null)
-  const carried = ref<string | null>(null)
   const offsets = ref<Record<string, number>>({})
   const lifted = ref<Set<string>>(new Set())
   const onto = ref<string | null>(null)
   const lift = ref<Lift | null>(null)
   /** Whether a pointer is carrying a row: the other rows slide to their places. */
   const dragging = ref(false)
-  let stop: (() => void) | null = null
 
   const motion = (): boolean => !o.reduced()
 
-  /* ---- The pointer. ---- */
-
-  function onPointerDown(ev: PointerEvent): void {
-    const table = o.table.value
-    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!table || !grip || ev.button > 0 || carried.value || stop) return
-    const key = grip.dataset.row!
-    // No text selection, and no focus ring from a press.
-    ev.preventDefault()
+  /** A pointer's drag of the row `key`, from where the rows stand at the press. */
+  function liftRow(
+    key: string,
+    grip: HTMLElement,
+    at: Readonly<{ x: number; y: number }>,
+  ): Dragging | null {
+    const table = o.table.value!
     const rows = placed(table)
     const unit = carriedRows(rows, key)
-    if (!unit.length) return
+    if (!unit.length) return null
     const keys = new Set(unit.map((r) => r.key))
     const top = Math.min(...unit.map((r) => r.top))
     const height = Math.max(...unit.map((r) => r.top + r.height)) - top
     const items = o.items()
-    const x0 = ev.clientX
-    const y0 = ev.clientY
+    const { x: x0, y: y0 } = at
     const scroll0 = window.scrollY
-    let lastX = x0
-    let lastY = y0
-    let started = false
     let drop: Drop = NO_DROP
+    const down = (): number => at.y - y0 + (window.scrollY - scroll0)
+    // Near the window's top (under the bar and the stuck day names, K344) or its foot, the page
+    // scrolls under the row.
     const root = document.documentElement
+    const barHeight = parseFloat(getComputedStyle(root).getPropertyValue('--bar-height')) || 0
+    const over = barHeight + headOver(grip)
 
-    const update = (): void => {
-      const dy = lastY - y0 + (window.scrollY - scroll0)
-      const slid = lastX - x0
-      if (!started && Math.hypot(slid, dy) < START_PX) return
-      if (!started) {
-        started = true
+    return {
+      moved: () => Math.hypot(at.x - x0, down()),
+      start: () => {
         dragging.value = true
         lifted.value = keys
         // The browser's snap would pull the page back under the edge scroll (K98, K99).
@@ -219,106 +210,88 @@ export function useRowArrange(o: RowArrangeOptions) {
           tag: null,
           hint: false,
         }
-      }
-      const move = resolveDrop(rows, key, top + height / 2 + dy)
-      // What sliding right would make of it: nothing for a group, or inside the row's own group.
-      const group = o.grouping() ? groupDrop(items, move) : move
-      const canGroup = group.kind === 'onto'
-      const grouped = canGroup && slid >= GROUP_PX
-      drop = grouped ? group : move
-      const dx = canGroup ? Math.max(0, Math.min(slid, GROUP_PX)) : 0
-      const shifts: Record<string, number> = {}
-      for (const k of keys) shifts[k] = dy
-      onto.value = drop.kind === 'onto' ? drop.target : null
-      let tag: string | null = canGroup ? GROUP_HINT : null
-      if (drop.kind === 'onto') {
-        const name = rowName(items, drop.target)
-        tag = drop.target.startsWith('g:') ? `Add to ${name}` : `Group with ${name}`
-      }
-      // Every other row to its place in the order the move makes, stacked from the first row's top:
-      // the gap stays open while the row slides right.
-      const next = rowsOf(blocksOf(applyDrop(items, move)), o.isOpen).map(
-        (r: Row<Arranged>) => r.key,
-      )
-      const byKey = new Map(rows.map((r) => [r.key, r]))
-      let at = Math.min(...rows.map((r) => r.top))
-      for (const k of next) {
-        const r = byKey.get(k)
-        if (!r) continue
-        if (!keys.has(k)) shifts[k] = at - r.top
-        at += r.height
-      }
-      offsets.value = shifts
-      lift.value = { ...lift.value!, dy, dx, tag, hint: canGroup && !grouped }
-    }
-
-    // Near the window's top (under the bar and the stuck day names, K344) or its foot, the page
-    // scrolls under the row: only once the pointer has gone that way, so sliding a row right to
-    // group it (K378) never does, and never past the row's own tracker.
-    const barHeight = parseFloat(getComputedStyle(root).getPropertyValue('--bar-height')) || 0
-    const over = barHeight + headOver(grip)
-    const edge = (): void => {
-      if (!started) return
-      const step = edgeStep(lastY, over, window.innerHeight)
-      if (step && Math.sign(step) * (lastY - y0) >= START_PX) {
-        const y = window.scrollY
-        const reach = carryBounds(table)
-        const to = !reach
-          ? y + step
-          : step < 0
-            ? Math.max(y + step, Math.min(y, reach.rest))
-            : Math.min(y + step, Math.max(y, reach.foot))
-        if (to !== y) window.scrollBy(0, to - y)
-      }
-      update()
-    }
-
-    const onMove = (e: PointerEvent): void => {
-      lastX = e.clientX
-      lastY = e.clientY
-      update()
-    }
-    const end = (cancel: boolean): void => {
-      stop = null
-      if (!started) return
-      const landed = cornersOf(table)
-      const name = rowName(items, key)
-      let next: Arranged[] | null = null
-      if (!cancel && drop.kind !== 'none') {
-        next = applyDrop(items, drop)
-        if (sameOrder(next, items)) next = null
-      }
-      if (next) {
-        o.commit(next, drop)
-        o.announce(
-          drop.kind === 'onto'
-            ? `${name} is in ${groupOf(next, key.slice(2)) ?? name} now.`
-            : `${name}, ${placeOf(next, drop.kind === 'block' ? key : `i:${key.slice(2)}`)}.`,
+      },
+      draw: () => {
+        const dy = down()
+        const slid = at.x - x0
+        const move = resolveDrop(rows, key, top + height / 2 + dy)
+        // What sliding right would make of it: nothing for a group, or inside the row's own group.
+        const group = o.grouping() ? groupDrop(items, move) : move
+        const canGroup = group.kind === 'onto'
+        const grouped = canGroup && slid >= GROUP_PX
+        drop = grouped ? group : move
+        const dx = canGroup ? Math.max(0, Math.min(slid, GROUP_PX)) : 0
+        const shifts: Record<string, number> = {}
+        for (const k of keys) shifts[k] = dy
+        onto.value = drop.kind === 'onto' ? drop.target : null
+        let tag: string | null = canGroup ? GROUP_HINT : null
+        if (drop.kind === 'onto') {
+          const name = rowName(items, drop.target)
+          tag = drop.target.startsWith('g:') ? `Add to ${name}` : `Group with ${name}`
+        }
+        // Every other row to its place in the order the move makes, stacked from the first row's
+        // top: the gap stays open while the row slides right.
+        const next = rowsOf(blocksOf(applyDrop(items, move)), o.isOpen).map(
+          (r: Row<Arranged>) => r.key,
         )
-      } else if (cancel) o.announce(`${name} put back.`)
-      offsets.value = {}
-      lifted.value = new Set()
-      onto.value = null
-      lift.value = null
-      dragging.value = false
-      void nextTick(() => {
-        const row = rowsIn(table).find((tr) => tr.dataset.rowKey === key)?.cells[0] ?? null
-        // Where the row stands, read before its slide: a sliding row's box is still where the
-        // finger let go (K389).
-        const stands = row?.getBoundingClientRect() ?? null
-        if (motion()) slide(table, landed, SETTLE_MS, keys)
-        carryEnds(row, stands)
-      })
+        const byKey = new Map(rows.map((r) => [r.key, r]))
+        let y = Math.min(...rows.map((r) => r.top))
+        for (const k of next) {
+          const r = byKey.get(k)
+          if (!r) continue
+          if (!keys.has(k)) shifts[k] = y - r.top
+          y += r.height
+        }
+        offsets.value = shifts
+        lift.value = { ...lift.value!, dy, dx, tag, hint: canGroup && !grouped }
+      },
+      // Only once the pointer has gone that way, so sliding a row right to group it (K378) never
+      // scrolls, and never past the row's own tracker.
+      scroll: () => {
+        const step = edgeStep(at.y, over, window.innerHeight)
+        if (step && Math.sign(step) * (at.y - y0) >= START_PX) {
+          const y = window.scrollY
+          const reach = carryBounds(table)
+          const to = !reach
+            ? y + step
+            : step < 0
+              ? Math.max(y + step, Math.min(y, reach.rest))
+              : Math.min(y + step, Math.max(y, reach.foot))
+          if (to !== y) window.scrollBy(0, to - y)
+        }
+        return true
+      },
+      end: (cancel) => {
+        const landed = cornersOf(table)
+        const name = rowName(items, key)
+        let next: Arranged[] | null = null
+        if (!cancel && drop.kind !== 'none') {
+          next = applyDrop(items, drop)
+          if (sameOrder(next, items)) next = null
+        }
+        if (next) {
+          o.commit(next, drop)
+          o.announce(
+            drop.kind === 'onto'
+              ? `${name} is in ${groupOf(next, key.slice(2)) ?? name} now.`
+              : `${name}, ${placeOf(next, drop.kind === 'block' ? key : `i:${key.slice(2)}`)}.`,
+          )
+        } else if (cancel) o.announce(`${name} put back.`)
+        offsets.value = {}
+        lifted.value = new Set()
+        onto.value = null
+        lift.value = null
+        dragging.value = false
+        void nextTick(() => {
+          const row = rowsIn(table).find((tr) => tr.dataset.rowKey === key)?.cells[0] ?? null
+          // Where the row stands, read before its slide: a sliding row's box is still where the
+          // finger let go (K389).
+          const stands = row?.getBoundingClientRect() ?? null
+          if (motion()) slide(table, landed, SETTLE_MS, keys)
+          carryEnds(row, stands)
+        })
+      },
     }
-    stop = followPress(ev, grip, { move: onMove, frame: edge, end })
-  }
-
-  /* ---- The keyboard. ---- */
-
-  /** Focus back on a row's grip, once the rows have moved under it. */
-  function refocus(key: string): void {
-    const grips = o.table.value?.querySelectorAll<HTMLElement>(GRIP) ?? []
-    ;[...grips].find((g) => g.dataset.row === key)?.focus({ preventScroll: true })
   }
 
   /** The lift round a row the keyboard carries, where it stands (none for null). */
@@ -348,111 +321,54 @@ export function useRowArrange(o: RowArrangeOptions) {
     }
   }
 
-  /** Draws `next` (or the plan, for null), sliding each row, and the lift, from where it was. */
-  async function redraw(next: Arranged[] | null, key: string): Promise<void> {
+  /** Reads where the rows, and the lift, stand; what it returns slides them from there. */
+  function redraw(key: string): (next: Arranged[] | null) => Promise<void> {
     const table = o.table.value
     const before = table ? cornersOf(table) : new Map<string, Corner>()
     const was = lift.value?.top
-    preview.value = next
-    await nextTick()
-    refocus(key)
-    liftAround(next ? key : null)
-    await nextTick()
-    if (!table || !motion()) return
-    slide(table, before, SLIDE_MS)
-    const now = lift.value?.top
-    if (was !== undefined && now !== undefined && Math.abs(was - now) > 0.5) {
-      table
-        .querySelector('[data-slot="row-lift"]')
-        ?.animate?.([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], {
-          duration: SLIDE_MS,
-          easing: EASE,
-        })
-    }
-  }
-
-  /** Puts the carried row down where it is, and saves the order. */
-  function putDown(): void {
-    const key = carried.value
-    const order = preview.value
-    if (!key || !order) return
-    const name = rowName(order, key)
-    carried.value = null
-    preview.value = null
-    lift.value = null
-    if (!sameOrder(order, o.items())) o.commit(order)
-    o.announce(`${name} put down.`)
-  }
-
-  function onKeydown(ev: KeyboardEvent): void {
-    const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
-    if (!grip) return
-    const key = grip.dataset.row!
-    const mine = carried.value === key
-    const step = carryKey(ev)
-    if (step === 'take') {
-      claim(ev)
-      if (mine) return putDown()
-      if (carried.value) putDown()
-      const order = [...o.items()]
-      carried.value = key
-      preview.value = order
-      liftAround(key)
-      o.announce(`${rowName(order, key)} picked up, ${placeOf(order, key)}. Up and Down move it.`)
-      return
-    }
-    if (!mine || !preview.value) return
-    if (step === 'up' || step === 'down') {
-      claim(ev)
-      const order = preview.value
-      const name = rowName(order, key)
-      const drop = stepDrop(order, key, step === 'up' ? -1 : 1)
-      if (drop.kind === 'none') {
-        o.announce(`${name}, ${placeOf(order, key)}.`)
-        return
+    return async (next) => {
+      liftAround(next ? key : null)
+      await nextTick()
+      if (!table || !motion()) return
+      slide(table, before, SLIDE_MS)
+      const now = lift.value?.top
+      if (was !== undefined && now !== undefined && Math.abs(was - now) > 0.5) {
+        table
+          .querySelector('[data-slot="row-lift"]')
+          ?.animate?.([{ transform: `translateY(${was - now}px)` }, { transform: 'none' }], {
+            duration: SLIDE_MS,
+            easing: EASE,
+          })
       }
+    }
+  }
+
+  const { preview, carried, onPointerDown, onKeydown, onFocusout, cancel } = useCarry<
+    string,
+    Arranged[]
+  >({
+    root: () => o.table.value,
+    order: () => [...o.items()],
+    same: sameOrder,
+    name: (key, order) => rowName(order, key),
+    place: (key, order) => placeOf(order, key),
+    how: () => 'Up and Down move it.',
+    step: (order, key, to) => {
+      if (to !== 'up' && to !== 'down') return null
+      const name = rowName(order, key)
+      const drop = stepDrop(order, key, to === 'up' ? -1 : 1)
+      if (drop.kind === 'none') return { next: null, said: `${name}, ${placeOf(order, key)}.` }
       const from = groupOf(order, key.slice(2))
       const next = applyDrop(order, drop)
-      const place = placeOf(next, key)
-      o.announce(
-        drop.kind === 'leave' && from
-          ? `${name} is out of ${from}, ${place}.`
-          : `${name}, ${place}.`,
-      )
-      void redraw(next, key)
-      return
-    }
-    if (step === 'back') {
-      claim(ev)
-      const name = rowName(preview.value, key)
-      carried.value = null
-      void redraw(null, key)
-      o.announce(`${name} put back.`)
-    }
-  }
-
-  /**
-   * Puts back whatever is carried, saving nothing: a pointer's drag and the keyboard's row. For a
-   * plan that changed under it (Edit plan closed, another week, a sync): the order it carried was
-   * the old plan's, and saving it later would put the old plan back.
-   */
-  function cancel(): void {
-    stop?.()
-    const key = carried.value
-    if (!key) return
-    const name = rowName(preview.value ?? o.items(), key)
-    carried.value = null
-    preview.value = null
-    lift.value = null
-    o.announce(`${name} put back.`)
-  }
-
-  /** Focus that leaves a carried row's grip puts the row down where it is. */
-  function onFocusout(ev: FocusEvent): void {
-    leaveCarry(ev, () => carried.value, putDown)
-  }
-
-  onBeforeUnmount(() => stop?.())
+      const out = drop.kind === 'leave' && from ? ` is out of ${from}` : ''
+      return { next, said: `${name}${out}, ${placeOf(next, key)}.` }
+    },
+    commit: (next) => o.commit(next),
+    announce: o.announce,
+    lift: liftRow,
+    redraw,
+    held: liftAround,
+  })
 
   return {
     preview,
