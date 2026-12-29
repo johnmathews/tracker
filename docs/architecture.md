@@ -1660,7 +1660,7 @@ gesture is held there: `EdgePush.arrive()` marks the swipe (`SwipeWatch`, below)
 page, and the rest of it, its momentum or a fast spin, is swallowed. Moving on takes a fresh push from the edge:
 as many clicks of a mouse wheel as Settings › Labs › Scrolling says (K500: 2 at Sensitive, the default, 3 at Normal), or
 `EDGE_WHEEL_SHARE` (0.30) of the window under the band on a trackpad, or `EDGE_SCROLLS` (2) swipes
-of any length in one push, each `SCROLL_PX` (30px) or more, at Sensitive only (K498). A page within a pixel of the edge
+in one push, however short of that share, each `SCROLL_PX` (30px) or more, at Sensitive only (K498). A page within a pixel of the edge
 is at it, so a swipe's first part-pixel step there counts too. `push()` adds each step and forgets the sum after `EDGE_RESET_MS` (650ms)
 without one, when the wheel turns back, or at another screen's edge. A mouse wheel's click (a step
 of `CLICK_PX`, 10px, or more after `CLICK_QUIET_MS`, 25ms, of quiet, or any step in lines) is a
@@ -1961,6 +1961,10 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
 - **The marks.** `useDayMarks` (`src/composables/dayMarks.ts`) gives what a tracker's DayMarks show
   and do on a list of days. TrackerSection passes the week's columns and TodayGroup today alone, so
   a mark is the same in both.
+- **The tiles.** `useHugTiles` (`src/composables/hugTiles.ts`) measures each list's tiles and sets their `left`
+  and `top` from `brickWall` (`src/lib/brickWall.ts`, K501). The DOM keeps the trackers' order. Folded, CSS
+  lays out one column. It runs as the block's ref is set, so the tiles are in place when App puts the page back
+  on a tracker as Edit plan closes.
 - **An activity's page** opened from either closes back to the row on the screen on show.
 
 ### 6.7 Print

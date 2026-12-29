@@ -17,3 +17,16 @@
   placed as the block's ref is set, before any mounted hook or watcher.
 - `position-dots.spec.ts` found it as one pixel. Chromium moves the page itself when what is above grows, and that
   hid the rest. The test for it turns that off (`overflow-anchor: none`) and turns motion on.
+
+## Wrap-up
+
+- Live since 22:42 CET, with GitHub's CI green on `6a3607c`. The site's script has the new code.
+- A fresh reader compared the docs with K498 to K501 as shipped. The README still said two clicks for everyone, the
+  Today spec still had tiles that wrap, and the PlannerScreen card had 24u for the dots in every tall window. All
+  three are put right, and `docs/architecture.md` and `docs/development.md` have the entries they lacked.
+
+## What is deliberately not done
+
+- With seven trackers or more the wall may be a little taller than the shortest one possible. The search stops at
+  2,000 tries so that resizing the window stays smooth.
+- The tiles don't slide to their new places when the window's width changes.

@@ -82,7 +82,7 @@ const layout = (page: Page) =>
     }
   })
 type Layout = Awaited<ReturnType<typeof layout>>
-/** The block is in the middle, and as wide as the tiles' longest line: no blank strip in it (K439). */
+/** The block is in the middle, and as wide as the tiles reach: no blank strip in it (K439). */
 function expectHugged({ block, planned, anyDay, week }: Layout): void {
   const tiles = [...planned, ...anyDay]
   expect(Math.abs(block.left + block.right - (week.left + week.right))).toBeLessThan(2)
@@ -253,7 +253,7 @@ test.describe('a laptop, 1280×800', () => {
     }
   }
 
-  test('the block follows the window, and a tile that no longer fits goes to the next line (K439)', async ({
+  test('the block follows the window, and a tile that no longer fits beside another goes under it (K439, K501)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 2000, height: 800 })

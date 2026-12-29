@@ -3,7 +3,8 @@
 > Purpose
 >
 > The Today screen, which lists what is planned today across every tracker, and the colour a tracker
-> can have. It is the authority for K432 to K435, K439 and K440.
+> can have. It is the authority for K432 to K435, K439 and K440, and has K501, which changed how
+> the tiles are placed.
 
 **Status:** John picked 1A and 2A on 2026-12-29, on the mockup
 [`261229-today-and-colours`](../../brand/design-system/mockups/261229-today-and-colours/README.md).
@@ -23,8 +24,9 @@ person scrolls through every tracker and matches the days by eye.
   tracker's own group, and the keys that act on a tracker do nothing, except E: Edit plan opens on the
   first tracker.
 - **Planned for Tue 29 Dec** is over **Any day this week** (K438).
-- In each list a tracker has a tile, as wide as its longest row (K439). Tiles stand side by side and wrap,
-  uneven as they are, in one centred block. Settings › Labs › Width of Today is the most of the page the
+- In each list a tracker has a tile, as wide as its longest row (K439). Tiles fit together as
+  a brick wall, so each list is as short as it can be (K501), in one centred block. Tab and a screen reader
+  keep the trackers' order. Settings › Labs › Width of Today is the most of the page the
   block takes: 50%, 75% or 100% (K440). Folded, the tiles are one column.
 - A tile has the tracker's name over its activities, a button that goes to that tracker's
   screen. An activity in a group of its tracker is listed on its own.

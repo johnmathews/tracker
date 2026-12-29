@@ -723,7 +723,10 @@ listed in [api.md](api.md) §10):
   `normalisePortableSettings` keeping `shadeWeeks` only as a boolean (K301) and `todayBorder` only
   as None or one of the five colours, Orange first, else each left out and read as off (K352),
   `recommendedColour` only as None or one of the seven (K416), and
-  leaving `todayFill` and `nameTitle` out whatever they hold (K363, K373).
+  leaving `todayFill` and `nameTitle` out whatever they hold (K363, K373); `wheelClicks` only as 1 to 6,
+  read as Sensitive up to 2 and Normal from 3 (K500).
+- `src/lib/__tests__/brickWall.spec.ts`: where Today's tiles go (K501): each in the highest place it fits, in the
+  order that makes the list shortest, the trackers' own order unless another is shorter.
 - `src/lib/__tests__/plans.spec.ts`: which week's plan a week shows (own, carried forward, earliest,
   none) and plan copies; day values (K286): `changeFrom` counting a change from a day (reps and
   seconds moving together), the normaliser dropping what doesn't fit, and `planChanges`.
@@ -901,6 +904,7 @@ listed in [api.md](api.md) §10):
 - `src/lib/__tests__/editBarMotion.spec.ts`: the Edit plan bar's motion (K210): the bar from above
   and the page from where it was, 300ms in and 200ms out, a fade and nothing moving under reduced
   motion, and nothing where the Web Animations API is missing.
+- `src/composables/__tests__/hugTiles.spec.ts`: the width of Today's block, as wide as its tiles reach (K439).
 - `src/composables/__tests__/screenSprint.spec.ts`: where a scroll goes (`sprintTarget`: nowhere
   inside a screen, on in the direction of travel across a line, to the larger screen with no
   direction, and only past a step when given one) and the composable: a moving scroll sprinting at
