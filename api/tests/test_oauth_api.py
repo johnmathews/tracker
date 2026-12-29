@@ -7,7 +7,9 @@ which send no Origin and no cookie. Every client document comes from a stub; not
 
 import logging
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -15,9 +17,10 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tracker_api import auth, oauth
+from tracker_api import auth, oauth, oauth_api
 from tracker_api.app import MAX_BODY, create_app
 from tracker_api.config import Config
+from tracker_api.db import connect as connect_db
 from tracker_api.mcp_server import NEEDS_WRITE, build_mcp
 
 from .conftest import ORIGIN, Clock
@@ -964,6 +967,65 @@ def test_a_busy_refresh_is_503(claude: TestClient, monkeypatch: pytest.MonkeyPat
     r = refresh(claude, "tkr_x")
     assert (r.status_code, r.json()) == (503, {"error": "temporarily_unavailable"})
     assert r.headers["retry-after"] == "1"
+
+
+@contextmanager
+def writing_elsewhere(config: Config, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Another connection holds the write lock, and the OAuth routes wait for it 50 ms, not 5 s."""
+
+    def impatient(path: Path) -> sqlite3.Connection:
+        conn = connect_db(path)
+        conn.execute("PRAGMA busy_timeout = 50")
+        return conn
+
+    other = connect_db(config.db_path)
+    with monkeypatch.context() as patch:
+        patch.setattr(oauth_api, "connect", impatient)
+        other.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+        finally:
+            other.execute("ROLLBACK")
+            other.close()
+
+
+def test_a_database_that_stays_locked_is_503_and_nothing_is_lost(
+    browser: TestClient,
+    claude: TestClient,
+    config: Config,
+    uid: int,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    verifier, challenge = pkce()
+    rid = request_id(authorize(browser, challenge))
+    code = query_of(approve(browser, rid).json()["redirectTo"])["code"][0]
+
+    def refused_then_taken(call: Callable[[], Response]) -> Response:
+        with writing_elsewhere(config, monkeypatch):
+            r = call()
+        assert (r.status_code, r.json()) == (503, {"error": "temporarily_unavailable"})
+        assert (r.headers["retry-after"], r.headers["cache-control"]) == ("1", "no-store")
+        r = call()
+        assert r.status_code == 200, r.text
+        return r
+
+    tokens = refused_then_taken(lambda: redeem(claude, code, verifier)).json()
+    tokens = refused_then_taken(lambda: refresh(claude, tokens["refresh_token"])).json()
+    data = {"token": tokens["refresh_token"], "client_id": CLAUDE_AI}
+    refused_then_taken(lambda: form(claude, "/api/oauth/revoke", data))
+    assert whoami(claude, tokens["access_token"]).status_code == 401
+
+
+def test_a_database_fault_that_is_not_a_lock_is_not_called_busy(
+    config: Config, stub: StubFetch, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: object, **__: object) -> oauth.Issued:
+        raise sqlite3.OperationalError("no such table: oauth_grants")
+
+    monkeypatch.setattr(oauth, "refresh", broken)
+    app = create_app(config, run_backups=False, fetch=stub)
+    with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as c:
+        assert refresh(c, "tkr_x").status_code == 500
 
 
 def test_revoke_an_access_token_ends_it_alone(

@@ -1635,8 +1635,9 @@ the form content type (400), and a body of at most 8 KiB (413, counted as it str
   names why only when the connection ended), and 503 `temporarily_unavailable` with
   `Retry-After: 1` when the write lock stayed busy.
 - `/revoke` takes `token` and `client_id` and answers 200 `{}` for any well-formed request. An
-  access token ends itself; the current refresh token ends its connection. A grant id alone ends
-  nothing.
+  access token ends itself. A refresh token ends its connection: the current one, the one it replaced
+  within its 60 seconds, or a retired one. A grant id alone ends nothing. A write lock that stayed
+  busy is the same 503 as on `/token`.
 
 **Connections in Settings.** `GET /api/connections` (session) →
 `{connections: [{id, clientName, clientHost, scope, createdAt, lastUsedAt, expiresAt, isNew}]}`,

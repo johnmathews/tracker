@@ -144,6 +144,23 @@ def scope_text(scope: auth.TokenScope) -> str:
     return "read write" if scope == "write" else "read"
 
 
+def with_database(config: Config, work: Callable[[sqlite3.Connection], JSONResponse]) -> Response:
+    """`work` on a connection of its own, for the endpoints Claude's servers call. When another
+    writer holds the database past the busy timeout, OAuth's 503 with Retry-After: nothing was
+    written, so the same request can come again. Any other fault stays a 500."""
+    conn = connect(config.db_path)
+    try:
+        return work(conn)
+    except sqlite3.OperationalError as e:
+        # The low byte: the extended codes, such as SQLITE_BUSY_SNAPSHOT, are kinds of busy too.
+        if getattr(e, "sqlite_errorcode", 0) & 0xFF != sqlite3.SQLITE_BUSY:
+            raise
+        log.warning("oauth request refused: the database stayed locked")
+        return oauth_error(503, "temporarily_unavailable")
+    finally:
+        conn.close()
+
+
 @dataclass(frozen=True)
 class Routing:
     """What `app.py` lends the routes here: its dependencies, and its error, so every refusal
@@ -379,7 +396,7 @@ def register(
         return values
 
     @app.post(TOKEN_PATH)
-    async def token(request: Request) -> JSONResponse:
+    async def token(request: Request) -> Response:
         fields = await form_fields(request)
         grant_type = fields.get("grant_type")
         if not grant_type:
@@ -391,11 +408,13 @@ def register(
         if not fields.get("client_id"):
             return oauth_error(401, "invalid_client", "client_id missing")
         target(fields)
-        return await run_in_threadpool(lambda: exchange(grant_type, fields))
+        # On a worker thread: it may wait for SQLite's write lock.
+        return await run_in_threadpool(
+            with_database, config, lambda conn: exchange(conn, grant_type, fields)
+        )
 
-    def exchange(grant_type: str, fields: dict[str, str]) -> JSONResponse:
-        """The grant, on a worker thread: it may wait for SQLite's write lock."""
-        conn = connect(config.db_path)
+    def exchange(conn: sqlite3.Connection, grant_type: str, fields: dict[str, str]) -> JSONResponse:
+        """The grant's tokens, or OAuth's refusal."""
         try:
             if grant_type == "authorization_code":
                 code, redirect_uri, verifier = needed(
@@ -424,12 +443,10 @@ def register(
                 return oauth_error(503, "temporarily_unavailable")
             log.info("oauth %s refused: %s", grant_type, e.reason)
             return oauth_error(400, "invalid_grant", str(e) if e.ended else None)
-        finally:
-            conn.close()
         return issued(tokens)
 
     @app.post(REVOKE_PATH)
-    async def revoke(request: Request) -> JSONResponse:
+    async def revoke(request: Request) -> Response:
         """RFC 7009: 200 whatever the token was, once the request itself is well formed."""
         fields = await form_fields(request)
         presented = fields.get("token")
@@ -438,15 +455,11 @@ def register(
         if not fields.get("client_id"):
             return oauth_error(401, "invalid_client", "client_id missing")
 
-        def end() -> JSONResponse:
-            conn = connect(config.db_path)
-            try:
-                oauth.revoke(conn, config, presented)
-            finally:
-                conn.close()
+        def end(conn: sqlite3.Connection) -> JSONResponse:
+            oauth.revoke(conn, config, presented)
             return JSONResponse({}, headers=NO_STORE)
 
-        return await run_in_threadpool(end)
+        return await run_in_threadpool(with_database, config, end)
 
     # ------------------------------------------------------------ Settings, Connections
 
