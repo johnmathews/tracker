@@ -427,7 +427,8 @@ shown as 14, then 15.87, shown as 16.
   "0 of 0". A rest week to come says "Rest week" in place of "0 a week".
 - A paused activity's activity week stops while the programme week runs on, so it comes back at
   the value it paused on. A resume on any day of a week gives the same value as a resume on its
-  Monday (K151), also in a week the whole programme was paused in or resumed in.
+  Monday (K151), also in a week the whole programme was paused in or resumed in. One paused from
+  the run's first day ran no week, so it comes back at its week 1.
 - When the programme ends, an activity still short of its last weeks ends with it: "Deadlift ends
   at its week 6 of 8." A rest is never the reason. Each week a rest held it counts as a week done
   (K192).

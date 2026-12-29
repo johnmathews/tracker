@@ -548,7 +548,8 @@ class _Sim:
         advanced = False
         if self.status == "before":
             if day == self.run.start:
-                self.status, self.pw = "running", 1
+                # Its first week starts here, as each later one does at its Monday.
+                self.status, self.pw, advanced = "running", 1, True
         elif day.weekday() == 0 and self.status == "running":
             for act in self.acts.values():
                 act.bumped = False

@@ -1246,6 +1246,23 @@ def test_a_run_holds_at_most_30_activities_at_once() -> None:
     assert check_change(run, log, add(99), from_date=on, today=on) == []
 
 
+@pytest.mark.parametrize("back", ["2026-11-25", "2026-11-30", "2026-12-02", "2026-12-07"])
+def test_an_activity_paused_from_the_runs_first_day_comes_back_at_its_week_1(back: str) -> None:
+    """It ran no week, so none counts, whichever day it comes back."""
+    squat = {"activity": "squat"}
+    run = plain_run(start=d("2026-11-23"))
+    log = [
+        change(1, d("2026-11-23"), {"type": "pause-activity", **squat}),
+        change(2, d(back), {"type": "resume-activity", **squat}),
+    ]
+    rp = replay(run, log)
+    assert rp.day(d("2026-11-23")).activities["squat"].activity_week == 1
+    first = rp.day(d(back)).activities["squat"]
+    assert (first.state, first.activity_week) == ("running", 1)
+    sunday = d(back) + timedelta(days=6 - d(back).weekday())
+    assert rp.day(sunday + timedelta(days=1)).activities["squat"].activity_week == 2
+
+
 def test_a_replay_stops_at_twenty_years() -> None:
     """A log the checks never saw, such as a file's, can't make it work out more."""
     log = [
