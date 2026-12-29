@@ -888,12 +888,14 @@ listed in [api.md](api.md) §10):
 - `src/components/__tests__/CustomiseTrackersPage.spec.ts`: Customise trackers (K431): which trackers it
   lists and their lines, each row's colours (K435), a drag with its landing places, Escape, a cancelled touch, an
   order changed under it, the keyboard with each step said, and what `arrangeTrackers` refuses.
+- `src/lib/__tests__/folded.spec.ts`: the two window sizes in `folded.ts` are the ones `main.css` uses.
 - `src/composables/__tests__/tileArrange.spec.ts`: an activity page's tiles dragged by their grips
   (K334), on measured boxes: no lift under 4px, a tile carried across with the others closing its
   gap and the slot under the plan, a gap opened in its own column, no save where it started,
   Escape (heard by nothing else) and a cancelled pointer putting it back, the dialog's body
   scrolled near its foot, a slide on the drop and none under reduced motion, a press only on a
-  grip; the keyboard's keys left alone until Space; and each place as it is said (`placeIn`).
+  grip; a key picking nothing up while a pointer has a grip; the keyboard's keys left alone until
+  Space; and each place as it is said (`placeIn`).
   The pointer, keyboard and announcing code it shares with Edit plan's rows (`carry.ts`) is
   checked through it.
 - `src/lib/__tests__/editBarMotion.spec.ts`: the Edit plan bar's motion (K210): the bar from above

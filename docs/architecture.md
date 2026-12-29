@@ -134,6 +134,29 @@ share `useNoteDraft` (`src/composables/noteDraft.ts`:
 a draft saved when typing pauses for 600 ms or the box loses focus, editable only once the note is
 known).
 
+Four files that held several jobs are split by job (moving code only); each keeps its page's name:
+
+- **`App.vue`** picks the screen. `src/composables/` holds the rest: `linkScreens.ts` (the screens a
+  link opens), `accountLook.ts` (the account's look on `<html>`), `staysOnShow.ts` (the tracker on
+  show staying put as the page changes), `syncTriggers.ts` (when to sync) and `appKeys.ts` (the
+  shortcuts).
+- **`ItemPage.vue`** takes its plan's fields from `planForm.ts` and its days from `planDays.ts`.
+- **`SettingsPage.vue`** holds the tabs. Its long ones are in `src/components/settings/`:
+  SettingsAppearance, SettingsData (with `dataFile.ts`, export and import) and SettingsLabs. An
+  import waiting for its answer stays while another tab is open.
+- **`ProgrammesPage.vue`** holds the tabs and the library's rows. `src/components/programmes/` holds
+  StartProgramme (with `programmeStart.ts`) and AddProgramme (with `programmeAdd.ts`).
+  `referenceLibrary.ts` is the shared library and `programmeLanding.ts` a new row coming into sight.
+
+What several screens share has one home:
+
+- `src/lib/folded.ts`: `FOLDED` and `SHORT`, the two window sizes the code asks about. A test holds
+  them to `main.css`.
+- `src/composables/nameField.ts` (`useNameField`): a tracker's name being typed, in the bar and in
+  Edit plan's line.
+- `src/composables/previewConfirm.ts` (`usePreviewConfirm`): a change to a run, previewed and then
+  confirmed, in the ChangeSheet and the RunActionSheet.
+
 The API has a second client besides the app: agents that connect over MCP (`mcp_server.py`). Their
 tools read through `insights.py` and write through `edits.py`, so they follow the same rules as the
 app. [api.md](api.md) §3.1 describes the endpoint and [mcp.md](mcp.md) how to connect an agent.
@@ -1613,7 +1636,10 @@ and `data-planner-screen`) and its grid takes the height left (`SCREEN_GRID`). W
 the sections, is the fixed week: `sticky` at the top on the canvas, so the screens move under it
 (K88). `bandHeight()` measures it while it is sticky, or else Edit plan's sticky bar (K99), and the
 sprint takes it off the window's top, so each screen rests just under it. `useScreenSprint` (`src/composables/screenSprint.ts`) keeps the
-page from resting across two screens. A wheel moves on by edge push (K345, below). A fling, and a wheel
+page from resting across two screens. It stands on three files, all in `src/composables/`:
+`screenGestures.ts` (what a wheel or a finger means, as numbers in and an answer out),
+`screenPlaces.ts` (where the screens stand, and the marks on them) and `currentTracker.ts` (K356,
+below). `screenSprint.ts` exports their names too. A wheel moves on by edge push (K345, below). A fling, and a wheel
 step the browser won't let the page cancel, sprints as soon as the line between two
 screens is a step (4% of the window, at least 16px) inside it, while it is still moving (K45); a finger on the
 screen waits until it lifts; a scrollbar drag or the keyboard 120ms after the scroll stops (K38).
@@ -1707,7 +1733,7 @@ turns past the edges of the screen it began on. A drag the browser carries past 
 `EDGE_TOUCH_SHARE` of the window moves on, and a shorter one comes back to the edge (`overrun`,
 by a smooth `scrollTo`, which keeps the browser's own speed).
 
-**Only the current tracker shows (K356).** `currentTracker` (`screenSprint.ts`) names the tracker
+**Only the current tracker shows (K356).** `currentTracker` (`src/composables/currentTracker.ts`) names the tracker
 the band names; `useTrackerOnShow` reads it. Every other tracker's screens and the copies beyond
 the ends and round the wrap carry `data-tracker-off`, which main.css hides at opacity 0.01 (not
 0: WebKit drops a screen's painting at 0) on the week's screens, with a 100ms fade out and a 150ms
@@ -2025,8 +2051,10 @@ screens' sprint (`useScreenSprint`). Under reduced motion
 nothing slides or settles.
 
 An activity's page arranges its sections the same way (K334). `src/composables/carry.ts` holds
-the parts a row and a tile share: the press that follows the pointer (`followPress`), the keys
-(`carryKey`), the edge scroll step, the slide (`slideFrom`) and the live region (`useAnnouncer`).
+what a row, a tile and a line of the plain list share: `useCarry`, one thing carried at a time by
+the pointer or the keys, so a key picks up nothing while a pointer holds a grip; the press that
+follows the pointer (`followPress`), the keys (`carryKey`), the edge scroll step, the slide
+(`slideFrom`) and the live region (`useAnnouncer`).
 Customise trackers' one plain list has its own, `src/composables/listArrange.ts` (`useListArrange`,
 K431), on the same `carry.ts`. `src/composables/tileArrange.ts` (`useTileArrange`) measures the page's columns and tiles at a
 press, moves the other tiles by `translate` to open a dashed slot, and on the drop saves
