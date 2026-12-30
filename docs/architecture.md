@@ -350,7 +350,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── PlannerMessages.vue the four messages above, at the top of the planner's first screen: Today's,
 │                       or the first tracker's in Edit plan and another week (K432)
 ├── TodayScreen.vue     the TodayScreen card (K432, K433), before the trackers while the days on
-│   │                   show include today: Planned for today, with its count, and Any day this week
+│   │                   show include today: what is planned for today, and Any day this week
 │   └── TodayGroup.vue  a tracker's activities in one list: its name, a button to its screen, over
 │                       its colour's line, and a row each with today's DayMark
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
@@ -465,6 +465,7 @@ the settings.
 | `uiSize`, `uiSizeKnown` | the sync store: server and per-user cache | The whole interface's size on a laptop or desktop (Settings › Labs, K410): a whole percent, 70 to 110, `100` by default and until the account's is read; sent only once known. App sets it on the root as `--ui-share`, and main.css multiplies `--u` by it |
 | `wheelClicks`, `wheelClicksKnown` | the sync store: server and per-user cache | How many clicks of a mouse wheel, at a tracker's edge, move on to the next (Settings › Labs › Scrolling, K420, K500: 2 for Sensitive, 3 for Normal): a whole number, 1 to 6, `2` by default (K436) and until the account's is read; sent only once known. App passes its choice's clicks (`scrollingOf`) to `useScreenSprint` |
 | `todayWidth`, `todayWidthKnown` | the sync store: server and per-user cache | The most of the page Today's tiles take, in percent (Settings › Labs › Width of Today, K440): 75 by default and until the account's is read, or 50 or 100; sent only once known. TodayScreen reads it, and folded it changes nothing. `composables/hugTiles.ts` measures the tiles, puts each where `lib/brickWall.ts` says so the list is as short as it can be (K501), and makes the block as wide as they reach (K439) |
+| `todayColumns`, `todayColumnsKnown` | the sync store: server and per-user cache | How many columns the tile of what is planned for today has (Settings › Labs › Columns of Today, K509): 1 by default and until the account's is read, or 2; sent only once known. TodayScreen passes it to TodayGroup, and `composables/hugTiles.ts` gives the tile its two where they fit |
 | `groupLayout`, `groupLayoutKnown` | the sync store: server and per-user cache | Where the activity page shows an activity's group (Settings › Labs › Activity group, K407, K408): `'name'`, in brackets after its name, by default and until the account's is read, or `'section'`, a Group section of its own; sent only once known. ItemPage reads it |
 | `itemSections`                | the sync store: server and per-user cache | each kind's item-page arrangement (K66); `{}` is every page as it comes     |
 | `theme`                       | `tracker-settings-v1` (the device)        | `system` (default), `light` or `dark`                                       |
@@ -1059,7 +1060,8 @@ leaves it unset, which reads as None, and any other value is left out. `nameSize
 (K391) are each kept only as a whole number from 70 to 110; left out, they read as 90 and 75.
 `uiSize` (Interface size, K410) is kept the same way; left out, it reads as 100. `wheelClicks` (K420)
 is kept only as a whole number from 1 to 6; left out, it reads as 2 (K436). `todayWidth` (Width
-of Today, K440) is kept only when it is 50, 75 or 100; left out, it reads as 75.
+of Today, K440) is kept only when it is 50, 75 or 100; left out, it reads as 75. `todayColumns`
+(Columns of Today, K509) is kept only when it is 1 or 2; left out, it reads as 1.
 `groupLayout` (Activity group, K407) is kept only when it is `name` or `section`; a file without it
 leaves it unset, which reads as the name line. `recommendedColour` (Recommended days, K416) is kept
 only when it is `none` or one of the seven colours; a file without it leaves it unset, which reads
@@ -1170,7 +1172,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   there is no Ink setting (K10). Appearance holds Rest days (Band or Name only) and Rest day colour
   (Green, Blue, Violet or Sand), RadioCards with a small week and a swatch as their pictures (K218,
   K225), and under Week view the Shade even weeks Switch, off by default, with a hint saying what
-  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds nine rows, each but Activity sections with a hint under it (K423), and all saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Scrolling (K500), a SegmentedControl of Normal and Sensitive; Width of Today (K440), a SegmentedControl of 50%, 75% and 100%; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`); and Recommended days (K416), a RadioCard of None and seven colours, each with a box in the colour (`RadioCardRecommendedSwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
+  it does (K301). A fifth tab, Labs (K325), is last, at `#/settings/labs`, for a guest too. It holds ten rows, each but Activity sections with a hint under it (K423), and all saved with the account like the others: Interface size (K410), a Stepper whose pick takes effect 600ms after the last press, so the page doesn't resize under the pointer; the text sizes on a laptop (K391), two Steppers, Activity names and Sidebar text; Scrolling (K500), a SegmentedControl of Normal and Sensitive; Width of Today (K440), a SegmentedControl of 50%, 75% and 100%; Columns of Today (K509), a SegmentedControl of One and Two; Activity sections, a SegmentedControl of Tiles, Dividers and Bands; Activity group (K407, K408), a SegmentedControl of Name line and Section; Names under the icons (K336), a Switch; Today's highlight (K363), a RadioCard of None and five colours, each with a filled swatch (`RadioCardTodaySwatch`); and Recommended days (K416), a RadioCard of None and seven colours, each with a box in the colour (`RadioCardRecommendedSwatch`). All of them sync as settings. Tracker name as the title (K350) left Labs in K373, as everyone's header. The theme and per-side choices are SegmentedControls: `aria-pressed` buttons in a
   `role="group"`. Marks is a RadioCard (a `radiogroup` of `role="radio"` rows), each row showing
   its set's three marks with `DayMarkDrawing`, the mark without its button (K20). Press animation
   is a RadioCard with `columns`, short rows two to a row folded, and a box under it that plays the
@@ -1968,8 +1970,8 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
   confirm banner's is the session store's `resend`.
 - **The lists.** `src/lib/today.ts` is the rule, over `weekGoal`, `totalFor` and `recommendedLeft`:
   `todayStanding` takes today's mark out of the week before it asks them, so a marked row keeps its
-  list. `doneToday` says when a row is done, `plannedText` and `missedText` write the words, and `planInWords`
-  (`src/lib/trackerTypes.ts`) the plan's, "2 sets of 15" (K502). The
+  list. `missedText` writes "Planned for Mon", and `planInWords`
+  (`src/lib/trackerTypes.ts`) the plan, "2 sets of 15" (K502). The
   rule reads the recommended days whatever their Labs colour.
 - **The marks.** `useDayMarks` (`src/composables/dayMarks.ts`) gives what a tracker's DayMarks show
   and do on a list of days. TrackerSection passes the week's columns and TodayGroup today alone, so
@@ -1977,7 +1979,8 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
 - **The tiles.** `useHugTiles` (`src/composables/hugTiles.ts`) measures each list's tiles, sets the list as wide as they
   reach so that it is centred by itself (K503), and sets their `left` and `top` from `brickWall` (`src/lib/brickWall.ts`, K501). The DOM keeps the trackers' order. Folded, CSS
   lays out one column. It runs as the block's ref is set, so the tiles are in place when App puts the page back
-  on a tracker as Edit plan closes.
+  on a tracker as Edit plan closes. A tile with `data-two` (four planned or more, with two columns picked, K509) is
+  tried with two first: it gets `data-two-up`, which its classes read, unless that makes it wider than its list.
 - **An activity's page** opened from either closes back to the row on the screen on show.
 
 ### 6.7 Print

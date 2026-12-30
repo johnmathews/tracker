@@ -4,6 +4,9 @@
  * left of a wider list. The width goes on the list as `--hug`, which its classes read; a tile's place
  * is its `left` and `top`, in a list as tall as its lowest tile.
  *
+ * A tile that asks for two columns (`data-two`, K509) gets them, as `data-two-up`, while it then still
+ * fits in the list.
+ *
  * It is always measured without that width, before the browser paints. Folded, the tiles are one
  * column that CSS lays out, and are left alone.
  */
@@ -30,13 +33,25 @@ export function hugWidth(left: number, boxes: readonly { right: number }[]): num
   return widest > 0 ? Math.floor(widest) + 1 : 0
 }
 
+/** Two columns for a tile that asks for them, if it is no wider than `most` with them. */
+function twoUp(tile: HTMLElement, most: number): void {
+  if (!('two' in tile.dataset)) return void delete tile.dataset.twoUp
+  tile.dataset.twoUp = ''
+  // Its own width stops at the list's, so it is let go of for a moment.
+  tile.style.maxWidth = 'none'
+  if (tile.getBoundingClientRect().width > most) delete tile.dataset.twoUp
+  tile.style.removeProperty('max-width')
+}
+
 /** Puts a list's tiles in their places, at most `most` across. */
 function build(wall: HTMLElement, most: number): void {
   const tiles = [...wall.children] as HTMLElement[]
   if (!tiles[0] || getComputedStyle(tiles[0]).position !== 'absolute') {
     wall.style.removeProperty('height')
+    for (const tile of tiles) delete tile.dataset.twoUp
     return
   }
+  for (const tile of tiles) twoUp(tile, most)
   // In whole pixels, so a part of one never puts a tile on another's edge.
   const sizes = tiles.map((tile) => {
     const { width, height } = tile.getBoundingClientRect()

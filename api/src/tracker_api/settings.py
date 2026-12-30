@@ -59,6 +59,9 @@ type GroupLayout = Literal["name", "section"]
 #: The most of the page Today's tiles take, in percent (the Labs tab, K440). Saved with the
 #: account; the app's default until it is set. Only the app reads it.
 type TodayWidth = Literal[50, 75, 100]
+#: How many columns Today's planned tile has (the Labs tab, K509). Saved with the account; one
+#: until it is set. Only the app reads it.
+type TodayColumns = Literal[1, 2]
 #: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
@@ -122,6 +125,9 @@ class Portable(TypedDict):
     #: The most of the page Today's tiles take, in percent (the Labs tab, K440). Left out where it
     #: isn't known, which the app reads as its own default.
     todayWidth: NotRequired[TodayWidth]
+    #: How many columns Today's planned tile has (the Labs tab, K509). Left out where it isn't
+    #: known, which the app reads as one.
+    todayColumns: NotRequired[TodayColumns]
     #: Names under the icons (the Labs tab): whether the bar's and the week band's icons show
     #: their names under them. Left out where it isn't known (a file or a tab from before it, or
     #: an account that never set it), which reads as off: icons only.
@@ -264,6 +270,7 @@ SETTINGS: tuple[Setting, ...] = (
     _choice("sectionLook", "section_look", SectionLook),
     _choice("groupLayout", "group_layout", GroupLayout),
     _choice("todayWidth", "today_width", TodayWidth),
+    _choice("todayColumns", "today_columns", TodayColumns),
     _flag("iconNames", "icon_names"),
     _flag("nameTitle", "name_title"),
     _choice("todayBorder", "today_border", TodayBorder),

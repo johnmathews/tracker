@@ -53,6 +53,17 @@ const withWidth = (todayWidth: 50 | 75 | 100) => (s: MockState) => {
   s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, todayWidth }
 }
 
+/** Six of Strength's activities planned for today, enough for two columns (K509). */
+function sixPlanned(s: MockState): void {
+  planToday(s)
+  const { plans } = s.exercise as { plans: Record<string, { id: string }[]> }
+  const plan = plans[MONDAY]!
+  const names = ['Hangs', 'Forward fold', 'Shin box get-ups', 'Deck squats', 'Rows', 'Bridges']
+  plans[MONDAY] = names.map((name, i) => ({ ...plan[0]!, id: `x${i}`, name, sets: 2, reps: 5 }))
+  for (let i = 0; i < names.length; i++) recommend(s, 'exercise', `x${i}`, ['wed', 'fri'])
+  recommend(s, 'cardio', 'ru', [])
+}
+
 const today = (page: Page) => page.locator('[data-planner-screen][data-tracker=":today"]')
 const planned = (page: Page) => today(page).getByTestId('today-planned')
 const anyDay = (page: Page) => today(page).getByTestId('today-any-day')
@@ -80,9 +91,9 @@ const layout = (page: Page) =>
     })
     return {
       block: box(screen.querySelector('[data-testid="today-lists"]')!),
-      /** Each list on show, Planned first, and the edge its heading's words start at. */
+      /** Each list on show, Planned first, and Any day's heading, the one in sight. */
       lists,
-      headings: [...screen.querySelectorAll('h3 > span:first-child')].map(box),
+      anyHeading: [...screen.querySelectorAll('[data-testid="today-any-day"] h3 > span')].map(box),
       planned: tiles('today-planned'),
       anyDay: tiles('today-any-day'),
       week: box(document.querySelector('[data-testid="exercise-grid"]')!),
@@ -90,18 +101,18 @@ const layout = (page: Page) =>
   })
 type Layout = Awaited<ReturnType<typeof layout>>
 /**
- * Each list is in the middle by itself, as wide as its tiles reach, with no blank strip in it, and its
- * heading over its first tile's left edge (K439, K503).
+ * Each list is in the middle by itself, as wide as its tiles reach, with no blank strip in it, and Any
+ * day's heading over its first tile's left edge (K439, K503, K508).
  */
-function expectHugged({ lists, headings, planned, anyDay, week }: Layout): void {
+function expectHugged({ lists, anyHeading, planned, anyDay, week }: Layout): void {
   for (const [i, tiles] of [planned, anyDay].entries()) {
     if (!tiles.length) continue
     const list = lists[i]!
     expect(Math.abs(list.left + list.right - (week.left + week.right))).toBeLessThan(2)
     expect(Math.abs(list.right - Math.max(...tiles.map((t) => t.right)))).toBeLessThan(2)
     expect(Math.abs(Math.min(...tiles.map((t) => t.left)) - list.left)).toBeLessThan(1)
-    expect(Math.abs(headings[i]!.left - list.left)).toBeLessThan(1)
   }
+  for (const h of anyHeading) expect(Math.abs(h.left - lists[1]!.left)).toBeLessThan(1)
 }
 const bandName = (page: Page) => page.locator('[data-slot="band-name"]')
 /** How far the top of a screen is from the band's foot. */
@@ -128,9 +139,12 @@ test.describe('a laptop, 1280×800', () => {
     await openApp(page, { today: true, seed: planToday })
     await expect(bandName(page)).toHaveText('Today')
     expect(await under(page, ':today')).toBe(0)
-    await expect(planned(page).getByRole('heading', { level: 3 })).toHaveText(
-      /^Planned for Wed 21 Oct\s*Two of three done$/,
-    )
+    // Named for a screen reader, with nothing over the tiles in sight (K508).
+    const heading = planned(page).getByRole('heading', { level: 3 })
+    await expect(heading).toHaveText('Planned for today')
+    expect((await heading.boundingBox())!.height).toBeLessThanOrEqual(1)
+    const first = (await planned(page).getByTestId('today-tile').first().boundingBox())!
+    expect(first.y).toBeCloseTo((await planned(page).boundingBox())!.y, 0)
     await expect(planned(page).getByRole('heading', { level: 4 })).toHaveText([
       'Strength',
       'Cardio',
@@ -176,7 +190,6 @@ test.describe('a laptop, 1280×800', () => {
       'aria-pressed',
       'true',
     )
-    await expect(today(page).getByTestId('today-count')).toHaveText('All three done')
     // The row stays in its place.
     await expect(planned(page).getByTestId('today-name')).toHaveText([
       'Push-ups',
@@ -199,9 +212,29 @@ test.describe('a laptop, 1280×800', () => {
     expect(first.x - name.x).toBeLessThan(12)
     expect(second.x).toBeCloseTo(first.x, 0)
     expect(second.y).toBeGreaterThan(first.y + first.height)
-    // The plan under the name, on its left edge (K502).
-    const title = (await row(page, 'Push-ups').getByTestId('today-name').boundingBox())!
-    const plan = (await row(page, 'Push-ups').getByTestId('today-detail').first().boundingBox())!
+    // Planned for today, the plans are beside the names and start on one line (K508).
+    const at = async (item: string, part: 'today-name' | 'today-detail') =>
+      (await row(page, item).getByTestId(part).first().boundingBox())!
+    for (const item of ['Push-ups', 'Back extensions']) {
+      const title = await at(item, 'today-name')
+      const plan = await at(item, 'today-detail')
+      expect(plan.x).toBeGreaterThan(title.x + title.width)
+      expect(Math.abs(plan.y + plan.height / 2 - title.y - title.height / 2)).toBeLessThan(3)
+      expect(plan.x).toBeCloseTo((await at('Push-ups', 'today-detail')).x, 0)
+    }
+    // A name's link ends with its words, so a press in the space after a short one opens nothing.
+    const short = await at('Push-ups', 'today-name')
+    const words = await row(page, 'Push-ups')
+      .getByTestId('today-name')
+      .evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return range.getBoundingClientRect().width
+      })
+    expect(short.width).toBeLessThan(words + 2)
+    // Any day this week, a plan is under its name, on its left edge.
+    const title = await at('Cycling', 'today-name')
+    const plan = await at('Cycling', 'today-detail')
     expect(plan.y).toBeGreaterThanOrEqual(title.y + title.height - 1)
     expect(Math.abs(plan.x - title.x)).toBeLessThan(1)
     // No wider than its longest row, past the least a tile is.
@@ -210,7 +243,11 @@ test.describe('a laptop, 1280×800', () => {
       .evaluateAll((tiles) =>
         tiles.map((tile) => {
           const { right, width } = tile.getBoundingClientRect()
-          const words = [...tile.querySelectorAll('[data-testid="today-row"] > span *')]
+          const words = [
+            ...tile.querySelectorAll(
+              '[data-testid="today-name"], [data-testid="today-detail"], [data-testid="today-missed"]',
+            ),
+          ]
           const end = Math.max(...words.map((w) => w.getBoundingClientRect().right))
           return { spare: right - end, width }
         }),
@@ -234,6 +271,87 @@ test.describe('a laptop, 1280×800', () => {
     await page.reload()
     await settle(page)
     expect((await layout(page)).lists[1]!.width).toBeCloseTo(half.lists[1]!.width, 0)
+  })
+
+  test('Labs › Columns of Today: two columns, read down then across, where they fit (K509)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 2000, height: 874 })
+    const s = await openApp(page, {
+      today: true,
+      seed: (state) => {
+        withWidth(50)(state)
+        sixPlanned(state)
+      },
+    })
+    const names = () => planned(page).getByTestId('today-name').allTextContents()
+    const order = await names()
+    expect(order).toHaveLength(6)
+    /** Each row's mark, in the order Tab takes them. */
+    const marks = () =>
+      planned(page)
+        .locator('[data-slot="day-mark-button"]')
+        .evaluateAll((all) =>
+          all.map((m) => {
+            const { left, top, height } = m.getBoundingClientRect()
+            return { left: Math.round(left), top: Math.round(top), height }
+          }),
+        )
+    const columns = async () => new Set((await marks()).map((m) => m.left)).size
+    const one = (await layout(page)).planned[0]!
+    expect(await columns()).toBe(1)
+    await page.goto('/#/settings/labs')
+    await page.getByTestId('today-columns-control').getByRole('button', { name: 'Two' }).click()
+    await expect.poll(() => s.settings).toMatchObject({ todayColumns: 2 })
+    await leaveSettings(page)
+    await settle(page)
+    const two = await layout(page)
+    expectHugged(two)
+    expect(two.planned[0]!.width).toBeGreaterThan(one.width * 1.5)
+    expect(two.planned[0]!.bottom - two.planned[0]!.top).toBeLessThan((one.bottom - one.top) * 0.7)
+    // Three rows, side by side, in the order they were in.
+    const at = await marks()
+    expect(at.slice(3).map((m) => m.top)).toEqual(at.slice(0, 3).map((m) => m.top))
+    expect(at[1]!.top).toBeGreaterThan(at[0]!.top)
+    expect(at[3]!.left).toBeGreaterThan(at[0]!.left)
+    expect(await names()).toEqual(order)
+    for (const m of at) expect(m.height).toBeGreaterThanOrEqual(43.9)
+    await expectNoSidewaysScroll(page)
+    // A reload keeps the pick. A window too narrow for two has one, and two come back with the room.
+    await page.reload()
+    await settle(page)
+    expect(await columns()).toBe(2)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await settle(page)
+    expect(await columns()).toBe(1)
+    expectHugged(await layout(page))
+    await page.setViewportSize({ width: 390, height: 844 })
+    await settle(page)
+    expect(await columns()).toBe(1)
+    await expectNoSidewaysScroll(page)
+    await page.setViewportSize({ width: 2000, height: 874 })
+    await settle(page)
+    expect(await columns()).toBe(2)
+    await expectNoAxeViolations(page)
+  })
+
+  test('six planned and three for any day fit a big window at 90%, with no scrolling (K508)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 2576, height: 1303 })
+    await openApp(page, {
+      today: true,
+      seed: (s) => {
+        sixPlanned(s)
+        s.trackers = s.trackers.filter((t) => t.id !== 'diet')
+        const { plans } = s.cardio as { plans: Record<string, { id: string }[]> }
+        plans[MONDAY]!.push({ ...plans[MONDAY]![0]!, id: 'x7' })
+        s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, uiSize: 90 }
+      },
+    })
+    await expect(planned(page).getByTestId('today-row')).toHaveCount(6)
+    await expect(anyDay(page).getByTestId('today-row')).toHaveCount(3)
+    expect((await layout(page)).block.bottom).toBeLessThan(1303)
   })
 
   for (const width of [50, 75, 100] as const) {
@@ -373,7 +491,6 @@ test.describe('a laptop, 1280×800', () => {
   test('nothing planned says so, over what can be done any day', async ({ page }) => {
     await openApp(page, { today: true })
     await expect(planned(page)).toContainText('Nothing planned for today.')
-    await expect(today(page).getByTestId('today-count')).toHaveCount(0)
     await expect(anyDay(page).getByTestId('today-row').first()).toBeVisible()
   })
 
@@ -529,7 +646,8 @@ test.describe('a laptop, 1280×800', () => {
     page,
   }) => {
     test.slow()
-    await openApp(page, { today: true, seed: planToday })
+    await page.setViewportSize({ width: 1280, height: 600 })
+    await openApp(page, { today: true, seed: sixPlanned })
     const count = await today(page).getByTestId('today-row').count()
     // Taller than the window, so the page scrolls to follow.
     const tall = await today(page).evaluate((el) => el.getBoundingClientRect().height > innerHeight)

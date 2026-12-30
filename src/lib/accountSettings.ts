@@ -125,6 +125,21 @@ export function isTodayWidth(v: unknown): v is TodayWidth {
 export const DEFAULT_TODAY_WIDTH: TodayWidth = 75
 
 /**
+ * How many columns the tile of what is planned for today has (Settings › Labs, Columns of Today,
+ * K509). Folded it has one. Saved with the account; the API's TodayColumns.
+ */
+export const TODAY_COLUMNS = [1, 2] as const
+
+export type TodayColumns = (typeof TODAY_COLUMNS)[number]
+
+export function isTodayColumns(v: unknown): v is TodayColumns {
+  return (TODAY_COLUMNS as readonly unknown[]).includes(v)
+}
+
+/** Until the account's pick is known, as for one never set. */
+export const DEFAULT_TODAY_COLUMNS: TodayColumns = 1
+
+/**
  * Today's highlight (Settings › Labs, K363; named Today's border at first, K352, hence the key):
  * None, or today's day name filled in one of five colours, Orange first. Saved with the account;
  * the API's TODAY_BORDERS.
@@ -321,6 +336,11 @@ export type PortableSettings = Pick<
    */
   todayWidth?: TodayWidth
   /**
+   * Settings › Labs › Columns of Today (K509), left out while unknown, which the app reads as
+   * DEFAULT_TODAY_COLUMNS.
+   */
+  todayColumns?: TodayColumns
+  /**
    * Names under the icons (Labs, K336), saved with the account: whether the bar's and the week
    * band's icons show their names under them. Left out where it isn't known (a cache, file or tab
    * from before it): it then reads as off, icons only, and a body without it keeps the account's.
@@ -406,6 +426,7 @@ export const PICKS: {
   sectionLook: { takes: isSectionLook, shown: DEFAULT_SECTION_LOOK },
   groupLayout: { takes: isGroupLayout, shown: DEFAULT_GROUP_LAYOUT },
   todayWidth: { takes: isTodayWidth, shown: DEFAULT_TODAY_WIDTH },
+  todayColumns: { takes: isTodayColumns, shown: DEFAULT_TODAY_COLUMNS },
   iconNames: { takes: isBoolean, shown: false },
   todayBorder: { takes: isTodayBorder, shown: DEFAULT_TODAY_BORDER },
   recommendedColour: { takes: isRecommendedColour, shown: DEFAULT_RECOMMENDED_COLOUR },

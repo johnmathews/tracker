@@ -51,6 +51,8 @@ export type Settings = {
   wheelClicks?: number
   /** Settings › Labs › Width of Today (K440); left out while unpicked (75). */
   todayWidth?: 50 | 75 | 100
+  /** Settings › Labs › Columns of Today (K509); left out while unpicked (one). */
+  todayColumns?: 1 | 2
 }
 
 /** The account's settings with Names under the icons on (K336), for `openApp`'s `seed`. */

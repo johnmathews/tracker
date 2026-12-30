@@ -1,0 +1,59 @@
+.fit { position: relative; width: 100%; overflow: hidden; }
+.win { position: absolute; top: 0; left: 0; transform-origin: 0 0; box-sizing: border-box; overflow: hidden auto; scrollbar-width: none; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+.win * { box-sizing: border-box; }
+.win ul { list-style: none; margin: 0; padding: 0; }
+.win h3, .win h4, .win p { margin: 0; }
+.win :focus-visible, .win:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.band { position: sticky; top: 0; z-index: 2; display: grid; justify-items: center; gap: 14px; padding: 20px 0 18px; background: var(--canvas); }
+.menu { position: absolute; left: 22px; top: 30px; display: grid; gap: 7px; }
+.menu i { width: 22px; height: 1.5px; background: var(--ink-secondary); }
+.win h3 { font: 600 38px/46px var(--font-serif); }
+.dots { display: flex; gap: 18px; }
+.dots i { width: 10px; height: 10px; border: 1.5px solid var(--ink); border-radius: 50%; }
+.dots .on { background: var(--ink); }
+.lists { padding: 16px 24px 32px; }
+.list { margin: 0 auto; }
+.list + .list { margin-top: var(--candidate-list-gap, 32px); }
+.k-now .list + .list { margin-top: 48px; }
+.k-now .lists { padding-top: 32px; }
+.win .ch { padding-bottom: 12px; font-size: 18px; line-height: 24px; color: var(--ink-secondary); white-space: nowrap; }
+.win .ch strong { margin-left: 20px; color: var(--ink); font-weight: 600; }
+.tiles { position: relative; }
+.laptop .tg { position: absolute; width: max-content; min-width: 340px; }
+.tg { padding: 20px 20px 4px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.win h4 { width: fit-content; margin-bottom: 4px; border-bottom: 3px solid transparent; font: 600 26px/34px var(--font-serif); }
+.tg li { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; column-gap: 14px; min-height: 74px; border-bottom: 1px solid var(--line); }
+.tg li:last-child { border-bottom: 0; }
+.tg b { font-size: 24px; line-height: 29px; font-weight: 600; align-self: end; }
+.say { grid-column: 2; align-self: start; display: flex; flex-wrap: wrap; column-gap: 14px; font-size: 17px; line-height: 23px; color: var(--ink-secondary); white-space: nowrap; }
+.win .mk { grid-row: 1 / span 2; display: grid; place-items: center; width: 62px; height: 62px; padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; cursor: pointer; touch-action: manipulation; }
+.mk svg { width: 58px; height: 58px; overflow: visible; }
+.mk .bx { fill: none; stroke: var(--control-border); stroke-width: 1.75; }
+.mk .rec { stroke: var(--recommended-violet); }
+.mk .on, .mk:hover .bx { stroke: var(--control-border); }
+.mk .full { fill: var(--pen); }
+.mk .part { fill: var(--pen-partial); }
+.mk text { font: 700 11px var(--font-serif); fill: var(--canvas); text-anchor: middle; }
+
+/* All three: the plan beside the name in the planned tile, every plan starting on one line. */
+.laptop:not(.k-now) .l0 ul { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: 14px; align-content: start; }
+.laptop:not(.k-now) .l0 li { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.laptop:not(.k-now) .l0 .mk { grid-row: 1; }
+.laptop:not(.k-now) .l0 b { align-self: center; }
+.laptop:not(.k-now) .l0 .say { grid-column: 3; align-self: center; padding-left: 14px; }
+/* A and B: two columns, read down one and then the other. */
+.laptop.k-A .l0 .cols, .laptop.k-B .l0 .cols { display: grid; grid-template-columns: auto auto; column-gap: var(--candidate-column-gap, 48px); }
+/* B and C: shorter rows, with a 44px mark. */
+.k-C.laptop li, .k-B.laptop li { min-height: var(--candidate-row, 56px); }
+.k-C.laptop .mk, .k-B.laptop .mk { width: 46px; height: 46px; }
+.k-C.laptop .mk svg, .k-B.laptop .mk svg { width: 44px; height: 44px; }
+.k-C.laptop .tg li, .k-B.laptop .tg li { grid-template-columns: 46px minmax(0, 1fr); }
+.k-C.laptop .l0 .tg li, .k-B.laptop .l0 .tg li { grid-template-columns: subgrid; }
+
+.phone .lists { padding: 12px 16px 32px; }
+.phone .tiles { display: grid; gap: 12px; }
+.phone .tg { padding: 12px 14px 2px; }
+.phone .tg li { grid-template-columns: 44px minmax(0, 1fr); min-height: 72px; padding: 6px 0; }
+.phone .mk { width: 44px; height: 44px; }
+.phone .mk svg { width: 43px; height: 43px; }
+.phone .tg b { font-size: 20px; line-height: 26px; }

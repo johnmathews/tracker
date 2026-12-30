@@ -105,22 +105,17 @@ describe('the Today screen (K432, K433)', () => {
     history.replaceState(null, '', location.pathname)
   })
 
-  it('reads the goal and the sets as the week’s day values have them today', async () => {
+  it('reads the goal as the week’s day values have it today', async () => {
     const state = ungrouped()
     const items = state.sections.exercise.plans[WEEK]!
     // Squats' target went from 1 to 5 on Friday, so the week's goal is 3: 19 over 7, rounded up.
-    // Push-ups have two sets today, both done, and four from tomorrow.
     Object.assign(items[1]!, { target: 5 })
-    Object.assign(items[0]!, { sets: 4 })
     const before = { sq: { target: 1 } }
     state.sections.exercise.days = {
-      [WEEK]: { 0: before, 1: before, 2: before, 3: before, 4: { pu: { sets: 2 } } },
+      [WEEK]: { 0: before, 1: before, 2: before, 3: before },
     }
-    state.sections.exercise.log[WEEK]!.pu = [_, _, _, _, 'great', _, _]
-    state.sections.exercise.counts = { [WEEK]: { pu: [0, 0, 0, 0, 2, 0, 0] } }
     await mountApp({ pu: ['fri'] }, state)
     expect(rows('today-any-day')).toContain('Strength: Squats, 15 reps a set')
-    expect(byId('today-planned').get('h3').text()).toBe('Planned for Fri 23 Oct Done')
   })
 
   it('says the plan as it stands today, in a week that changed on a day (K502)', async () => {
@@ -146,7 +141,11 @@ describe('the Today screen (K432, K433)', () => {
     await mountApp()
     expect(screens()).toEqual([TODAY_SCREEN, 'exercise', 'cardio', 'diet'])
     expect(byId('band-name').text()).toBe('Today')
-    expect(byId('today-planned').get('h3').text()).toBe('Planned for Fri 23 Oct One to do')
+    // Its heading is for a screen reader alone, with no date and no count (K508).
+    const heading = byId('today-planned').get('h3')
+    expect(heading.text()).toBe('Planned for today')
+    expect(heading.classes()).toContain('sr-only')
+    expect(byId('today-any-day').get('h3').classes()).not.toContain('sr-only')
     expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
     expect(rows('today-any-day')).toEqual([
       'Strength: Squats, 15 reps a set',
@@ -159,11 +158,8 @@ describe('the Today screen (K432, K433)', () => {
     const today = byId('today-screen')
     await mark(today, 'Push-ups').trigger('click')
     expect(mark(byId('exercise-grid'), 'Push-ups').attributes('aria-label')).toContain('1 of 2')
-    // One set of two is not done yet.
-    expect(byId('today-count').text()).toBe('One to do')
     await mark(byId('exercise-grid'), 'Push-ups').trigger('click')
     expect(mark(today, 'Push-ups').attributes('aria-label')).toContain('2 of 2')
-    expect(byId('today-count').text()).toBe('Done')
     // The row stays, and says the same: no count of the week (K502).
     expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
     await mark(today, 'Push-ups').trigger('keydown', { key: 'Delete' })
@@ -192,7 +188,6 @@ describe('the Today screen (K432, K433)', () => {
   it('says nothing is planned, and leaves out an empty Any day', async () => {
     await mountApp({ pu: ['sat', 'sun'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
-    expect(has('today-count')).toBe(false)
     expect(has('today-any-day')).toBe(false)
   })
 
@@ -318,6 +313,35 @@ describe('the Today screen (K432, K433)', () => {
     expect(currentTracker.value).toBe('cardio')
   })
 
+  it('asks for two columns with four planned or more, once Labs has them (K509)', async () => {
+    const state = ungrouped()
+    const plan = state.sections.exercise.plans[WEEK]!
+    for (const id of ['ab', 'cd', 'ef']) plan.push({ id, name: id, reps: 8, target: 3 })
+    await mountApp({ pu: ['fri'], ab: ['fri'], cd: ['fri'], ef: ['fri'], sq: ['fri'] }, state)
+    const tile = () => byId('today-planned').get('[data-testid="today-tile"]')
+    const places = () =>
+      tile()
+        .findAll('[data-testid="today-row"]')
+        .map((row) => (row.element as HTMLElement).style.getPropertyValue('--row'))
+    expect(tile().attributes('data-two')).toBeUndefined()
+    expect(places()).toEqual(['', '', '', '', ''])
+    usePlannerStore().setTodayColumns(2)
+    await flushPromises()
+    // Down the first column, then the second, in one list.
+    expect(tile().attributes('data-two')).toBe('')
+    expect(places()).toEqual(['1', '2', '3', '1', '2'])
+    expect(tile().findAll('ul')).toHaveLength(1)
+    // Any day's tiles keep one.
+    for (const other of byId('today-any-day').findAll('[data-testid="today-tile"]'))
+      expect(other.attributes('data-two')).toBeUndefined()
+    // Three are short as they are.
+    for (const id of ['ab', 'cd'])
+      useDetailsStore().adoptItem('exercise', id, WEEK, { recommendedDays: ['mon'] })
+    await flushPromises()
+    expect(rows('today-planned')).toHaveLength(3)
+    expect(tile().attributes('data-two')).toBeUndefined()
+  })
+
   it('names its headings in order, and a tracker’s name is a button to its screen', async () => {
     await mountApp()
     const today = byId('today-screen')
@@ -337,7 +361,6 @@ describe('the Today screen (K432, K433)', () => {
     vi.setSystemTime(new Date(2026, 9, 24, 0, 1))
     usePlannerStore().refreshNow()
     await flushPromises()
-    expect(byId('today-planned').get('h3').text()).toBe('Planned for Sat 24 Oct One to do')
     expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
   })
 })

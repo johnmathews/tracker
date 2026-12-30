@@ -250,7 +250,9 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan
   over any day, with a tile for each tracker, each as wide as its longest row, in a centred block (K439).
   At 2000, 1280 and 1024px wide the block keeps within 50%, 75% or 100% of the page and cuts nothing
-  off. Labs › Width of Today changes it, and a reload keeps the pick (K440). A tile that no longer fits
+  off. Labs › Width of Today changes it, and a reload keeps the pick (K440). Planned for today, each plan is beside its
+  name, and six planned over three for any day fit a 2576 × 1303 window at 90% (K508). Labs › Columns of Today gives
+  the six two columns, read down and then across, one in a window too narrow for two, and a reload keeps it (K509). A tile that no longer fits
   beside another in a narrower window goes under it. At 2304 × 1145 a tile stands under a shorter one, 20u
   from the others, in the trackers' order for Tab, and closing Edit plan on a tracker goes there at once, with
   the tiles in place (K501). A mark made here shows in the tracker and one made
@@ -1272,7 +1274,7 @@ listed in [api.md](api.md) §10):
   is first, at 100%; each press shows at once and the page resizes 600ms after the last, in one write;
   closing Settings applies a press still waiting, unless the account has changed. Labs' Scrolling
   (K500) has Sensitive chosen, saves a pick as the wheel's clicks, and shows an older count as the nearer choice. Labs' Width of Today
-  (K440) has 75% chosen, with its hint, and sends nothing until a press; a pick is saved. Then Export and Import with Ask's history (the server's conversations in the file, none
+  (K440) has 75% chosen, with its hint, and sends nothing until a press; a pick is saved. So does Columns of Today (K509), with One. Then Export and Import with Ask's history (the server's conversations in the file, none
   or offline, goals or limits that fill empty ones, conversations already here left out of the
   count).
 - `src/components/__tests__/Profile.spec.ts`: the Profile page at `#/profile` (K106): its sections,
@@ -1458,8 +1460,9 @@ listed in [api.md](api.md) §10):
   the eye (K285); Escape taking focus out of the floating bar, and the four arrows between the
   three screens, named for where they go and each sprinting to its screen (K42, K90).
 - `src/components/__tests__/TodayScreen.spec.ts`: the Today screen in the mounted app (K432, K433):
-  first of the screens, its two lists by tracker with how each week stands, a mark made here showing
-  in the tracker and the other way round, the count, the same names as the tracker's marks, the
+  first of the screens, its two lists by tracker with each plan in words, Planned's heading for a screen
+  reader alone (K508), two columns asked for from four planned (K509), a mark made here showing
+  in the tracker and the other way round, the same names as the tracker's marks, the
   lists the same with no recommended colour, nothing planned, days too few for the goal (K478), a rest day, midnight; gone in another
   week, in Edit plan and with no tracker; the messages moving with it; no tracker's group, A or D,
   and E opening the first tracker; H from another week and Edit plan; and the way back named Today

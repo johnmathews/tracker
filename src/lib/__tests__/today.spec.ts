@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { doneToday, missedText, plannedText, todayStanding } from '@/lib/today'
+import { missedText, todayStanding } from '@/lib/today'
 import type { TodayActivity } from '@/lib/today'
 import { WEEKDAYS, type Mark, type Weekday } from '@/lib/storage'
-import type { Item } from '@/lib/trackerTypes'
 
 const _ = null
 const item = { id: 'pu', name: 'Push-ups', target: 2 }
@@ -151,48 +150,7 @@ describe('todayStanding (K433)', () => {
   })
 })
 
-describe('doneToday (K433)', () => {
-  const sets = { ...item, sets: 2, reps: 12 } as Item
-  it('needs every set of a counted activity', () => {
-    expect(doneToday('strength', sets, null, 0)).toBe(false)
-    expect(doneToday('strength', sets, 'partial-solid', 1)).toBe(false)
-    expect(doneToday('strength', sets, 'great-solid', 2)).toBe(true)
-    expect(doneToday('mobility', sets, 'great-solid', 3)).toBe(true)
-  })
-
-  it('takes a counted activity’s mark from before its sets were counted as it reads', () => {
-    expect(doneToday('strength', sets, 'great', 0)).toBe(true)
-    expect(doneToday('strength', sets, 'missed', 0)).toBe(false)
-  })
-
-  it('needs a food’s or a habit’s great day', () => {
-    const cups = { ...item, measure: 'count', perDay: 5 } as unknown as Item
-    expect(doneToday('food', cups, 'partial-solid', 3)).toBe(false)
-    expect(doneToday('food', cups, 'great-solid', 5)).toBe(true)
-    expect(doneToday('habit', item as Item, 'missed-solid', 0)).toBe(false)
-    expect(doneToday('habit', item as Item, 'great-solid', 0)).toBe(true)
-  })
-
-  it('takes any mark on the rest: cardio, no sets, and a run’s days of recovery', () => {
-    expect(doneToday('cardio', item as Item, 'missed', 0)).toBe(true)
-    expect(doneToday('strength', item as Item, 'partial', 0)).toBe(true)
-    const run = { ...item, measure: 'run' } as unknown as Item
-    expect(doneToday('strength', run, 'great-solid', 1)).toBe(true)
-    expect(doneToday('strength', undefined, 'great', 0)).toBe(true)
-  })
-})
-
 describe('the words (K432, voice)', () => {
-  it('says how many are planned and done, small numbers as words', () => {
-    expect(plannedText(0, 0)).toBe('')
-    expect(plannedText(0, 1)).toBe('One to do')
-    expect(plannedText(0, 4)).toBe('Four to do')
-    expect(plannedText(2, 4)).toBe('Two of four done')
-    expect(plannedText(4, 4)).toBe('All four done')
-    expect(plannedText(1, 1)).toBe('Done')
-    expect(plannedText(11, 12)).toBe('11 of 12 done')
-  })
-
   it('names a recommended day that went by, and says nothing without one', () => {
     expect(missedText({ list: 'any', passed: 'mon' })).toBe('Planned for Mon')
     expect(missedText({ list: 'planned', passed: null })).toBe('')

@@ -8,12 +8,14 @@ import {
   SCROLLING_CLICKS,
   scrollingOf,
   GROUP_LAYOUTS,
+  TODAY_COLUMNS,
   TODAY_WIDTHS,
   SECTION_LOOKS,
   TEXT_SIZE_STEP,
   RECOMMENDED_COLOURS,
   TODAY_BORDERS,
   isGroupLayout,
+  isTodayColumns,
   isTodayWidth,
   isSectionLook,
   isRecommendedColour,
@@ -21,6 +23,7 @@ import {
   type Scrolling,
   type GroupLayout,
   type SectionLook,
+  type TodayColumns,
   type RecommendedColour,
   type TodayBorder,
 } from '@/lib/accountSettings'
@@ -78,6 +81,22 @@ const todayWidth = computed({
   set: (value: string) => {
     const width = Number(value)
     if (isTodayWidth(width)) store.setTodayWidth(width)
+  },
+})
+/**
+ * Labs › Columns of Today (K509): how many columns the tile of what is planned for today has. Saved
+ * with the account and synced like the section look.
+ */
+const TODAY_COLUMNS_NAMES: Record<TodayColumns, string> = { 1: 'One', 2: 'Two' }
+const TODAY_COLUMNS_OPTIONS = TODAY_COLUMNS.map((n) => ({
+  value: String(n),
+  label: TODAY_COLUMNS_NAMES[n],
+}))
+const todayColumns = computed({
+  get: () => String(store.todayColumns),
+  set: (value: string) => {
+    const columns = Number(value)
+    if (isTodayColumns(columns)) store.setTodayColumns(columns)
   },
 })
 /**
@@ -268,6 +287,20 @@ const scrolling = computed({
         data-testid="today-width-hint"
       >
         The most of the page its tiles take. All of it on an upright phone.
+      </p>
+    </div>
+    <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">
+      <SegmentedControl
+        v-model="todayColumns"
+        label="Columns of Today"
+        :options="TODAY_COLUMNS_OPTIONS"
+        data-testid="today-columns-control"
+      />
+      <p
+        class="caption max-w-[60ch] text-(length:--set-caption) leading-[1.35] text-ink-secondary"
+        data-testid="today-columns-hint"
+      >
+        Two puts four or more planned activities side by side, where there is room.
       </p>
     </div>
     <div class="flex min-w-0 flex-col items-start gap-[calc(var(--u)*6)]">

@@ -325,9 +325,9 @@
   ],
   "lastChange": {
     "by": "John Mathews",
-    "at": "2026-12-30T15:36:49Z",
+    "at": "2026-12-30T17:02:02Z",
     "via": "Claude Code",
-    "note": "K502 to K507: Today says the plan in words and centres each list (TodayScreen), a programme's activity has the page every other activity has, with its charts at the end (ItemPage, ProgrammeChart, WorkChart, ChangeSheet)."
+    "note": "K508 and K509: Today has no heading over what is planned, each plan is beside its name, and rows are shorter (TodayScreen). Labs has Columns of Today (SettingsPage). ItemPage says what a run with an end set shows."
   },
   "layout": "files",
   "libraries": [],

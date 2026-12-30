@@ -1,18 +1,15 @@
 import type { PlanDays } from '@/lib/plans'
-import { WEEKDAYS, markKind, type Mark, type Weekday } from '@/lib/storage'
+import { WEEKDAYS, type Weekday } from '@/lib/storage'
 import { DAY_NAMES } from '@/lib/dates'
 import {
-  countedSets,
   goalMet,
-  isRecovery,
   recommendedLeft,
   totalFor,
   weekGoal,
   type Tracked,
   type WeekLog,
 } from '@/lib/tracker'
-import { TRACKER_TYPES, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
-import { numberWord } from '@/lib/words'
+import type { TrackerTypeId } from '@/lib/trackerTypes'
 
 /** An activity in today's week, as the Today screen's lists read it (K433). */
 export type TodayActivity = {
@@ -66,32 +63,6 @@ export function todayStanding(a: TodayActivity): TodayStanding | null {
   if (later >= goal - before) return null
   const missed = gone.filter((day) => (week[item.id]?.[WEEKDAYS.indexOf(day)] ?? null) === null)
   return { list: 'any', passed: missed.at(-1) ?? null }
-}
-
-/**
- * Whether today is done (K433): every set of a counted activity, a food's or a habit's great day,
- * or any mark on the rest, a run's days of recovery among them. `item` is the activity as it stands
- * today, whose sets the count reads against.
- */
-export function doneToday(
-  kind: TrackerTypeId,
-  item: Item | undefined,
-  mark: Mark | null,
-  count: number,
-): boolean {
-  if (mark === null) return false
-  if (TRACKER_TYPES[kind].greatOnly) return markKind(mark) === 'great'
-  const sets = isRecovery(kind, item) ? 0 : countedSets(kind, item)
-  // A day marked before its sets were counted (K198) has a mark and no count.
-  return count > 0 && sets > 0 ? count >= sets : !sets || markKind(mark) === 'great'
-}
-
-/** The Planned heading's end: "Four to do", "Two of four done", "All four done"; "" for none. */
-export function plannedText(done: number, planned: number): string {
-  if (!planned) return ''
-  if (!done) return `${numberWord(planned, true)} to do`
-  if (done < planned) return `${numberWord(done, true)} of ${numberWord(planned)} done`
-  return planned === 1 ? 'Done' : `All ${numberWord(planned)} done`
 }
 
 /** The day a row in Any day was planned for, once it went by: "Planned for Mon"; "" for none. */

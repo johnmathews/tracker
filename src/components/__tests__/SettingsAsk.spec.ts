@@ -388,6 +388,7 @@ describe('Labs in Settings', () => {
     expect(page.findAll('[data-slot="segmented-control-label"]').map((l) => l.text())).toEqual([
       'Scrolling',
       'Width of Today',
+      'Columns of Today',
       'Activity sections',
       'Activity group',
     ])
@@ -777,6 +778,35 @@ describe('Width of Today in Labs (K440)', () => {
     await button('100%').trigger('click')
     await settle()
     expect(api.accounts.get(USER)!.settings).toMatchObject({ todayWidth: 100 })
+  })
+})
+
+describe('Columns of Today in Labs (K509)', () => {
+  const button = (name: string) =>
+    doc()
+      .get('[data-testid="today-columns-control"]')
+      .findAll('button')
+      .find((b) => b.text() === name)!
+  const picked = () => ['One', 'Two'].filter((n) => button(n).attributes('aria-pressed') === 'true')
+
+  it('has One chosen, with its hint, and sends nothing until a press', async () => {
+    await openSettings({ tab: 'labs' })
+    expect(picked()).toEqual(['One'])
+    expect(doc().get('[data-testid="today-columns-hint"]').text()).toBe(
+      'Two puts four or more planned activities side by side, where there is room.',
+    )
+    expect(puts()).toEqual([])
+  })
+
+  it('saves a pick with the account, and back again', async () => {
+    await openSettings({ tab: 'labs' })
+    await button('Two').trigger('click')
+    await settle()
+    expect(picked()).toEqual(['Two'])
+    expect(puts().at(-1)).toMatchObject({ todayColumns: 2 })
+    await button('One').trigger('click')
+    await settle()
+    expect(api.accounts.get(USER)!.settings).toMatchObject({ todayColumns: 1 })
   })
 })
 

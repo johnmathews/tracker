@@ -710,6 +710,13 @@ MIGRATIONS = [
     """
     ALTER TABLE programme_runs ADD COLUMN summary_json TEXT;
     """,
+    # How many columns the Today screen's planned tile has, saved with the account (the Labs tab,
+    # K509): 1 or 2. NULL is not set, as every account already here reads: the app uses one. No
+    # CHECK, as `today_width` (step 39). It only adds a column, so older code reads the table
+    # unchanged.
+    """
+    ALTER TABLE settings ADD COLUMN today_columns INTEGER;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

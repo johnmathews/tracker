@@ -416,6 +416,19 @@ describe('planner store', () => {
     expect([s.todayWidth, s.todayWidthKnown]).toEqual([75, false])
   })
 
+  it('has one column on Today until the account’s pick is known, and sends only a known one (K509)', () => {
+    const s = usePlannerStore()
+    expect([s.todayColumns, s.todayColumnsKnown]).toEqual([1, false])
+    expect('todayColumns' in s.portableSettings()).toBe(false)
+    s.setTodayColumns(2)
+    expect(s.savedSettings()).toMatchObject({ todayColumns: 2 })
+    // Settings without it (an older cache or tab) keep the pick; signing out forgets it.
+    s.adopt({ accent: '#30d158', goals: '', limits: '' })
+    expect(s.todayColumns).toBe(2)
+    s.clear()
+    expect([s.todayColumns, s.todayColumnsKnown]).toEqual([1, false])
+  })
+
   it('has two wheel clicks until the account’s are known, sends only known ones, and takes none out of range (K420, K436)', () => {
     const s = usePlannerStore()
     expect([s.wheelClicks, s.wheelClicksKnown]).toEqual([2, false])

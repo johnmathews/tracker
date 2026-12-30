@@ -35,8 +35,10 @@ import {
   MAX_LIMITS,
   TODAY_BORDERS,
   DEFAULT_RECOMMENDED_COLOUR,
+  DEFAULT_TODAY_COLUMNS,
   DEFAULT_TODAY_WIDTH,
   RECOMMENDED_COLOURS,
+  TODAY_COLUMNS,
   TODAY_WIDTHS,
   DEFAULT_NAME_SIZE,
   DEFAULT_WHEEL_CLICKS,
@@ -497,6 +499,20 @@ describe('normalisePortableSettings, the header experiment (K350, K352, K363, K3
     }
     for (const other of [undefined, null, 'green', 'Orange', 'pale red', '', 1, true, [], {}]) {
       expect(normalisePortableSettings({ ...base, todayBorder: other })).toEqual(base)
+    }
+  })
+
+  it('keeps todayColumns only as 1 or 2, one by default (K509)', () => {
+    expect(TODAY_COLUMNS).toEqual([1, 2])
+    expect(DEFAULT_TODAY_COLUMNS).toBe(1)
+    for (const columns of TODAY_COLUMNS) {
+      expect(normalisePortableSettings({ ...base, todayColumns: columns })).toEqual({
+        ...base,
+        todayColumns: columns,
+      })
+    }
+    for (const other of [undefined, null, 0, 3, 1.5, '2', true, [], {}]) {
+      expect(normalisePortableSettings({ ...base, todayColumns: other })).toEqual(base)
     }
   })
 
