@@ -2342,6 +2342,10 @@ Vue runs the watcher after a reply can already have landed. Without that, an edi
 tick as the reply would be overwritten before it was ever queued. A refresh therefore never undoes
 an edit that has not reached the server.
 
+Most reads bring the answer already on show. `shown` holds that answer as text until anything here
+changes: an edit, a reply to a write, or another tab's copy. A read with the same text changes
+nothing, so the page isn't redrawn.
+
 `stateFromApi` reads each tracker's day values from its section's `days`, each week against its
 own plan; an API from before day values sends none, which reads as none. It reads each tracker's
 details from `detailsByWeek` and their revisions from
@@ -2525,7 +2529,8 @@ so a full account still seals and takes marks (P1).
 
 **Status.** A run reads as `upcoming` before its start, `running`, `paused` while the whole
 programme is paused, or `ended` (K157). `programme_runs.status` stores it as at the last write or
-seal, so a read can tell whether it has a status to store.
+seal, so a read can tell whether it has a status to store. An ended run is replayed once for the state:
+`programme_runs.summary_json` keeps its summary until the run changes ([api.md](api.md) §2).
 
 **Stored runs always load.** A run's document was checked against each week's limits when it
 started, so loading it again skips that check (`check_ranges=False`). A run that still fails to

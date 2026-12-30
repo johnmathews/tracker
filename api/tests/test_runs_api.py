@@ -18,6 +18,7 @@ from decimal import Decimal
 from itertools import islice
 from types import SimpleNamespace
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.routing import APIRoute
@@ -795,6 +796,115 @@ def test_the_state_says_since_when_and_why_a_run_is_paused(
         None,
         "2026-11-04",
     )
+
+
+def replays(monkeypatch: pytest.MonkeyPatch) -> list[date]:
+    """The start of each run replayed from here on."""
+    seen: list[date] = []
+    real = programme_replay.replay
+
+    def replay(run: Any, *args: Any, **kwargs: Any) -> Any:
+        seen.append(run.start)
+        return real(run, *args, **kwargs)
+
+    monkeypatch.setattr(data, "replay", replay)
+    return seen
+
+
+def on_day(clock: Clock, day: str) -> data.When:
+    """The day as the state reads it, weeks past the end of a sign-in."""
+    go_to(clock, day)
+    return data.When(clock.now, ZoneInfo("Europe/Amsterdam"))
+
+
+def summary_on(config: Config, tracker: str, when: data.When) -> dict[str, Any]:
+    conn = connect(config.db_path)
+    try:
+        uid = conn.execute("SELECT user_id FROM trackers WHERE id = ?", (tracker,)).fetchone()[0]
+        summary: dict[str, Any] = data.state(conn, uid, when)["runs"][tracker]
+        return summary
+    finally:
+        conn.close()
+
+
+def test_the_state_replays_a_finished_run_once(
+    client: TestClient, config: Config, clock: Clock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A finished run reads the same every day, so its summary is kept, and each read of the state
+    replays only the runs still going. Its days are all sealed first."""
+    old = started(client, config, on=TODAY)["tracker"]["id"]
+    programme_id = client.get("/api/programmes").json()["programmes"][0]["id"]
+    assert start(client, programme_id, start="2026-12-14").status_code == 201
+    seen = replays(monkeypatch)
+    first = summary_on(config, old, on_day(clock, "2026-12-20"))
+    assert (first["status"], first["week"], first["end"]) == ("ended", None, "2026-12-13")
+    assert date(2026, 10, 23) in seen
+    days = "SELECT max(date) FROM programme_days WHERE tracker_id = ?"
+    assert rows(config, days, old) == [("2026-12-13",)]
+    seen.clear()
+    assert summary_on(config, old, on_day(clock, "2026-12-20")) == first
+    assert summary_on(config, old, on_day(clock, "2026-12-21")) == first
+    assert set(seen) == {date(2026, 12, 14)}
+
+
+def test_a_finished_runs_summary_follows_a_change_to_it(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    tracker = started(client, config, on=TODAY)["tracker"]["id"]
+    when = on_day(clock, "2026-10-28")
+    end_from(client, tracker)
+    assert summary_on(config, tracker, when)["status"] == "ended"
+    ended = summary_on(config, tracker, when)
+    preview = reopen(client, tracker).json()
+    assert reopen(client, tracker, preview=False, rev=preview["rev"]).status_code == 200
+    again = summary_on(config, tracker, when)
+    assert again["status"] != "ended"
+    assert again["rev"] != ended["rev"]
+
+
+def test_a_kept_summary_is_not_read_before_the_day_it_was_made(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """A clock put right, or a server time zone further west: the run hasn't ended yet."""
+    tracker = started(client, config, on=TODAY)["tracker"]["id"]
+    assert summary_on(config, tracker, on_day(clock, "2026-12-14"))["status"] == "ended"
+    before = summary_on(config, tracker, on_day(clock, "2026-12-13"))
+    assert (before["status"], before["week"]) == ("running", 8)
+
+
+@pytest.mark.parametrize(
+    "kept", ["", "[]", "{}", '{"format": 0, "rev": 1, "on": "2026-10-23", "run": {}}']
+)
+def test_a_kept_summary_of_another_form_is_made_again(
+    client: TestClient, config: Config, clock: Clock, kept: str
+) -> None:
+    tracker = started(client, config, on=TODAY)["tracker"]["id"]
+    when = on_day(clock, "2026-12-20")
+    first = summary_on(config, tracker, when)
+    conn = connect(config.db_path)
+    try:
+        conn.execute("UPDATE programme_runs SET summary_json = ?", (kept,))
+    finally:
+        conn.close()
+    assert summary_on(config, tracker, when) == first
+    assert rows(config, "SELECT summary_json FROM programme_runs") != [(kept,)]
+
+
+def test_the_state_still_answers_when_a_summary_cant_be_kept(
+    client: TestClient, config: Config, clock: Clock
+) -> None:
+    """Keeping it only saves time: a full disk must not cost the person their week."""
+    tracker = started(client, config, on=TODAY)["tracker"]["id"]
+    when = on_day(clock, "2026-12-20")
+    conn = connect(config.db_path)
+    try:
+        uid = conn.execute("SELECT user_id FROM trackers WHERE id = ?", (tracker,)).fetchone()[0]
+        first = data.state(conn, uid, when)["runs"]
+        conn.execute("UPDATE programme_runs SET summary_json = NULL")
+        conn.execute("PRAGMA query_only = ON")
+        assert data.state(conn, uid, when)["runs"] == first
+    finally:
+        conn.close()
 
 
 def started_again(client: TestClient) -> str:

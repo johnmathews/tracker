@@ -207,7 +207,7 @@ Every reader keeps these rules:
 | `item_details`      | `(user_id, section, item_id, week)` | `details_json` (one item's document for one week, a Monday: `{notes?, fields?, notesHidden?, recommendedDays?}`), `rev`. A week with no row of its own reads another week's (§3, Item details)                                                                                                                                                                                                 |
 | `trackers`          | `(user_id, id)`                     | `kind`, `name`, `position`, `daily_target` (NULL for a kind without one), `start_week` and `end_week` (a Monday, `YYYY-MM-DD`, or NULL), `colour` (a tracker's colour, NULL for none, K434), `rev`: the account's trackers (K123, §3)                                                                                                                                                                              |
 | `programmes`        | `(user_id, id)`                     | `name` (the document's), `doc_json` (the document as sent, compact), `rev`, `created_at`, `updated_at`: the programme library (§3.4)                                                                                                                                                                                                                           |
-| `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`: one per programme tracker                                                                                                 |
+| `programme_runs`    | `(user_id, tracker_id)`             | `programme_id` (the library programme it started from, which may be gone), `doc_json` (the run's own copy), `params_json`, `start_date`, `status` (`upcoming`, `running`, `paused` or `ended`, as at the last write or seal), `rev`, `summary_json` (an ended run's line in the state, kept so it isn't replayed on every read, or NULL): one per programme tracker                                                                                                 |
 | `run_changes`       | `(user_id, tracker_id, seq)`        | `made_at`, `from_date`, `change_json`, `reason` (`''` for none), `source` (`app`, or a connection's name), `undone_by` (the undo's `seq`, above `seq`): a run's log                                                                                                                                                                                            |
 | `programme_days`    | `(user_id, tracker_id, date)`       | `programme_week` (NULL before the start), `items_json` (the day's plan as sealed, with its activity weeks), `sealed_at`: a run's sealed days                                                                                                                                                                                                                   |
 | `mark_events`       | `id`                                | `user_id`, `tracker_id`, `date`, `item_id`, `mark` (NULL for a cleared day), `entered_at`, `source`, `late` (0 or 1), `sets` (the day's counted sets, NULL for none): every mark on a programme tracker, indexed by user, tracker and date                                                                                                                      |
@@ -446,6 +446,13 @@ column, so rolling the code back leaves it unused. Since version 39 nothing read
 Version 39 adds the Labs tab's Width of Today (K440): `settings.today_width`, nullable integer with no
 CHECK, as version 32's. NULL, or a width that isn't 50, 75 or 100, reads as not set. It only adds a
 column, so rolling the code back leaves it unused.
+
+Version 40 adds `programme_runs.summary_json`, nullable text: the summary `GET /api/state` lists for a
+run that has ended, with the run's `rev` and the day it was made. Reading the state replays a run from
+its first day, and an ended one gives the same summary every time, so it is replayed once and kept.
+A change to the run moves its `rev`, and a summary of another `rev`, of a later day than today, or of
+another form (`data._SUMMARY_FORMAT`) is made again. It only adds a column, so rolling the code back
+leaves it unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
 inserted, and no code or test names its index: `test_db.py` finds each step by its text. When two
@@ -2724,7 +2731,8 @@ Tests sit in `api/tests/`:
   runs whole on the next start. Step 34 keeps every saved setting and leaves `ui_size` NULL,
   and step 36 leaves `wheel_clicks` NULL the same way. Step 37 keeps every tracker and leaves its
   `colour` NULL, and one this version doesn't know reads as none. Step 39 leaves `today_width` NULL
-  the same way, and keeps a `today_layout` saved at step 38, which nothing reads.
+  the same way, and keeps a `today_layout` saved at step 38, which nothing reads. Step 40
+  keeps every run with its log, sealed days and mark events, and leaves `summary_json` NULL.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

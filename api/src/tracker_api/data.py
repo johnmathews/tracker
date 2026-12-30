@@ -9,6 +9,7 @@ import logging
 import sqlite3
 import time
 from collections.abc import Callable, Collection, Container, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from decimal import Decimal
@@ -2711,18 +2712,69 @@ def _summary_json(loaded: _Loaded, rp: Replay, today: date) -> dict[str, Any]:
     }
 
 
+#: The form of a kept summary. Raise it when `_summary_json` changes: the ones kept before are then
+#: made again.
+_SUMMARY_FORMAT = 1
+
+
+def _kept_summary(row: sqlite3.Row, today: date) -> dict[str, Any] | None:
+    """The summary kept with a run that has ended, or None to replay the run. An ended run reads
+    the same every day until its log changes, which moves the row's `rev`. One made on a later day
+    than `today` isn't read: the run may not have ended by then."""
+    if row["status"] != "ended" or not row["summary_json"]:
+        return None
+    kept = json.loads(row["summary_json"])
+    if not isinstance(kept, dict) or kept.get("format") != _SUMMARY_FORMAT:
+        return None
+    if kept["rev"] != row["rev"] or today.isoformat() < kept["on"]:
+        return None
+    summary: dict[str, Any] = kept["run"]
+    return summary
+
+
+def _keep_summary(
+    conn: sqlite3.Connection, user_id: int, row: sqlite3.Row, summary: dict[str, Any], today: date
+) -> None:
+    """Keep an ended run's summary, under the `rev` its row had before the run was read: a change
+    since makes it one that isn't read. It only saves later reads time, so a database that can't
+    be written is left."""
+    kept = {
+        "format": _SUMMARY_FORMAT,
+        "rev": row["rev"],
+        "on": today.isoformat(),
+        "run": summary,
+    }
+    with suppress(sqlite3.OperationalError):
+        conn.execute(
+            "UPDATE programme_runs SET summary_json = ? WHERE user_id = ? AND tracker_id = ?",
+            (json.dumps(kept, ensure_ascii=False), user_id, row["tracker_id"]),
+        )
+
+
 def run_summaries(conn: sqlite3.Connection, user_id: int, when: When) -> dict[str, Any]:
     """Each run's summary by its tracker's id, every day up to yesterday sealed first. A run that
-    can't be read is logged and left out, so the state still answers with every tracker."""
+    has ended is replayed once, and its summary kept (`_kept_summary`). A run that can't be read is
+    logged and left out, so the state still answers with every tracker."""
     out: dict[str, Any] = {}
-    for tracker_id in _run_ids(conn, user_id):
-        try:
-            found = _sealed_run(conn, user_id, tracker_id, when)
-        except RunUnreadable:
-            log.exception("run %s can't be read, so its summary is left out", tracker_id)
-            continue
-        assert found is not None  # listed just now; runs are never deleted
-        out[tracker_id] = _summary_json(*found, when.today)
+    rows = conn.execute(
+        "SELECT tracker_id, status, rev, summary_json FROM programme_runs WHERE user_id = ?"
+        " ORDER BY tracker_id",
+        (user_id,),
+    ).fetchall()
+    for row in rows:
+        tracker_id = row["tracker_id"]
+        summary = _kept_summary(row, when.today)
+        if summary is None:
+            try:
+                found = _sealed_run(conn, user_id, tracker_id, when)
+            except RunUnreadable:
+                log.exception("run %s can't be read, so its summary is left out", tracker_id)
+                continue
+            assert found is not None  # listed just now; runs are never deleted
+            summary = _summary_json(*found, when.today)
+            if summary["status"] == "ended":
+                _keep_summary(conn, user_id, row, summary, when.today)
+        out[tracker_id] = summary
     return out
 
 

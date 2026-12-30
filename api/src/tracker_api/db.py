@@ -703,6 +703,13 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN today_width INTEGER;
     """,
+    # A finished run's summary, so that a read of the state doesn't replay the run
+    # (`data._kept_summary`). NULL is not kept yet: the next read makes it. Code from before this
+    # step can run on the same database, since a change it makes moves the run's `rev`, and a
+    # summary of another `rev` isn't read.
+    """
+    ALTER TABLE programme_runs ADD COLUMN summary_json TEXT;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 
