@@ -10,8 +10,8 @@ from typing import Any, TypedDict
 
 from .db import transaction
 from .programme import Programme, ProgrammeError, ProgrammeInvalid, check_programme, parse_programme
+from .shapes import MAX_TRACKERS
 from .store import check_growth, usage
-from .validate import MAX_TRACKERS
 
 #: The most programmes one account's library holds: as many as its trackers.
 MAX_PROGRAMMES = MAX_TRACKERS

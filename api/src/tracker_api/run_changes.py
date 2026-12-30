@@ -46,6 +46,7 @@ from .run_store import (
     write_activity_details,
     write_weeks,
 )
+from .shapes import MAX_TRACKER_NAME, MAX_TRACKERS, Tracker, TrackerColour
 from .store import (
     APP,
     ONE_DAY,
@@ -64,7 +65,6 @@ from .store import (
 )
 from .tracker_store import insert_tracker, load_tracker, load_trackers, next_position
 from .types import TYPES
-from .validate import MAX_TRACKER_NAME, MAX_TRACKERS, Tracker, TrackerColour
 from .values import BLANK
 from .week_store import load_log
 

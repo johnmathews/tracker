@@ -99,7 +99,7 @@ from decimal import Decimal
 from functools import partial
 from typing import Any, Literal, cast
 
-from . import validate
+from . import plan_items
 from .programme import (
     FIELDS,
     KIND_FIELDS,
@@ -128,7 +128,7 @@ from .programme import (
     resolve_activity,
     whole_in,
 )
-from .validate import MAX_RUN_ACTIVITIES, Item
+from .shapes import MAX_RUN_ACTIVITIES, Item
 from .values import whole
 
 CHANGE_TYPES = (
@@ -1712,11 +1712,11 @@ def preview_change(
 
 def week_goal(days: Iterable[ActivityDay]) -> int:
     """An item's goal for a calendar week (§6.2, K163): the sum of each day's target over 7,
-    rounded up, by the rule plain trackers' day values share (`validate.week_goal_from`). A day
+    rounded up, by the rule plain trackers' day values share (`plan_items.week_goal_from`). A day
     the activity isn't running counts 0: paused, not started, ended, or left out (a day after the
     run's last). A week with one target all week keeps it: John's squat at 3, run Monday and
     Tuesday and paused from Wednesday, has a goal of 1."""
-    return validate.week_goal_from(
+    return plan_items.week_goal_from(
         cast(int, a.values.get("target", 0))
         for a in days
         if a.state == "running" and a.values is not None
@@ -1740,7 +1740,7 @@ def week_items(
     week when it runs or is paused on one of its days. The item has Sunday's values, or the last
     values it had in the week when it isn't running on Sunday, and the week's goal (`week_goal`,
     K163). Days after `last` count 0 in the goal: End programme's day on."""
-    normalise = validate.KIND_NORMALISERS[rp.run.programme.kind]
+    normalise = plan_items.KIND_NORMALISERS[rp.run.programme.kind]
     items: list[Item] = []
     for activity in rp.activities:
         days = [day.activities[activity.key] for day in week.days if activity.key in day.activities]

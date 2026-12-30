@@ -2727,8 +2727,8 @@ def test_tracker_colour_migration_keeps_every_tracker_and_gives_none_a_colour(
     """Step 37 adds `trackers.colour` (K434), nullable and with no CHECK. A database at schema 36
     keeps every row of every table, each tracker reads with no `colour`, each colour reads back once
     set, a second run changes nothing, and one this version doesn't know reads as none."""
+    from tracker_api.shapes import TRACKER_COLOURS
     from tracker_api.tracker_store import load_tracker, load_trackers
-    from tracker_api.validate import TRACKER_COLOURS
 
     c = before_header_labs(tmp_path / "f.db", monkeypatch)
     migrate_through(c, WHEEL_CLICKS_STEP, monkeypatch)

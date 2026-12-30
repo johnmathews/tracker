@@ -388,10 +388,10 @@ cardio (with a time, a distance and a goal) and the foods (with goals). Ticks li
   source, so changing this week's plan also changes the weeks ahead that haven't been touched.
 - **A change can count from a day of the week.** A week's items hold the values in force on
   Sunday, and its day values hold Monday to Saturday's where they differ ([api.md](api.md) §3, Day
-  values). `dayItems` (`src/lib/plans.ts`) and the API's `validate.day_items` give the items as
+  values). `dayItems` (`src/lib/plans.ts`) and the API's `plan_items.day_items` give the items as
   they stand on a day. An item's goal for the week is the sum of its seven days' targets over 7,
-  rounded up (`weekGoal` in `src/lib/tracker.ts`, `validate.week_goal_of`), the programmes' rule
-  (K163), which `programme_replay` now takes from `validate.week_goal_from`. A day's counted sets
+  rounded up (`weekGoal` in `src/lib/tracker.ts`, `plan_items.week_goal_of`), the programmes' rule
+  (K163), which `programme_replay` now takes from `plan_items.week_goal_from`. A day's counted sets
   are judged by that day's own sets, so Monday at 3 sets reads "3 of 3" after a change to 5 sets
   from Wednesday: the API's tick write, `mark_day` and import read them so. A week carried forward
   has no day values of its own. The shared cases in `fixtures/plan-days/` keep the two sides in
@@ -905,7 +905,7 @@ without the measure, so a steps item would read as reps and a run as an empty ex
 The names went to `-v11` on 2026-12-16 (K290), when a change to a plan came to count from a day (§2). A
 `-v11` cache keeps the `-v10` shape and adds each section's `days` when it has any: the plans'
 day values by week, each week read against its own plan by `normalisePlanDaysByWeek`
-(`src/lib/plans.ts`, the API's `validate.normalise_plan_days`). A value for an item the week
+(`src/lib/plans.ts`, the API's `day_values.normalise_plan_days`). A value for an item the week
 doesn't have, a field its kind doesn't change by day, or a week with no plan drops. A `-v10`
 cache and outbox move as they are, and read as having no day values; a moved plan write is marked
 `keepDays` and goes without `days`, so the server keeps its own. A tab still open on `-v10`

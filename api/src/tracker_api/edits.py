@@ -12,14 +12,14 @@ src/stores/diet.ts:
 - **A week is owned before it changes** (`own_week`, the stores' `own()`). A week with no plan of
   its own first gets a copy of the plan it shows, so the change never reaches the week it was
   carried from. The copy is a create at `rev` 0, which P7 makes safe to repeat.
-- **Items are checked strictly** (`validate.strict_kind_item`, plus the ranges the app's forms
+- **Items are checked strictly** (`plan_items.strict_kind_item`, plus the ranges the app's forms
   allow), and refused by name rather than clamped or dropped. A refusal changes nothing.
 - **Plan writes go through `week_store.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
   server means another device saved the week since it was read: the operation re-reads the week
   and runs again, up to `MAX_TRIES` times in all.
 - **A change to an item counts from a day** (`update_item`, docs/api.md §3.1): today by default
   in the current week, Monday (the whole week) in any other. The fields it gives that follow the
-  day (`validate.DAY_FIELDS`) take their new values from that day to Sunday, Sunday's in the
+  day (`day_values.DAY_FIELDS`) take their new values from that day to Sunday, Sunday's in the
   week's items; the days before keep theirs as the week's day values, sent with the items so the
   stored days are exactly the change (`_change_from`, the app's `changeFrom`). Adding and removing
   an item stay weekly: they send no day values, so the week keeps its own (D4).
@@ -58,6 +58,7 @@ from typing import Any, NamedTuple, NotRequired, TypedDict
 from . import tracker_store, week_store
 from .config import Config
 from .data import load_settings
+from .day_values import DAY_FIELDS, day_value, normalise_plan_days
 from .db import transaction
 from .insights import (
     InsightsError,
@@ -71,14 +72,22 @@ from .insights import (
     rest_in,
     week_items,
 )
+from .item_details import normalise_weekdays
+from .mark_values import COUNTED_KINDS, counted_sets, is_mark, recovery_days
+from .plan_items import (
+    MEASURED_KINDS,
+    PlanTooLong,
+    day_items,
+    is_recovery,
+    is_word,
+    normalise_group,
+    normalise_kind_items,
+    strict_kind_item,
+    week_goal_of,
+)
 from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK
-from .store import APP, DetailsTooLarge, LockedDay, QuotaExceeded, When
-from .tracker_store import has_run
-from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
-from .validate import (
+from .shapes import (
     ANSWER_MEASURES,
-    COUNTED_KINDS,
-    DAY_FIELDS,
     MARK_KINDS,
     MAX_CARDIO_DURATION,
     MAX_COUNT,
@@ -93,7 +102,6 @@ from .validate import (
     MAX_TARGET,
     MAX_UNIT,
     MAX_WEIGHT,
-    MEASURED_KINDS,
     MEASURES,
     MIN_PER_DAY,
     MIN_TARGET,
@@ -110,25 +118,14 @@ from .validate import (
     MarkKind,
     Measure,
     PlanDays,
-    PlanTooLong,
     Tracked,
     Tracker,
     Weekday,
-    counted_sets,
-    day_items,
-    day_value,
-    is_mark,
-    is_recovery,
     is_week,
-    is_word,
-    normalise_group,
-    normalise_kind_items,
-    normalise_plan_days,
-    normalise_weekdays,
-    recovery_days,
-    strict_kind_item,
-    week_goal_of,
 )
+from .store import APP, DetailsTooLarge, LockedDay, QuotaExceeded, When
+from .tracker_store import has_run
+from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
 from .values import BLANK, js_trim
 from .week_store import PlanSaved, load_own_plan, load_rest, load_tracked
 

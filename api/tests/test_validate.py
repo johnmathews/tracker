@@ -5,38 +5,34 @@ from typing import Any
 
 import pytest
 
-from tracker_api.settings import merge_settings, normalise_portable
-from tracker_api.types import CARDIO, FOOD, MOBILITY, STRENGTH
-from tracker_api.validate import (
-    Invalid,
-    PlanDaysInvalid,
-    SectionData,
-    check_day,
-    check_item_id,
-    check_plan_body,
+from tracker_api.day_values import PlanDaysInvalid
+from tracker_api.export_format import parse_export
+from tracker_api.mark_values import (
     counted_sets,
-    is_recovery,
-    is_steps,
     keep_counted,
     keeps_count,
     merge_counts,
     merge_summary,
-    normalise_cardio,
     normalise_count,
     normalise_counts,
+    pack_counts,
+    recovery_days,
+    unpack_counts,
+)
+from tracker_api.plan_items import (
+    is_recovery,
+    is_steps,
+    normalise_cardio,
     normalise_distance,
     normalise_exercise,
     normalise_group,
     normalise_mobility,
-    pack_counts,
-    parse_export,
-    recovery_days,
     strict_kind_item,
-    tick_mark,
-    tick_sets,
-    unpack_counts,
-    week_key,
 )
+from tracker_api.settings import merge_settings, normalise_portable
+from tracker_api.shapes import Invalid, SectionData, week_key
+from tracker_api.types import CARDIO, FOOD, MOBILITY, STRENGTH
+from tracker_api.validate import check_day, check_item_id, check_plan_body, tick_mark, tick_sets
 from tracker_api.values import js_trim
 
 
@@ -552,7 +548,7 @@ def test_check_rest_body_takes_true_or_false_only() -> None:
 )
 def test_normalise_rest(raw: object, rest: dict[str, int]) -> None:
     """A file's rest days: each Monday to a 7-bit mask of days, 1 to 127, Monday in bit 0."""
-    from tracker_api.validate import normalise_rest
+    from tracker_api.mark_values import normalise_rest
 
     assert normalise_rest(raw) == rest
 
@@ -609,7 +605,8 @@ def test_js_trim_takes_what_javascripts_trim_takes() -> None:
 
 def test_a_files_run_with_over_200_activities_is_dropped() -> None:
     """The document's and the added ones, ended or not; an undone add doesn't count."""
-    from tracker_api.validate import MAX_RUN_ACTIVITIES, normalise_run_file
+    from tracker_api.export_format import normalise_run_file
+    from tracker_api.shapes import MAX_RUN_ACTIVITIES
 
     def run(adds: int, undone: int = 0) -> dict[str, Any]:
         changes = [

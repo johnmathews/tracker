@@ -26,7 +26,7 @@ from tracker_api.app import (
 )
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MARKS, Mark, first_week
+from tracker_api.shapes import MARKS, Mark, first_week
 
 from .conftest import ORIGIN, Clock
 from .fixtures import read_fixture, setting_values

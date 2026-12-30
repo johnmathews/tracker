@@ -128,9 +128,9 @@ MIGRATIONS = [
     # Item details: one document per item for every week (D2), revised like plans. No CHECK on
     # the section (F3): the API checks it against the registry, so a new tracker needs no rebuild.
     # Each item's note moves in from the latest week whose copy has one (D3), the first such copy
-    # in that week, as `validate.lift_notes` reads a version 4 file. Plans keep their notes until
-    # next written. Written to finish on anything `items_json` may hold, and to run again over a
-    # table already there: the CASEs keep every json_* call on an array or an object, since SQLite
+    # in that week, as `export_format.lift_notes` reads a version 4 file. Plans keep their notes
+    # until next written. Written to finish on anything `items_json` may hold, and to run again over
+    # a table already there: the CASEs keep every json_* call on an array or an object, since SQLite
     # may evaluate a WHERE's terms in any order.
     """
     CREATE TABLE IF NOT EXISTS item_details (
@@ -682,7 +682,7 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN wheel_clicks INTEGER;
     """,
-    # A tracker's colour (K434): the line under its name, one of `validate.TRACKER_COLOURS`. NULL is
+    # A tracker's colour (K434): the line under its name, one of `shapes.TRACKER_COLOURS`. NULL is
     # none, as every tracker already here reads. No CHECK, as `recommended_colour` (step 35):
     # another colour needs no table rebuild, and a value this version doesn't know reads as none.
     # It only adds a column, so older code reads the table unchanged.

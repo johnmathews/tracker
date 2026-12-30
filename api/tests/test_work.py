@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from tracker_api.config import Config
 from tracker_api.programme import parse_programme
 from tracker_api.programme_replay import Change, Replay, replay, start_run
-from tracker_api.validate import CountLog, Days, Log
+from tracker_api.shapes import CountLog, Days, Log
 from tracker_api.work import UNITS, done_share, measure_of, session_amount, work_json
 
 from .test_runs_api import TODAY, apply, run_of, started, tick

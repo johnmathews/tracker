@@ -44,7 +44,7 @@ const NONE: Readonly<ItemDetails> = Object.freeze({})
 const NO_ROWS: Readonly<DetailRows> = Object.freeze({})
 /** What `recommendedDaysOf` returns for an item with none. Frozen: it is shared. */
 const NO_DAYS: readonly Weekday[] = Object.freeze([])
-/** A field key the API keeps (validate.py's FIELD_KEY_RE). */
+/** A field key the API keeps (shapes.py's FIELD_KEY_RE). */
 const FIELD_KEY = /^[a-z][a-z0-9_]{0,31}$/
 
 /** A text's length once trimmed, in code points, as the API counts it. */

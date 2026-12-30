@@ -7,7 +7,7 @@ from datetime import date, datetime, timedelta, tzinfo
 from decimal import Decimal
 from typing import Any, Literal
 
-from .validate import Invalid, Tracker, Turn
+from .shapes import Invalid, Tracker, Turn
 
 #: What a tick row counts towards the quota: its key and masks, roughly, with the index's share.
 TICK_BYTES = 64

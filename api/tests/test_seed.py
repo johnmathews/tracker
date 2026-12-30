@@ -10,13 +10,13 @@ import pytest
 from tracker_api import auth, seed
 from tracker_api.cli import main
 from tracker_api.config import Config
+from tracker_api.export_format import parse_export
 from tracker_api.programme_library import delete_programme, load_programme
 from tracker_api.run_store import read_run
 from tracker_api.store import When
 from tracker_api.tracker_store import load_tracker
 from tracker_api.transfer import export_file, import_data
 from tracker_api.types import SECTION_TYPES, Section
-from tracker_api.validate import parse_export
 from tracker_api.week_store import put_details, set_tick
 
 from .conftest import Clock

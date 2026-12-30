@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 from jsonschema import Draft202012Validator
 
-from tracker_api import validate
+from tracker_api import plan_items, shapes
 from tracker_api.programme import (
     FORMAT,
     MAX_ACTIVITIES,
@@ -262,11 +262,11 @@ def test_the_schema_is_a_valid_2020_12_schema() -> None:
 
 def test_the_schema_uses_the_item_caps() -> None:
     defs = programme_schema()["$defs"]
-    assert defs["strength.weight.literal"]["maximum"] == validate.MAX_WEIGHT
-    assert defs["strength.sets.literal"]["maximum"] == validate.MAX_SETS
-    assert defs["strength.duration.literal"]["maximum"] == validate.MAX_DURATION
-    assert defs["cardio.duration.literal"]["maximum"] == validate.MAX_CARDIO_DURATION
-    assert defs["cardio.distance.literal"]["maximum"] == validate.MAX_DISTANCE
+    assert defs["strength.weight.literal"]["maximum"] == shapes.MAX_WEIGHT
+    assert defs["strength.sets.literal"]["maximum"] == shapes.MAX_SETS
+    assert defs["strength.duration.literal"]["maximum"] == shapes.MAX_DURATION
+    assert defs["cardio.duration.literal"]["maximum"] == shapes.MAX_CARDIO_DURATION
+    assert defs["cardio.distance.literal"]["maximum"] == shapes.MAX_DISTANCE
     assert defs["strength.reps.literal"]["maximum"] == MAX_REPS
 
 
@@ -396,7 +396,7 @@ def test_output_values_have_the_item_shapes() -> None:
     assert type(run["duration"]) is int
     assert type(run["distance"]) is int  # 4 km: whole, as values.whole() writes it
     assert type(week["long-ride"]["distance"]) is float  # 24.2
-    item = validate.normalise_cardio({"id": "x", "name": "Run", **run})
+    item = plan_items.normalise_cardio({"id": "x", "name": "Run", **run})
     assert item == {"id": "x", "name": "Run", **run}
 
 

@@ -48,7 +48,8 @@ from .config import Config
 from .db import connect
 from .programme import FORMAT, ProgrammeError, ProgrammeInvalid, programme_schema
 from .programme_replay import CHANGE_KEYS, CHANGE_TYPES
-from .validate import Mark, Section, Tracker, Weekday
+from .shapes import Mark, Tracker, Weekday
+from .types import Section
 
 MCP_PATH = "/api/mcp"
 
@@ -518,7 +519,7 @@ ItemIdArg = Annotated[str, Field(description="The item's `id`, from `week_summar
 SetsArg = Annotated[
     int | None, Field(description="Strength and mobility only: sets, 0 to 20 (0 clears).")
 ]
-#: A cardio session runs up to a day (validate.MAX_CARDIO_DURATION).
+#: A cardio session runs up to a day (shapes.MAX_CARDIO_DURATION).
 RepsArg = Annotated[
     int | None,
     Field(

@@ -79,7 +79,7 @@ FOOD = TrackerType(
 )
 
 #: Stretches, holds and drills (K123): an exercise's sets, then reps or a hold time, each side if
-#: you like, and no weight (`validate.normalise_mobility`); marked as an exercise is, with a daily
+#: you like, and no weight (`plan_items.normalise_mobility`); marked as an exercise is, with a daily
 #: target of its own.
 MOBILITY = TrackerType(
     id="mobility",

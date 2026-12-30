@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tracker_api import programme_replay, validate
+from tracker_api import plan_items, programme_replay
 from tracker_api.programme import ProgrammeError, ProgrammeInvalid, Series, parse_programme
 from tracker_api.programme_replay import (
     CHANGE_TYPES,
@@ -39,7 +39,7 @@ from tracker_api.programme_replay import (
     week_goal,
     week_items,
 )
-from tracker_api.validate import MAX_RUN_ACTIVITIES
+from tracker_api.shapes import MAX_RUN_ACTIVITIES
 
 from .test_programme import REST_CASES, STRAIGHT, rest, rest_doc
 
@@ -1718,7 +1718,7 @@ def test_week_items_use_sundays_values_and_the_ids_given() -> None:
         i for i in week_items(rp, week_of(rp, d("2026-12-14")), ids) if i["id"] == "id-deadlift"
     )
     assert paused["target"] == 0
-    assert validate.normalise_exercise(bench) == bench
+    assert plan_items.normalise_exercise(bench) == bench
 
 
 def test_steps_and_a_run_keep_their_measure_running_paused_and_as_items() -> None:

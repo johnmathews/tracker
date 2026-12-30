@@ -23,6 +23,7 @@ from .settings import (
     settings_from_row,
     settings_to_save,
 )
+from .shapes import Tracker
 from .store import (
     ProgrammeTracker,
     RunEnded,
@@ -34,11 +35,7 @@ from .tracker_store import (
     load_tracker,
     load_trackers,
 )
-from .types import SECTION_TYPES, TypeId
-from .validate import (
-    SECTIONS,
-    Tracker,
-)
+from .types import SECTION_TYPES, SECTIONS, TypeId
 from .week_store import (
     details_in,
     load_counts,

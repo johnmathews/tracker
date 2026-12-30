@@ -15,20 +15,11 @@ import pytest
 from tracker_api import data, edits, insights
 from tracker_api.config import Config
 from tracker_api.data import end_tracker, load_settings, put_settings
+from tracker_api.plan_items import day_items, week_goal_of
+from tracker_api.shapes import MAX_NOTES, ExportData, PlanDays, SectionData, Tracker, first_week
 from tracker_api.tracker_store import create_tracker, patch_tracker
 from tracker_api.transfer import import_data
-from tracker_api.types import SECTION_TYPES, TypeId
-from tracker_api.validate import (
-    MAX_NOTES,
-    ExportData,
-    PlanDays,
-    Section,
-    SectionData,
-    Tracker,
-    day_items,
-    first_week,
-    week_goal_of,
-)
+from tracker_api.types import SECTION_TYPES, Section, TypeId
 from tracker_api.week_store import (
     DetailsSaved,
     PlanSaved,
@@ -1570,7 +1561,7 @@ def test_the_data_layer_does_not_import_its_readers() -> None:
     for part in (*names.split(), "transfer", "data"):
         tree = ast.parse((folder / f"{part}.py").read_text())
         found = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
-        assert "validate" in found, part
+        assert "shapes" in found, part
         assert not found & {"insights", "edits", "ask", "mcp_server"}, part
 
 

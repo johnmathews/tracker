@@ -37,13 +37,14 @@ from urllib.parse import urlsplit
 from . import auth
 from .config import Config
 from .db import transaction
+from .export_format import EXPORT_FORMAT, EXPORT_VERSION, parse_export
 from .programme_library import add_programme, encode_programme, load_programme
 from .run_changes import change_run, start_programme
 from .run_store import seal_runs
+from .shapes import Mark
 from .store import When
 from .tracker_store import load_tracker
 from .transfer import import_data
-from .validate import EXPORT_FORMAT, EXPORT_VERSION, Mark, parse_export
 from .week_store import put_plan, set_tick, stored_items
 
 DEMO_EMAIL = "demo@example.com"

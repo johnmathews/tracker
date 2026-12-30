@@ -16,7 +16,8 @@ from fastapi.testclient import TestClient
 from tracker_api import app, edits, run_store, week_store, work
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MAX_PLAN_ITEMS, CountLog, Item, Log, PlanDays, normalise_exercise
+from tracker_api.plan_items import normalise_exercise
+from tracker_api.shapes import MAX_PLAN_ITEMS, CountLog, Item, Log, PlanDays
 from tracker_api.work import plain_activities, plain_values, plain_weeks, work_for_weeks
 
 from .conftest import Clock

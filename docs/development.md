@@ -27,7 +27,7 @@
 - The API in `api/` uses Python 3.13 with uv, FastAPI, pytest with coverage, ruff and mypy
   (strict). [api.md](api.md) §10 has its commands. Its tests run the same `fixtures/transfer/` cases
   as Vitest, so a validation rule changed in `src/lib/storage.ts` must change in
-  `api/src/tracker_api/validate.py` too, and the reverse. The settings are the same way, in
+  the API's twin too ([api.md](api.md) §9 names the files), and the reverse. The settings are the same way, in
   `src/lib/accountSettings.ts`, `api/src/tracker_api/settings.py` and `fixtures/settings.json`.
 
 ## 2. Scripts

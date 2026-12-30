@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, get_args
 
-from tracker_api import auth, tracker_store, validate
+from tracker_api import auth, plan_items, shapes, tracker_store
 from tracker_api.config import Config
 from tracker_api.types import SECTION_TYPES, SECTIONS, TYPES, Section
 
@@ -58,25 +58,24 @@ def test_section_literal_matches_the_registry() -> None:
     assert get_args(Section) == SECTIONS
 
 
-def test_validate_reads_the_registry() -> None:
-    assert validate.SECTIONS is SECTIONS
+def test_the_normalisers_read_the_registry() -> None:
     expected = {
-        "exercise": validate.normalise_exercise,
-        "cardio": validate.normalise_cardio,
-        "diet": validate.normalise_food,
+        "exercise": plan_items.normalise_exercise,
+        "cardio": plan_items.normalise_cardio,
+        "diet": plan_items.normalise_food,
     }
-    assert expected == validate.NORMALISERS
-    targets = (validate.NEW_EXERCISE_TARGET, validate.NEW_CARDIO_TARGET, validate.NEW_FOOD_TARGET)
+    assert expected == plan_items.NORMALISERS
+    targets = (shapes.NEW_EXERCISE_TARGET, shapes.NEW_CARDIO_TARGET, shapes.NEW_FOOD_TARGET)
     assert targets == tuple(SECTION_TYPES[s].new_target for s in ("exercise", "cardio", "diet"))
     assert {
-        "strength": validate.normalise_exercise,
-        "cardio": validate.normalise_cardio,
-        "food": validate.normalise_food,
-        "mobility": validate.normalise_mobility,
-        "habit": validate.normalise_habit,
-    } == validate.KIND_NORMALISERS
+        "strength": plan_items.normalise_exercise,
+        "cardio": plan_items.normalise_cardio,
+        "food": plan_items.normalise_food,
+        "mobility": plan_items.normalise_mobility,
+        "habit": plan_items.normalise_habit,
+    } == plan_items.KIND_NORMALISERS
     # A file reads as trackers and their data by id, plus settings and Ask's conversations.
-    assert set(validate.ExportData.__annotations__) == {
+    assert set(shapes.ExportData.__annotations__) == {
         "trackers",
         "sections",
         "settings",
@@ -105,17 +104,19 @@ def test_mobility_is_strength_without_weight() -> None:
     assert mobility.fields == TYPES["strength"].fields
     assert (mobility.pick_key, mobility.daily_target) == (None, 3)
     held = {"id": "h", "name": "Hip hold", "sets": 2, "duration": 45, "perSide": True}
-    assert validate.normalise_mobility({**held, "weight": 10, "distance": 3}) == {
+    assert plan_items.normalise_mobility({**held, "weight": 10, "distance": 3}) == {
         **held,
         "reps": 0,
         "target": 3,
     }
-    assert validate.normalise_mobility({"id": "c", "name": "Cat-cow", "reps": 10}) == {
+    assert plan_items.normalise_mobility({"id": "c", "name": "Cat-cow", "reps": 10}) == {
         "id": "c",
         "name": "Cat-cow",
         "reps": 10,
         "target": 3,
     }
-    assert validate.normalise_mobility({"id": 1}) is None
-    both = validate.strict_kind_item("mobility", {"id": "b", "name": "B", "reps": 5, "duration": 9})
+    assert plan_items.normalise_mobility({"id": 1}) is None
+    both = plan_items.strict_kind_item(
+        "mobility", {"id": "b", "name": "B", "reps": 5, "duration": 9}
+    )
     assert both.problems == ["give reps or seconds, not both"]

@@ -10,10 +10,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data, tracker_store, transfer
+from tracker_api import data, export_format, tracker_store, transfer
 from tracker_api.config import Config
 from tracker_api.db import connect
-from tracker_api.validate import MAX_TRACKER_NAME, TRACKER_COLOURS, TrackerInfo
+from tracker_api.shapes import MAX_TRACKER_NAME, TRACKER_COLOURS, TrackerInfo
 
 from .test_api import (
     EMPTY,
@@ -743,11 +743,10 @@ def test_the_v6_sample_imports_each_document_at_its_trackers_first_week(
 
 
 def test_a_file_brings_at_most_max_trackers(monkeypatch: pytest.MonkeyPatch) -> None:
-    from tracker_api import validate
 
-    monkeypatch.setattr(validate, "MAX_TRACKERS", 2)
+    monkeypatch.setattr(export_format, "MAX_TRACKERS", 2)
     raw = [{"id": f"t{i}", "name": f"T{i}", "kind": "food"} for i in range(4)]
-    assert [t["id"] for t in validate.normalise_trackers(raw)] == ["t0", "t1"]
+    assert [t["id"] for t in export_format.normalise_trackers(raw)] == ["t0", "t1"]
 
 
 def test_the_data_layer_answers_none_for_a_tracker_the_user_lacks(config: Config) -> None:

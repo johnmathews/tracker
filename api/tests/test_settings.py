@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from tracker_api.data import load_settings, put_settings
+from tracker_api.export_format import parse_export
 from tracker_api.settings import SETTINGS, Portable, normalise_portable
-from tracker_api.validate import parse_export
 
 from .fixtures import SETTINGS_FILE, setting_values
 from .test_insights import add_user

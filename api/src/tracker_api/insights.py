@@ -37,7 +37,7 @@ day. A food's or a habit's measure (K424) is there too, with a count's number a 
 days in a row with the same values, and the values that change (`changes_of`). Only those weeks
 carry it, so Ask's 8-week `weeks` stays under its 20 KB cap (F11).
 
-What counts depends on the tracker's kind (`validate.mark_counts`, K425): every mark on strength,
+What counts depends on the tracker's kind (`mark_values.mark_counts`, K425): every mark on strength,
 cardio and mobility, and only a great one on food and habits. Goals, met days and every run of
 them follow it. `marks`, `great`, `partial` and `missed` give each day as it was marked.
 """
@@ -48,13 +48,15 @@ from datetime import date, timedelta
 from typing import Any, NotRequired, TypedDict, cast
 
 from .data import load_settings
+from .item_details import details_source as details_source
+from .mark_values import COUNTED_KINDS, mark_counts, recovery_days
+from .plan_items import MEASURED_KINDS, day_items, is_recovery, is_steps, week_goal_of
+from .plan_items import default_items as default_items
+from .plan_items import plan_source as plan_source
+from .plan_items import week_items as week_items
 from .settings import Portable
-from .tracker_store import load_trackers, shows_in
-from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
-from .validate import (
-    COUNTED_KINDS,
+from .shapes import (
     MAX_NOTES,
-    MEASURED_KINDS,
     AnswerMeasure,
     Counts,
     DetailsByItem,
@@ -67,18 +69,10 @@ from .validate import (
     Tracked,
     Tracker,
     Weekday,
-    day_items,
-    is_recovery,
-    is_steps,
     is_week,
-    mark_counts,
-    recovery_days,
-    week_goal_of,
 )
-from .validate import default_items as default_items
-from .validate import details_source as details_source
-from .validate import plan_source as plan_source
-from .validate import week_items as week_items
+from .tracker_store import load_trackers, shows_in
+from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
 from .week_store import (
     details_in,
     load_details,

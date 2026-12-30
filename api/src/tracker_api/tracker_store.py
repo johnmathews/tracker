@@ -6,9 +6,10 @@ from dataclasses import dataclass
 from typing import cast
 
 from .db import transaction
+from .shapes import MAX_TRACKERS, Tracker, TrackerInfo, is_tracker_colour
 from .store import NoTracker, TooManyTrackers, TrackerExists
 from .types import TYPES, PickKey, TypeId
-from .validate import MAX_TRACKERS, Tracker, TrackerChanges, TrackerInfo, is_tracker_colour
+from .validate import TrackerChanges
 
 #: The settings column each of the first trackers with a daily target keeps it in step with, so a
 #: tab on older code still reads it (spec §3), by the settings key that names it.

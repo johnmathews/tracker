@@ -40,9 +40,9 @@ from decimal import (
 from pathlib import Path
 from typing import Any, Literal, TypeGuard, cast
 
+from .item_details import normalise_weekdays
 from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK
-from .types import TYPES
-from .validate import (
+from .shapes import (
     MAX_CARDIO_DURATION,
     MAX_DETAILS_NOTES,
     MAX_DISTANCE,
@@ -58,8 +58,8 @@ from .validate import (
     WEEKDAYS,
     Measure,
     Weekday,
-    normalise_weekdays,
 )
+from .types import TYPES
 from .values import whole
 
 FORMAT = "tracker-programme/1"
@@ -89,7 +89,7 @@ MAX_KEY = 40
 MAX_PARAM_LABEL = 60
 MAX_UNIT = 20
 MAX_OVERRIDE_LABEL = 40
-#: validate.py caps no item's reps, so the format sets its own cap.
+#: shapes.py caps no item's reps, so the format sets its own cap.
 MAX_REPS = 1000
 #: A rate is a percent above -100 (which would reach 0) and at most 1,000 (eleven times a step).
 MIN_RATE, MAX_RATE = -100, 1000
@@ -123,7 +123,7 @@ _ONE = Decimal(1)
 
 @dataclass(frozen=True)
 class FieldRule:
-    """What one plan field accepts, from the item caps in validate.py.
+    """What one plan field accepts, from the item caps in shapes.py.
 
     A whole field (target, sets, reps, duration) takes whole numbers from `lo` to `hi`. A decimal
     field (weight, distance) takes numbers above 0 and at most `hi`, kept to hundredths.
@@ -207,7 +207,7 @@ CARDIO_DURATION = _rule("duration", MAX_CARDIO_DURATION, step="5", unit="s")
 WEIGHT = _rule("weight", MAX_WEIGHT, step="0.5", unit="kg")
 DISTANCE = _rule("distance", MAX_DISTANCE, step="0.1", unit="km")
 
-#: Each kind's plan fields (§3.1), as today's items have them (validate.normalise_*).
+#: Each kind's plan fields (§3.1), as today's items have them (plan_items.normalise_*).
 KIND_FIELDS: dict[Kind, dict[Field, FieldRule]] = {
     "strength": {r.name: r for r in (TARGET, SETS, REPS, DURATION, WEIGHT)},
     "mobility": {r.name: r for r in (TARGET, SETS, REPS, DURATION)},

@@ -11,10 +11,18 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import edits, insights, tracker_store, validate, week_store
+from tracker_api import (
+    edits,
+    insights,
+    mark_values,
+    plan_items,
+    shapes,
+    tracker_store,
+    week_store,
+)
 from tracker_api.config import Config
+from tracker_api.shapes import Item, PlanDays
 from tracker_api.types import TypeId
-from tracker_api.validate import Item, PlanDays
 from tracker_api.work import plain_measure
 
 from .test_api import WEEK, post_import, sign_up
@@ -48,22 +56,22 @@ def named(cases: list[dict[str, Any]]) -> list[Any]:
 @pytest.mark.parametrize("kind", ["food", "habit"])
 @pytest.mark.parametrize("case", named(CASES["normalise"]))
 def test_items_normalise_as_the_apps_do(case: dict[str, Any], kind: TypeId) -> None:
-    stored = validate.KIND_NORMALISERS[kind](case["item"])
+    stored = plan_items.KIND_NORMALISERS[kind](case["item"])
     assert stored == case["stored"]
     # A stored item reads as itself.
-    assert validate.KIND_NORMALISERS[kind](stored) == stored
+    assert plan_items.KIND_NORMALISERS[kind](stored) == stored
 
 
 @pytest.mark.parametrize("case", named(CASES["counted"]))
 def test_a_count_counts_against_its_number_a_day(case: dict[str, Any]) -> None:
-    assert validate.counted_sets(case["kind"], case["item"]) == case["sets"]
+    assert mark_values.counted_sets(case["kind"], case["item"]) == case["sets"]
 
 
 @pytest.mark.parametrize("case", named(CASES["counts"]))
 def test_which_marks_count(case: dict[str, Any]) -> None:
     kind, log = case["kind"], {"w": case["marks"]}
     assert insights.total_for(kind, log, "w") == case["total"]
-    assert [validate.mark_counts(kind, m) for m in case["marks"]] == case["days"]
+    assert [mark_values.mark_counts(kind, m) for m in case["marks"]] == case["days"]
     assert insights.day_counts(kind, [PLAIN], log) == [int(d) for d in case["days"]]
     # The goal is met by the days that count, and by no other.
     assert insights.goals_met(kind, [{**PLAIN, "target": case["total"]}], log) == 1
@@ -75,29 +83,29 @@ def test_which_marks_count(case: dict[str, Any]) -> None:
 
 
 def test_a_habit_starts_at_every_day_and_a_food_at_three() -> None:
-    assert validate.normalise_habit({"id": "s", "name": "Sleep"}) == {
+    assert plan_items.normalise_habit({"id": "s", "name": "Sleep"}) == {
         "id": "s",
         "name": "Sleep",
         "target": 7,
     }
-    assert validate.normalise_food({"id": "s", "name": "Soup"}) == {
+    assert plan_items.normalise_food({"id": "s", "name": "Soup"}) == {
         "id": "s",
         "name": "Soup",
         "target": 3,
     }
     for bad in (None, {}, {"id": 1, "name": "x"}, {"id": "x"}):
-        assert validate.normalise_habit(bad) is None
+        assert plan_items.normalise_habit(bad) is None
 
 
 @pytest.mark.parametrize("value", [None, "5", True, 2.5, float("nan")])
 def test_a_number_a_day_that_is_no_whole_number_is_1(value: object) -> None:
-    assert validate.normalise_per_day(value) == 1
+    assert plan_items.normalise_per_day(value) == 1
 
 
 def test_a_unit_cut_at_a_space_reads_as_itself() -> None:
-    cut = validate.normalise_unit("a" * 19 + " bcd")
+    cut = plan_items.normalise_unit("a" * 19 + " bcd")
     assert cut == "a" * 19
-    assert validate.normalise_unit(cut) == cut
+    assert plan_items.normalise_unit(cut) == cut
 
 
 def test_a_foods_measure_is_never_a_run() -> None:
@@ -105,20 +113,20 @@ def test_a_foods_measure_is_never_a_run() -> None:
     no write leaves, still counts nothing and keeps no recovery days."""
     run = {**PLAIN, "measure": "run"}
     for kind in ("food", "habit"):
-        assert validate.counted_sets(kind, run) == 0
-        assert validate.keeps_count(kind, run, 2) is False
+        assert mark_values.counted_sets(kind, run) == 0
+        assert mark_values.keeps_count(kind, run, 2) is False
         assert plain_measure(kind, run) is None
         assert plain_measure(kind, WATER) is None
-    assert set(validate.MEASURES).isdisjoint({*validate.ANSWER_MEASURES, validate.YES_MEASURE})
+    assert set(shapes.MEASURES).isdisjoint({*shapes.ANSWER_MEASURES, shapes.YES_MEASURE})
     # A count keeps up to 20, past a run's 4, and past its own number.
-    assert [validate.keeps_count("food", WATER, n) for n in (0, 1, 20, 21)] == [
+    assert [mark_values.keeps_count("food", WATER, n) for n in (0, 1, 20, 21)] == [
         True,
         True,
         True,
         False,
     ]
     for exercise in ("light", "count", "yes"):
-        stored = validate.normalise_exercise({**PLAIN, "measure": exercise, "perDay": 5})
+        stored = plan_items.normalise_exercise({**PLAIN, "measure": exercise, "perDay": 5})
         assert stored == {**PLAIN, "reps": 0}
 
 
@@ -146,7 +154,7 @@ def test_a_foods_measure_is_never_a_run() -> None:
 )
 def test_the_strict_check_names_what_is_wrong(fields: dict[str, Any], problem: str) -> None:
     for kind in ("food", "habit"):
-        checked = validate.strict_kind_item(kind, {**PLAIN, **fields})
+        checked = plan_items.strict_kind_item(kind, {**PLAIN, **fields})
         assert (checked.item, checked.problems) == (None, [problem])
 
 

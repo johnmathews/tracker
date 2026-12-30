@@ -4,8 +4,8 @@ import sqlite3
 from typing import Literal, TypedDict
 
 from .db import transaction
+from .shapes import Conversation, Turn
 from .store import QuotaExceeded, check_growth, turn_bytes, usage
-from .validate import Conversation, Turn
 
 
 class ConversationSummary(TypedDict):

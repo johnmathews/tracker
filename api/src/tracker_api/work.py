@@ -34,9 +34,10 @@ from datetime import date, timedelta
 from fractions import Fraction
 from typing import Any, Literal
 
+from .plan_items import MEASURED_KINDS, day_items
 from .programme import Activity, Kind, PlanValues
 from .programme_replay import ActivityDay, DayPlan, Replay, WeekPlan
-from .validate import MEASURED_KINDS, NO_COUNTS, CountLog, Item, Log, PlanDays, day_items
+from .shapes import NO_COUNTS, CountLog, Item, Log, PlanDays
 
 type Measure = Literal["work", "reps", "steps", "seconds", "distance", "time"]
 #: Each measure's unit, as the reply names it.

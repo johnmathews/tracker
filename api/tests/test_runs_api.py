@@ -28,6 +28,7 @@ from httpx2 import Response
 from tracker_api import (
     app,
     data,
+    export_format,
     insights,
     programme_replay,
     run_changes,
@@ -39,9 +40,9 @@ from tracker_api import (
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
+from tracker_api.export_format import parse_export
 from tracker_api.mcp_server import TrackerAccess
 from tracker_api.programme import Series
-from tracker_api.validate import parse_export
 
 from .conftest import ORIGIN, START, Clock
 from .fixtures import fixture_cases
@@ -2722,14 +2723,13 @@ def test_a_run_whose_tracker_doesnt_fit_costs_the_import_nothing(
 def test_a_file_brings_at_most_max_trackers_programmes_and_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from tracker_api import validate
 
-    monkeypatch.setattr(validate, "MAX_TRACKERS", 1)
+    monkeypatch.setattr(export_format, "MAX_TRACKERS", 1)
     entry = {"doc": {}, "createdAt": 1, "updatedAt": 1}
     two = [{**entry, "id": "a"}, {**entry, "id": "b"}]
-    assert [p["id"] for p in validate.normalise_programme_files(two)] == ["a"]
+    assert [p["id"] for p in export_format.normalise_programme_files(two)] == ["a"]
     runs: list[dict[str, Any]] = [{"tracker": t, "doc": {}, "start": TODAY} for t in ("a", "b")]
-    assert [r["tracker"] for r in validate.normalise_run_files(runs)] == ["a"]
+    assert [r["tracker"] for r in export_format.normalise_run_files(runs)] == ["a"]
 
 
 @pytest.mark.parametrize(("name", "case"), fixture_cases("programmes"), ids=lambda v: str(v)[:40])

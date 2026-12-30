@@ -20,7 +20,13 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `db.py`            | connections, the schema and its migrations                                                                            |
 | `types.py`         | the tracker-kind registry, the port of `src/lib/trackerTypes.ts`: kinds, their fields, the first three trackers' ids  |
 | `item_sections.py` | the item pages' arrangement per type (K66), the port of `src/lib/itemSections.ts`                                     |
-| `validate.py`      | the port of `src/lib/storage.ts` and `src/lib/transfer.ts`, the write checks REST and MCP share, `plan_source` (re-exported by `insights.py`) and the count rules `counted_sets` and `keep_counted` (K200) |
+| `validate.py`      | the write checks REST and MCP share, each refusing with a sentence that names the field |
+| `shapes.py`        | what an account's data looks like: the types, how much each may hold, and which ids and dates count |
+| `plan_items.py`    | a plan's items by kind, read and refused, and which plan, goal and days a week reads (`plan_source`, re-exported by `insights.py`) |
+| `mark_values.py`   | marks, counted sets and rest days: reading, packing into the database's masks, merging, and the count rules `counted_sets` and `keep_counted` (K200) |
+| `day_values.py`    | a plan's day values: what each day of a week changes in its items |
+| `item_details.py`  | an item's details as stored: notes, fields and recommended days, by week |
+| `export_format.py` | reading an export file of any version, the port of `src/lib/transfer.ts` |
 | `settings.py`      | the account's settings in one table, `SETTINGS`: what each may be, its column and its default. Reading a body or a file, the database and the keep-saved rule all follow it, and `fixtures/settings.json` holds it to the app's |
 | `values.py`        | numbers, text and JSON from outside, read as JavaScript reads them |
 | `programme.py`     | the `tracker-programme/1` format: its check (every problem with its path), the parameters, each field's expansion, and the JSON Schema it writes to `programme.schema.json` ([programmes.md](programmes.md)) |
@@ -140,19 +146,19 @@ The rules are ports of the web app's:
   else the latest earlier one, else the earliest (§3, item details). A row holding `{}` is the
   week's own. Its cases are in `fixtures/insights/details-source/`.
 - `total_for`, `day_counts`, `goal_met`, `goals_met` and `met_days` are `src/lib/tracker.ts`'s.
-  The tracker's kind decides which marks count (`validate.mark_counts`, K425). On strength, cardio
+  The tracker's kind decides which marks count (`mark_values.mark_counts`, K425). On strength, cardio
   and mobility every mark counts towards a goal, a missed day included. On food and habits
   (`great_only` in `types.py`) only a great day counts, in any drawing. A goal of 0 is never met.
   Only the items the week shows count. A day is met when its count reaches the tracker's daily target.
-- `validate.day_items` is `dayItems` (`src/lib/plans.ts`): the week's items as they stand on a
+- `plan_items.day_items` is `dayItems` (`src/lib/plans.ts`): the week's items as they stand on a
   day, 0 (Monday) to 6, with the week's day values (§3, Day values) laid over them. Sunday's are
   the items themselves. A week that shows another week's plan (carried forward) has no day values
   of its own, so every day reads the items.
-- `validate.week_goal_of` is `weekGoal` (`src/lib/tracker.ts`): an item's goal for the week is the
+- `plan_items.week_goal_of` is `weekGoal` (`src/lib/tracker.ts`): an item's goal for the week is the
   sum of its seven days' targets over 7, rounded up, in whole numbers. A week with one target all
   week keeps it. A goal of 3 changed to 5 from Wednesday gives 5, and to 0 from Wednesday gives 1.
   It is the programmes' rule (`programme_replay.week_goal`, programmes spec §6.2, K163), which
-  now calls `validate.week_goal_from`. In `week_summary`, `weeks`, `item_history` and
+  now calls `plan_items.week_goal_from`. In `week_summary`, `weeks`, `item_history` and
   `consistency`, an item's `target`, `goal_met` and the week's `goals_met` read this goal, so a
   week with no day values reads the item's own target as before. `goals` gives this goal too, for
   today's week, from its own day values (`week_store.load_week_days`).
@@ -239,8 +245,8 @@ more sets counts one set. The day keeps an ordinary mark: `partial-solid` below 
 `great-solid` at them. The count, 1 to 20, sits beside the mark in `counts`: day d holds bits 5d
 to 5d + 4, and 0 means no count. A count is stored only on a marked day, and only on an item
 that counts sets in the plan its week shows: a strength or mobility item with 1 or more sets
-(`validate.counted_sets`, K200, K207). The sets are the day's own (D6): a week whose sets change
-mid-week (§3, Day values) judges Monday by Monday's sets (`validate.day_items`), in the tick
+(`mark_values.counted_sets`, K200, K207). The sets are the day's own (D6): a week whose sets change
+mid-week (§3, Day values) judges Monday by Monday's sets (`plan_items.day_items`), in the tick
 write, `mark_day` and the import alike. The tick write and the import drop any other count and keep the
 mark. Every reader of marks reads the masks alone, so the count changes nothing they see.
 
@@ -253,11 +259,11 @@ migration.
 
 **A run's days of recovery** (K240). A run (`measure: "run"`) counts as one set, so its day is
 always `great-solid`. Its count is the days of recovery plus one, 1 to 4, since 0 is no count;
-`validate.recovery_days` takes the one away for every reader, and a count above 4 is dropped
+`mark_values.recovery_days` takes the one away for every reader, and a count above 4 is dropped
 with the mark kept. **Steps** (`measure: "steps"`, K238) count sets exactly as reps do.
 
 **Groups** (K277). A strength or mobility item may carry `group`, 1 to 40 characters once trimmed
-(`validate.normalise_group`, `MAX_GROUP`), which folds the items that share it, case aside, under
+(`plan_items.normalise_group`, `MAX_GROUP`), which folds the items that share it, case aside, under
 one row in the app's week. It lives in the item, inside `plans.items_json`, so it needed no
 migration. Cardio, food and habit items drop it, and a blank, over-long or non-text group drops out as the
 app drops it. A group's items stay together in the plan: the moves that make a group keep them so.
@@ -844,12 +850,12 @@ at 3 × 12 on Monday and Tuesday and 3 × 15 from Wednesday is:
   gets 400 `{"error": "invalid", "errors": [{"path": "days.6", "message": "…"}]}`, each problem
   with its JSON path and a sentence (the first 50), and nothing changes. An id that isn't letters, digits, `_`,
   `*` or `-` is quoted in the path, as a programme's keys are: `days.2["Push ups"]`.
-- Readers take a week's day values against its items as stored (`validate.normalise_plan_days`),
+- Readers take a week's day values against its items as stored (`day_values.normalise_plan_days`),
   so a value the items no longer take is not read. A programme tracker's rows never hold day
   values.
 
 **Measures and older tabs** (K427). A tab on code from before measures drops `measure`, `perDay` and
-`unit`, so its next plan write would erase them. The server keeps them (`validate.keep_measures`):
+`unit`, so its next plan write would erase them. The server keeps them (`plan_items.keep_measures`):
 
 - A food or a habit sent with no `measure` key keeps the saved `measure`, `perDay` and `unit` of the
   item with its id. They come from the week's own plan, else from the plan the week shows. A
@@ -912,7 +918,7 @@ account.
 
 **Item details** belong to weeks. A row is one item's document for one week, keyed by section,
 item id (1 to 128 characters) and the week's Monday. A week reads its own row. With none, it reads
-the latest earlier row, and with none of those, the earliest (`validate.details_source`, the rule
+the latest earlier row, and with none of those, the earliest (`item_details.details_source`, the rule
 `plan_source` follows for plans). A row holding `{}` is the week's own: a week cleared on purpose
 shows no details. The body of `PUT /details/{section}/{item}/{week}` is
 `{"details": {...}, "rev": n}`, where `rev` is the revision of that week's row the client last
@@ -1070,7 +1076,7 @@ left out, so the account's saved one stays.
 A file of version 6 or older holds one document per item. Reading it puts each document at one
 week of its tracker (D3), so every week shows it. That week is the Monday of the tracker's
 earliest plan or log week in the file, keys that aren't real dates aside
-(`validate.first_week`, the app's `firstWeek`). A tracker with neither puts it at the importing
+(`shapes.first_week`, the app's `firstWeek`). A tracker with neither puts it at the importing
 side's current week: `POST /import` passes the server's this week to `parse_export`.
 
 **Import** adds the file's trackers the account has no id for, after the account's own and in the
@@ -1884,7 +1890,7 @@ shape, with these differences:
   mark, and every week while they have neither) or from its end week on is left out. Each week has `programmeWeeks: []`, and the app labels
   it by its `monday`.
 - A week reads the plan it shows, its own or one carried forward, and each day its own values
-  (`validate.day_items`), so a change from Wednesday plans and counts from Wednesday. An activity
+  (`plan_items.day_items`), so a change from Wednesday plans and counts from Wednesday. An activity
   has a week only when it is in that week's plan. A timed item's stored `reps: 0` is not reps, so a
   weighted hold counts seconds. A food or a habit tracker has no activities.
 - A rest day (K218) changes nothing: its sessions stay planned, and its marks count.
@@ -2454,8 +2460,8 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
 
 ## 9. Validation parity
 
-`validate.py` mirrors the TypeScript normalisers rule for rule, including the places where Python
-differs by default:
+`plan_items.py`, `mark_values.py`, `day_values.py`, `item_details.py` and `export_format.py` mirror the
+TypeScript normalisers rule for rule, including the places where Python differs by default:
 
 - Numbers round half up like `Math.round`, not to even.
 - `true` is not a number.
@@ -2645,7 +2651,7 @@ Tests sit in `api/tests/`:
   holds both or neither, and a read inside a transaction leaves it open. A write that is part of
   another refuses to run without its transaction.
 - `test_types.py`: the registry against `fixtures/types/registry.json`, the `Section` literal,
-  `validate.py` reading it, the `strength` kind, cardio having no daily pick or target, and
+  the normalisers and `shapes.py` reading it, the `strength` kind, cardio having no daily pick or target, and
   mobility as strength without weight (a hold and reps, the weight dropped, reps or seconds not
   both).
 - `test_measures.py`: the cases of `fixtures/measures.json`, a food's or a habit's plan from an older

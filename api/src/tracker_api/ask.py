@@ -53,7 +53,8 @@ from starlette.types import Receive, Scope, Send
 from . import ask_history, insights, run_store, store, tracker_store
 from .config import Config
 from .db import connect, transaction
-from .validate import (
+from .export_format import normalise_answer
+from .shapes import (
     MAX_DETAILS_NOTES,
     MAX_QUESTION,
     AskStop,
@@ -62,7 +63,6 @@ from .validate import (
     Turn,
     is_conversation_id,
     is_week,
-    normalise_answer,
 )
 
 log = logging.getLogger(__name__)
