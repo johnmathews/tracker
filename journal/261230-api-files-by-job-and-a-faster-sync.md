@@ -53,3 +53,25 @@ Five files held several jobs each. The code moved as it was, one file per commit
   that changed. So were the list of routes with their inputs, and the list of tools an agent sees.
 - **Names:** a name used by two files lost its underscore. No file imports a private name.
 - **A test's patch has to name the file that looks the name up**, so many tests changed a line.
+
+## 4. After the release: agents' calls that timed out
+
+The release went live at 10:12 CET. The wrap-up then looked at why Claude's connection to Tracker had
+been refused as busy, and found a fault that was there before this release.
+
+- **Confirmed, in the live logs:** Claude's connector keeps a request open for about 240 seconds, and
+  has since at least 27 December. From 00:35 CET on 30 December, the calls sent beside one ended in
+  a 504 after 60 seconds.
+- **Confirmed, on a local server:** the request is `subscriptions/listen`. The MCP library answers it
+  with a stream even when the server asks for JSON. Since agents' calls joined the queue, the stream
+  held the account's one place. The account's other calls and its page loads got no answer.
+- **The fix:** the stream is switched off. The tools never change, so it had nothing to say.
+
+A review of the file split found no change in behaviour. It did find that nothing would notice a
+route file that forgot to give its turn back early, so a test now checks every route.
+
+## 5. What is deliberately not done
+
+- **304 for an unchanged answer:** fast enough without it (§2).
+- **Letting agents connect without queueing:** many sessions connecting at once can still be refused.
+  The queue's limits were set by load tests, so changing them needs another one (JOH-70).
