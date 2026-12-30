@@ -207,8 +207,8 @@ class Routing:
     conn: Callable[..., Any]
     #: The signed-in user, or 401 `auth`.
     user: Callable[..., identity.SessionUser]
-    #: The JSON object body.
-    body: Callable[..., Any]
+    #: The JSON object body of a write anybody may send: it checks no session.
+    open_body: Callable[..., Any]
     #: `ApiError(status, code, headers=None, **extra)`.
     fail: Callable[..., Exception]
 
@@ -221,7 +221,7 @@ def register(
     resource = origin + MCP_PATH
     Conn = Annotated[sqlite3.Connection, Depends(routing.conn)]
     User = Annotated[identity.SessionUser, Depends(routing.user)]
-    Body = Annotated[dict[str, Any], Depends(routing.body)]
+    Body = Annotated[dict[str, Any], Depends(routing.open_body)]
     fail = routing.fail
 
     @app.exception_handler(FormRefused)

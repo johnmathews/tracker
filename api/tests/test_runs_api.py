@@ -3025,6 +3025,24 @@ def test_every_route_takes_a_turn_or_is_known_not_to_need_one(client: TestClient
     assert without == set(WITHOUT_A_TURN.strip().splitlines())
 
 
+def test_a_turn_is_given_back_once_its_route_returns(client: TestClient) -> None:
+    """Without `scope="function"`, FastAPI holds a dependency until the answer is sent, and a slow
+    reader would hold a turn everybody waits for. Each file of routes has to say it."""
+    turns = {"sum_turn", "read_turn", "brief_turn", "signed_in_json", "import_text"}
+    seen = set()
+
+    def held(dependant: Any) -> list[str]:
+        name = getattr(dependant.call, "__name__", "")
+        if name in turns:
+            seen.add(name)
+        found = [name] if name in turns and dependant.scope != "function" else []
+        return found + [n for d in dependant.dependencies for n in held(d)]
+
+    routes = [r for r in client.app.routes if isinstance(r, APIRoute)]  # type: ignore[attr-defined]
+    assert {r.path: held(r.dependant) for r in routes if held(r.dependant)} == {}
+    assert seen == turns
+
+
 def test_a_page_reads_its_data_while_somebody_elses_programme_is_worked_out(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -281,7 +281,7 @@ def create_app(
         app,
         config,
         oauth.ClientResolver(config.oauth_client_hosts, config.clock, fetch),
-        oauth_api.Routing(conn=get_conn, user=current_user, body=open_json, fail=ApiError),
+        oauth_api.Routing(conn=get_conn, user=current_user, open_body=open_json, fail=ApiError),
     )
 
     # The exact path: a Mount would answer `/api/mcp` with a 307 to `/api/mcp/`, whose Location
