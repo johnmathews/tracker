@@ -99,7 +99,7 @@ Each activity has a `key` and a `name`, then the plan fields of its kind:
 | ---------- | ---------------------------------------------------------------------------------------------- |
 | `key`      | 1 to 40 characters of `a-z`, `0-9` and `-`, unique in the programme. It becomes the item's id. |
 | `name`     | 1 to 80 characters.                                                                            |
-| `notes`    | Optional markdown, up to 20,000 characters. It becomes the item's notes.                       |
+| `notes`    | Optional markdown, up to 20,000 characters. It becomes the item's notes. Leave out the days of the week: `recommendedDays` shows them (K504). |
 | `link`     | Optional, up to 500 characters. It becomes the item's Link field.                              |
 | `recommendedDays` | Optional: the days it is best done on, such as `["wed", "sat"]`, from `mon` to `sun`, each once (K418). The week colours their boxes until they are done. They have no effect on the goal. |
 | `target`   | Sessions a week, 0 to 7. Left out, 3.                                                          |

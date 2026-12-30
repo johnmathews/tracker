@@ -2047,6 +2047,12 @@ def test_programme_format_says_how_a_rest_behaves(agent: TestClient, token: str)
     assert "target to 0" in edit_week
 
 
+def test_programme_format_keeps_the_days_out_of_the_notes(agent: TestClient, token: str) -> None:
+    """K504: the activity's page shows the recommended days, so notes that repeat them are noise."""
+    notes = " ".join(tool(agent, token, "programme_format")["notes"])
+    assert "Leave the days out of the activity's `notes`" in notes
+
+
 def test_save_programme_takes_the_document_as_json_text(
     agent: TestClient, uid: int, writer: str
 ) -> None:

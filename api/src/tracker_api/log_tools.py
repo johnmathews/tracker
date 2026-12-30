@@ -213,8 +213,8 @@ RecommendedDaysArg = Annotated[
     Field(
         description="The days of the week the item is best done on, each once: mon, tue, wed, "
         "thu, fri, sat or sun. The app colours those days' boxes until each is marked or the "
-        "week's goal is met; they change no goal and no plan. From the current week on, as a "
-        "note; [] clears them."
+        "week's goal is met; they change no goal and no plan. Leave them out of the "
+        "`note`, which shows beside them. From the current week on, as a note; [] clears them."
     ),
 ]
 MARK_HELP = (

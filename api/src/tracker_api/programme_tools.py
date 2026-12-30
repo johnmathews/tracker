@@ -293,7 +293,8 @@ FORMAT_NOTES = [
     "of recovery it needs. Left out, an activity counts reps, or time with a duration.",
     "An activity may have `recommendedDays`, the days of the week it is best done on, such as "
     '["wed", "sat"]. The week colours those days\' boxes until each is marked or the week\'s '
-    "target is met. Give them here rather than only in the notes; any day still counts.",
+    "target is met; any day still counts. Leave the days out of the activity's `notes`: its page "
+    'shows them beside the notes, so "Mon and Thu." there says them twice.',
     "An override is an exception week. Its values replace the computed ones for the weeks it "
     "names, and the week after carries on as if it hadn't happened, as after a deload. A target "
     "of 0 is a rest: the activity has no sessions that week, its progression stops, and the week "
