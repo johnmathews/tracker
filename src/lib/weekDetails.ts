@@ -64,10 +64,10 @@ export function sameDetails(a: ItemDetails, b: ItemDetails): boolean {
  *
  * These pins are for display until the server answers. They come from this device's rows, which
  * can be stale, so they are never sent as writes of their own: the edit's write asks the server
- * to pin (`pin: true`), and the API's `data.put_details` writes the pins by the same rule from its
+ * to pin (`pin: true`), and the API's `week_store.put_details` writes the pins by the same rule from its
  * own rows, by the current week this device showed at the edit (K195). The server's pins are the
  * ones that count, and replace these (JOH-9).
- * `data.set_details_locked` pins the week before the same way.
+ * `week_store.set_details_locked` pins the week before the same way.
  */
 export function editWeek(
   rows: Readonly<DetailRows>,

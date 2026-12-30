@@ -12,7 +12,7 @@ import {
 
 /**
  * The colours a tracker can have (K434), in the order Customise trackers lists them. No green or red,
- * which are a day's marks. The API's `validate.TRACKER_COLOURS` holds the same seven.
+ * which are a day's marks. The API's `shapes.TRACKER_COLOURS` holds the same seven.
  */
 export const TRACKER_COLOURS = [
   'blue',
@@ -31,7 +31,7 @@ export function isTrackerColour(v: unknown): v is TrackerColour {
 /**
  * The account's trackers (K123, spec docs/specs/2026-11-14-account-trackers.md): each has an id,
  * a name, a kind, a position in the week, an optional daily target, and the weeks it covers. The
- * API's `validate.normalise_tracker` and `data.shows_in` hold the same rules, and the shared
+ * API's `export_format.normalise_tracker` and `tracker_store.shows_in` hold the same rules, and the shared
  * fixtures in `fixtures/transfer/parse/` keep the two in step.
  */
 export type TrackerInfo = {
