@@ -1,6 +1,8 @@
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
 import {
   activityOptions,
+  dayText,
+  firstChangeDay,
   numberOf,
   programmeWeekOn,
   sentenceCase,
@@ -14,6 +16,7 @@ import {
   boxValue,
   fieldLabel,
   inMinutes,
+  minutesWords,
   riseText,
   risesOf,
   setText,
@@ -22,6 +25,7 @@ import {
   weeksAhead,
   type Rise,
 } from '@/lib/programmeEdit'
+import { dayBefore } from '@/lib/runActions'
 import { dayRows, fromDayLine } from '@/lib/words'
 import { usePlannerStore } from '@/stores/planner'
 import { useProgrammesStore } from '@/stores/programmes'
@@ -67,9 +71,10 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
   const planner = usePlannerStore()
 
   const loadError = ref<string | null>(null)
-  // The run's grid is the page's (P4): read it, and again whenever the state lists a newer one.
+  // The run's grid is the page's (P4): read it, and again whenever the state lists a newer one or a
+  // new day has begun.
   watch(
-    () => [tracker(), sync.runs[tracker() ?? '']?.rev] as const,
+    () => [tracker(), sync.runs[tracker() ?? '']?.rev, sync.today] as const,
     async ([id]) => {
       if (id === null) return
       const res = await store.ensureRun(id)
@@ -81,10 +86,22 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
   const run = computed<Run | null>(() => store.byTracker[tracker() ?? ''] ?? null)
   const key = computed(() => activity() ?? '')
   const inRun = computed(() => run.value?.grid.activities.find((a) => a.key === key.value) ?? null)
-  /** Whether the activity can still change: neither it nor its programme has ended. */
+  /** An end set for a later day: the plan can't change from then on, and why, in words (K168). */
+  const ending = computed(() => {
+    const r = run.value
+    if (!r?.ended || r.status === 'ended') return null
+    const cancel = r.canReopen ? ' To change it, cancel the end on the programme’s page.' : ''
+    return `The programme ends on ${dayText(dayBefore(r.ended.from))}, so its plan can’t change.${cancel}`
+  })
+  /** Whether the activity can still change: neither it nor its programme has ended, or will. */
   const live = computed(() => {
     const ended = inRun.value?.endedOn
-    return !!inRun.value && run.value!.status !== 'ended' && !(ended && ended <= run.value!.today)
+    return (
+      !!inRun.value &&
+      !ending.value &&
+      run.value!.status !== 'ended' &&
+      !(ended && ended <= run.value!.today)
+    )
   })
   const paused = computed(
     () =>
@@ -191,6 +208,9 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
       : null,
   )
   const undoError = ref<string | null>(null)
+  /** The page has closed; what it was saving goes on. */
+  let closed = false
+  onScopeDispose(() => (closed = true))
   const saving = ref(0)
   let last: Promise<void> = Promise.resolve()
   /** The numbers waiting to be saved: leaving a box and then the page asks for one save, not two. */
@@ -237,7 +257,8 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
     const typed = drafts[box]
     const id = tracker()
     if (typed === undefined || id === null || !run.value || !samePerson()) return
-    if (!typed.trim() || numberOf(typed) === stored(box)) {
+    // While a save is under way the stored number may be about to change, so its turn decides.
+    if (!typed.trim() || (!saving.value && numberOf(typed) === stored(box))) {
       drop(box)
       return
     }
@@ -263,6 +284,7 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
     }
     const value = minutes ? Math.round(shown * 60) : shown
     const act = key.value
+    const name = inRun.value?.name ?? 'an activity'
     if (sending[box] === typed) return
     sending[box] = typed
 
@@ -271,6 +293,12 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
       if (!run.value) return
       const { today, grid } = run.value
       const was = valueOn(grid, act, field, day)!
+      const by = rise && risesOf(run.value, act, day).find((r) => r.field === field)?.by
+      // Put back to what it was before its turn came.
+      if (value === (rise ? by : was)) {
+        if (drafts[box] === typed) drop(box)
+        return
+      }
       const running = weekOf(grid, day)?.cells[act]?.state === 'running' && !paused.value
       const change: Change = rise
         ? { type: 'set-increase', activity: act, field, [rise.how]: value }
@@ -282,7 +310,10 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
           : null,
       )
       if ('error' in res) {
-        if (drafts[box] === typed) errors[box] = res.error
+        const why = minutes ? minutesWords(res.error) : res.error
+        if (drafts[box] === typed) errors[box] = why
+        // The page has closed, so nothing on it can say so.
+        if (closed && samePerson()) sync.notice = `Your change to ${name} wasn’t saved. ${why}`
         return
       }
       if (drafts[box] === typed) drop(box)
@@ -317,7 +348,7 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
     queue(async () => {
       const res = await send(id, {
         change: { type: 'undo', change: change.seq },
-        from: run.value!.today,
+        from: firstChangeDay(run.value!),
       })
       undoError.value = 'error' in res ? res.error : null
       if (!('error' in res) && saved.value?.seq === change.seq) saved.value = null
@@ -337,6 +368,7 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
     run,
     loadError,
     live,
+    ending,
     paused,
     offline: computed(() => store.offline),
     week,

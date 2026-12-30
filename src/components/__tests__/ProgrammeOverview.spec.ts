@@ -636,6 +636,13 @@ describe('the Changes tab', () => {
       preview: true,
     })
   })
+
+  it('counts Undo from the start of a run that hasn’t begun', async () => {
+    await openChanges({ ...RUN, today: '2026-10-01' })
+    await click(inDoc('programme-change-undo'))
+    await click(inDoc('change-preview-button'))
+    expect(changeCalls()[0]!.body).toMatchObject({ from: RUN.start })
+  })
 })
 
 describe('the overview offline (spec §11.2)', () => {

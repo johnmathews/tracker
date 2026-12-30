@@ -15,6 +15,7 @@ import { PROGRAMMES_HREF, cameFromProgrammes, itemHref, programmeHref } from '@/
 import { runControls, type Restarted, type RunAction, type RunActionBody } from '@/lib/runActions'
 import {
   dayText,
+  firstChangeDay,
   logSentence,
   primaryField,
   programmeOptions,
@@ -135,7 +136,7 @@ function openProgrammeChange(kind: ChangeKind): void {
     kind,
     field: null,
     activity: null,
-    from: run.value!.today,
+    from: firstChangeDay(run.value!),
     scope: 'on',
     undo: null,
   })
@@ -149,7 +150,7 @@ function openUndo(seq: number): void {
     kind: 'undo',
     field: null,
     activity: null,
-    from: run.value!.today,
+    from: firstChangeDay(run.value!),
     scope: 'on',
     undo: seq,
   })

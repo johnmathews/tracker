@@ -203,6 +203,9 @@ async function undo(): Promise<void> {
     </div>
   </div>
   <slot v-else name="words" />
+  <InlineMessage v-if="p.ending.value" tone="info" data-testid="programme-ending">{{
+    p.ending.value
+  }}</InlineMessage>
   <InlineMessage
     v-if="p.run.value && p.live.value && p.offline.value"
     tone="info"

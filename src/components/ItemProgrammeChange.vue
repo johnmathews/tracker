@@ -4,6 +4,7 @@ import { ChevronLeft } from '@lucide/vue'
 import { itemHref } from '@/lib/routes'
 import {
   activityOptions,
+  firstChangeDay,
   type ChangeKind,
   type ChangePreview,
   type Run,
@@ -50,7 +51,7 @@ function open(kind: ChangeKind): void {
     kind,
     field: null,
     activity: props.activity,
-    from: props.run.today,
+    from: firstChangeDay(props.run),
     scope: 'on',
     undo: null,
   }

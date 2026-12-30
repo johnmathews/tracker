@@ -3,6 +3,8 @@ import type { Run } from '@/lib/programmes'
 import {
   boxValue,
   fieldLabel,
+  itemOn,
+  minutesWords,
   riseText,
   risesOf,
   setText,
@@ -64,6 +66,37 @@ describe('A programme activity’s numbers on a day (K505)', () => {
       { field: 'duration', how: 'add', by: 10, every: 2, max: 90 },
     ])
     expect(risesOf(r, 'plank', '2026-11-20')[0]).toMatchObject({ how: 'rate', by: 10 })
+    // Made last, but counting from an earlier day: the one from the later day is in force.
+    r.log = [entry(9, '2026-11-12', { add: 3 }), entry(8, '2026-11-16', { add: 5 })]
+    expect(risesOf(r, 'plank', '2026-11-13')[0]!.by).toBe(3)
+    expect(risesOf(r, 'plank', '2026-11-16')[0]!.by).toBe(5)
+  })
+
+  it('gives an activity its values on the day, over its week’s last', () => {
+    const { grid } = run()
+    grid.weeks[3]!.cells.row!.splits.weight = [
+      { from: '2026-11-09', value: 35 },
+      { from: '2026-11-14', value: 40 },
+    ]
+    const row = { id: 'row', name: 'Barbell row', weight: 40, sets: 3 }
+    expect(itemOn(grid, row, '2026-11-12')).toMatchObject({ name: 'Barbell row', weight: 35 })
+    expect(itemOn(grid, row, '2026-11-14').weight).toBe(40)
+    expect(itemOn(grid, row, '2030-01-01')).toEqual(row)
+  })
+
+  it('puts the server’s seconds in minutes for a box in minutes, and leaves a date alone', () => {
+    expect(minutesWords('The duration goes in steps of 60, so give a multiple of 60.')).toBe(
+      'The duration goes in steps of 1 min, so give a multiple of 1 min.',
+    )
+    expect(minutesWords('The duration goes in steps of 5, so give a multiple of 5.')).toBe(
+      'The duration goes in steps of 5 s, so give a multiple of 5 s.',
+    )
+    expect(minutesWords('Week 6 comes to 90000 s. The most is 86400.')).toBe(
+      'Week 6 comes to 1,500 min. The most is 1,440 min.',
+    )
+    expect(minutesWords('The programme starts on Mon 4 Jan.')).toBe(
+      'The programme starts on Mon 4 Jan.',
+    )
   })
 })
 

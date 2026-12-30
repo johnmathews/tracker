@@ -4,6 +4,7 @@ import {
   dayText,
   docActivity,
   increaseOf,
+  increaseOn,
   madeOnText,
   reasonText,
   resolved,
@@ -18,7 +19,6 @@ import {
   type ActivityState,
   type Cell,
   type Field,
-  type LogEntry,
   type Run,
 } from '@/lib/programmes'
 
@@ -134,19 +134,6 @@ function increaseWords(
   return `${how} ${every > 1 ? `every ${every} weeks` : 'a week'}`
 }
 
-/** The Set increase changes of the field, not undone, oldest first. */
-function increases(run: Run, key: string, field: Field): LogEntry[] {
-  return run.log
-    .filter(
-      (e) =>
-        e.change.type === 'set-increase' &&
-        e.change.activity === key &&
-        e.change.field === field &&
-        e.undoneBy === null,
-    )
-    .reverse()
-}
-
 /**
  * How the field goes up as of today: the latest Set increase in force, else the document's rule.
  * A Set increase keeps the rule's cadence (§8.1).
@@ -159,9 +146,7 @@ function increaseNow(
 ): string {
   const rule = ruleOf(run, key, field)
   const every = Number(rule.every ?? 1)
-  const latest = increases(run, key, field)
-    .filter((e) => e.from <= run.today)
-    .at(-1)
+  const latest = increaseOn(run, key, field, run.today)
   if (latest) return increaseWords(latest.change, field, every, measure)
   const how = 'rate' in rule ? { rate: resolved(run, rule.rate) } : { add: resolved(run, rule.add) }
   return increaseWords(how, field, every, measure)

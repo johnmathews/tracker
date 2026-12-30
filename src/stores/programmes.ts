@@ -286,14 +286,16 @@ export const useProgrammesStore = defineStore('programmes', () => {
   }
 
   /**
-   * The tracker's run, read when it isn't here or the state lists a newer one (its `rev`). Reads
+   * The tracker's run, read when it isn't here, the state lists a newer one (its `rev`), or a day
+   * has begun since: its `today` and what the days say move on, and its `rev` doesn't. Reads
    * of one tracker at once share one request. A failure keeps what was here: the week view then
    * shows the boxes, and the item page says why.
    */
   async function ensureRun(tracker: string): Promise<Outcome<Run> | null> {
     const listed = sync.runs[tracker]
     const have = byTracker.value[tracker]
-    if (have && (!listed || listed.rev === have.rev)) return null
+    const old = have && sync.today !== null && have.today < sync.today
+    if (have && !old && (!listed || listed.rev === have.rev)) return null
     const pending = reading.get(tracker)
     if (pending) return pending
     const read = (async (): Promise<Outcome<Run>> => {

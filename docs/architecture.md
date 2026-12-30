@@ -2602,7 +2602,8 @@ back.
   `/state` for the Programmes page. `previewStart`, `start`, `loadRun`, `previewChange`,
   `confirmChange` and `endRun` call the routes in [api.md](api.md) §3.4, and so do the builder's
   `draft` (the newest call wins) and `replace` (a 409 comes back as a conflict with the server's
-  copy). `ensureRun` reads a tracker's run again when the state lists a newer `rev`. A read that failed
+  copy). `ensureRun` reads a tracker's run again when the state lists a newer `rev`, or once the server's
+  today is later than the run's: a new day doesn't change `rev`. A read that failed
   for a passing reason (offline, a server's fault, a busy server) is made again after the next good
   read of the state. After a save,
   `landing` holds the saved programme's id until the Library row has landed (K174). A start, a confirmed change and an end
@@ -2628,8 +2629,10 @@ back.
   that is left previews a Set value or Set increase and confirms it at once, one save after another, and
   tries once more when the plan moved on between the two. A Set value doesn't reach a week with its own
   number, a deload or one set by hand. When the preview shows that, an Edit week for the week on show is
-  sent instead. Undo is the log's own `undo`. Save in the foot waits for what is still saving, and stays
-  on a box with an error. The charts are `ItemCharts.vue`'s (`ui/programme-chart/`, K145, and the work).
+  sent instead. Undo is the log's own `undo`, from today or the start of a run still to begin
+  (`firstChangeDay`). Save in the foot waits for what is still saving, and stays on a box with an error.
+  Any other way out leaves the save running, and a refusal then goes to the sync notice. An end set for a
+  later day refuses every change, so the plan is in words from then on (`ending`). The charts are `ItemCharts.vue`'s (`ui/programme-chart/`, K145, and the work).
 - **The work charts** (K179–K181). The run's `work` is the server's (W4): a total over the
   weighted activities and a series per activity, each a week per grid week. The overview's Work
   tab, between Plan and Changes, is `ProgrammeWork.vue`: "The whole programme" with its line, the

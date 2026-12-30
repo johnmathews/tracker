@@ -3,6 +3,7 @@ import {
   activityMeasure,
   dayText,
   docActivity,
+  increaseOn,
   resolved,
   weekOf,
   type Field,
@@ -45,14 +46,7 @@ export function risesOf(run: Run, key: string, day: string): Rise[] {
   return ORDER.flatMap((field): Rise[] => {
     const written = doc?.[field]
     const rule = isRecord(written) ? written : {}
-    const set = run.log.find(
-      ({ change: c, undoneBy, from }) =>
-        c.type === 'set-increase' &&
-        c.activity === key &&
-        c.field === field &&
-        undoneBy === null &&
-        from <= day,
-    )?.change
+    const set = increaseOn(run, key, field, day)?.change
     const now = set ?? rule
     const how = now.rate !== undefined ? 'rate' : now.add !== undefined ? 'add' : null
     if (!how) return []
@@ -178,4 +172,33 @@ export function riseText(rise: Rise, style: FieldStyle): string {
       ? `${size}%`
       : `${boxValue(rise.field, size, style)}${unitAfter(rise.field)}`
   return `${label} now ${one ? 'goes' : 'go'} ${rise.by < 0 ? 'down' : 'up'} ${by} ${oftenText(rise.every)}.`
+}
+
+/**
+ * What the server says of a time, for a box in minutes. It counts in seconds, so each one becomes
+ * minutes, or says it is seconds when it isn't an exact number of minutes. A date or a week in the
+ * sentence stays as it is.
+ */
+export function minutesWords(message: string): string {
+  return message
+    .replace(
+      /\b(steps of|multiple of|goes to is|comes to|most is|least is|from|to) (-?\d+)(?: s\b)?/g,
+      (_, words: string, n: string) => {
+        const minutes = Number(n) / 60
+        const exact = Math.abs(minutes * 100 - Math.round(minutes * 100)) < 1e-9
+        return `${words} ${exact ? `${minutes.toLocaleString('en-US')} min` : `${n} s`}`
+      },
+    )
+    .replace('a whole number from', 'a time from')
+}
+
+/** The activity as its programme has it on `day`: the plan the tracker holds is its week's last. */
+export function itemOn<T extends { id: string }>(grid: Grid, item: T, day: string): T {
+  const now = Object.fromEntries(
+    ORDER.flatMap((field) => {
+      const value = valueOn(grid, item.id, field, day)
+      return value === undefined ? [] : [[field, value]]
+    }),
+  )
+  return { ...item, ...now }
 }

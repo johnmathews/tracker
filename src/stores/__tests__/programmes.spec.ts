@@ -455,6 +455,20 @@ describe('each programme tracker’s run (the week view and the item page)', () 
     expect(calls.filter((c) => c.path === '/runs/t1')).toHaveLength(2)
   })
 
+  it('reads the run again once a day has begun since, though its rev is the same', async () => {
+    serve({ 'GET /runs/t1': { body: RUN } })
+    const store = useProgrammesStore()
+    const sync = useSyncStore()
+    await store.ensureRun('t1')
+    sync.today = RUN.today
+    expect(await store.ensureRun('t1')).toBeNull()
+    sync.today = '2026-11-13'
+    const next = { ...RUN, today: '2026-11-13' }
+    serve({ 'GET /runs/t1': { body: next } })
+    expect(await store.ensureRun('t1')).toEqual({ ok: true, data: next })
+    expect(store.byTracker.t1!.today).toBe('2026-11-13')
+  })
+
   it.each([
     ['no connection', 'offline' as const],
     ['a gateway error', { status: 502 }],

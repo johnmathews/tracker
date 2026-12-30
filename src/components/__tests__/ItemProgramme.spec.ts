@@ -12,9 +12,11 @@ import type { ChangePreview, Run, Work } from '@/lib/programmes'
 import type { Tracker } from '@/lib/trackers'
 import { useDetailsStore } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
+import { useProgrammesStore } from '@/stores/programmes'
+import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
-import { withProgrammes, type Call, type Route } from './programmesApi'
+import { withProgrammes, type Call, type Reply, type Route } from './programmesApi'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
 import PREVIEW_JSON from '@/lib/__tests__/programmes/change-preview.json'
 import WORK_JSON from '@/lib/__tests__/programmes/work.json'
@@ -227,6 +229,16 @@ describe('a programme activity’s plan (K505)', () => {
     // K168: the end by its last day, as the overview says it; nothing in paused-ink.
     expect(byTestId('programme-lede').text()).toBe('Ended Sun 13 Dec.')
     expect(page().find('[data-testid="programme-lede-lead"]').exists()).toBe(false)
+  })
+
+  it('is words once an end is set for a later day, and says how to change it', async () => {
+    const ended = { from: '2026-11-16', reason: null, seq: 9 }
+    await openItem('row', { 'GET /runs/t1': { body: { ...RUN, ended, canReopen: true } } })
+    expect(boxes()).toEqual({})
+    expect(byTestId('programme-ending').text()).toBe(
+      'The programme ends on Sun 15 Nov, so its plan can’t change. To change it, cancel the end on the programme’s page.',
+    )
+    expect(foot()).toEqual(['Options', 'Save'])
   })
 
   it('is words offline, with one line saying why and the foot’s changes off', async () => {
@@ -598,6 +610,64 @@ describe('saving a number as its box is left (K506)', () => {
     await settle()
     expect(changeCalls().at(-1)!.body).toMatchObject({ preview: false, change: { value: 40 } })
     await vi.waitFor(() => expect(inDoc('item-page')).toBeNull())
+  })
+
+  it('keeps the old number typed again while the first save is under way', async () => {
+    const run = engine() as (body: unknown) => Reply
+    let answer = (): void => {}
+    const held = new Promise<void>((resolve) => (answer = resolve))
+    await openItem('row', {
+      'POST /runs/t1/changes': async (body) => {
+        await held
+        return run(body)
+      },
+    })
+    await put('weight', '40')
+    expect(changeCalls()).toHaveLength(1)
+    await put('weight', '35')
+    answer()
+    await settle()
+    await settle()
+    const confirmed = changeCalls()
+      .map((c) => c.body as { preview: boolean; change: { value: number } })
+      .filter((b) => !b.preview)
+    expect(confirmed.map((b) => b.change.value)).toEqual([40, 35])
+    expect(boxes().weight).toBe('35')
+  })
+
+  it('says a change wasn’t saved when the page closed before the answer', async () => {
+    await openItem('row', {
+      'POST /runs/t1/changes': {
+        status: 400,
+        body: {
+          error: 'invalid',
+          errors: [{ path: 'change.value', message: 'the weight goes in steps of 2.5.' }],
+        },
+      },
+    })
+    await page().get('input[data-field="weight"]').setValue('41')
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
+    await settle()
+    await vi.waitFor(() => expect(inDoc('item-page')).toBeNull())
+    await vi.waitFor(() =>
+      expect(useSyncStore().notice).toBe(
+        'Your change to Barbell row wasn’t saved. The weight goes in steps of 2.5.',
+      ),
+    )
+  })
+
+  it('counts Undo from the start of a run that hasn’t begun', async () => {
+    const early: Run = { ...RUN, today: '2026-10-01' }
+    await openItem('row', { 'GET /runs/t1': { body: early }, ...withEngine() })
+    await put('weight', '40')
+    calls.length = 0
+    // The engine here answers with the run as it stands, so its own today is put back.
+    const store = useProgrammesStore()
+    store.byTracker.t1 = { ...store.byTracker.t1!, today: '2026-10-01' }
+    await click(inDoc('plan-undo'))
+    expect(changeCalls()[0]!.body).toMatchObject({ change: { type: 'undo' }, from: RUN.start })
   })
 
   it('saves two boxes one after the other', async () => {

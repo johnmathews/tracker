@@ -11,6 +11,7 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { SHORT } from '@/lib/folded'
 import { offDays } from '@/lib/programmes'
 import { SCREEN, TODAY_NAME, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
+import { itemOn } from '@/lib/programmeEdit'
 import { doneToday, plannedText, todayStanding, type TodayStanding } from '@/lib/today'
 import type { Tracked } from '@/lib/tracker'
 import { planInWords } from '@/lib/trackerTypes'
@@ -57,7 +58,8 @@ const listed = computed(() => {
         const mark = trackers.markOf(id, item.id, today, week)
         const count = trackers.countOf(id, item.id, today, week)
         const now = onDay.get(item.id)
-        const plan = planInWords(kind, now ?? item)
+        // A programme's plan row is its week's last; its grid has today's (K502).
+        const plan = planInWords(kind, run ? itemOn(run.grid, item, key) : (now ?? item))
         return [{ item, plan, standing, done: doneToday(kind, now, mark, count) }]
       })
       return { tracker, rows }

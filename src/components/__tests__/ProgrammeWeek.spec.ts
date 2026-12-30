@@ -286,6 +286,21 @@ describe('Today, with a programme (K433)', () => {
     expect(names).toContain('Back squat')
     expect(names).not.toContain('Deadlift')
   })
+
+  it('says today’s numbers when a change counts from a later day this week', async () => {
+    const run = structuredClone(RUN)
+    const row = run.grid.weeks.find((w) => w.monday === WEEK)!.cells.row!
+    // The plan row holds the week's last value, as the server sends it.
+    row.values!.weight = 40
+    row.splits.weight = [
+      { from: WEEK, value: 35 },
+      { from: '2026-11-14', value: 40 },
+    ]
+    await mountWeek(run)
+    const text = wrapper.get('[data-testid="today-screen"]').text()
+    expect(text).toContain('35 kg')
+    expect(text).not.toContain('40 kg')
+  })
 })
 
 describe('a paused activity (spec §9.5)', () => {

@@ -28,3 +28,19 @@ instead, and the line says "in week 4 only".
 - Pressing Save while a box was still saving sent the same number twice.
 - With four buttons the foot took two lines on a phone. The buttons are closer together there.
 - The fit tests held the whole dialog to one 1280 by 800 window. They now hold everything above Charts to it.
+
+## 4. Faults the review found after the release
+
+A review of the pushed change found eight faults. Each has a test that fails on the released code. Two were older than the
+change: the run kept from the day before, and the overview's Undo.
+
+- **After midnight** an open app still counted from yesterday, so every number was refused. The run is read again once the
+  server's today moves on. Its `rev` doesn't change with the day.
+- **Undo before a programme starts** was dated today, and the server refuses a change from before the start. It counts from
+  the start now, on the overview too.
+- **Increase** showed the change made last, though the engine goes by the day a change counts from.
+- **An old number typed again** while the first save was under way was dropped as unchanged.
+- **Today** said a later day's numbers, because a programme's plan row holds its week's last.
+- **A refusal about a cardio time** was in seconds under a box in minutes.
+- **An end set for a later day** left boxes that couldn't save. The plan is in words, with a line that says why.
+- **A save refused after the page closed** said nothing. The sync notice says it now.

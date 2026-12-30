@@ -770,6 +770,29 @@ export function weekOf(grid: Grid, day: string): GridWeek | null {
   return grid.weeks.find((w) => w.monday <= day && day <= addDays(w.monday, 6)) ?? null
 }
 
+/** The first day a change can count from: today, or the start of a run that hasn't begun. */
+export function firstChangeDay(run: Pick<Run, 'today' | 'start'>): string {
+  return run.today < run.start ? run.start : run.today
+}
+
+/**
+ * The Set increase of the field in force on `day`, not undone. The engine applies changes by the day
+ * they count from, then in the order they were made, so the last made isn't always the one in force.
+ */
+export function increaseOn(run: Run, key: string, field: Field, day: string): LogEntry | undefined {
+  return run.log
+    .filter(
+      ({ change: c, undoneBy, from }) =>
+        c.type === 'set-increase' &&
+        c.activity === key &&
+        c.field === field &&
+        undoneBy === null &&
+        from <= day,
+    )
+    .sort((a, b) => (a.from === b.from ? a.seq - b.seq : a.from < b.from ? -1 : 1))
+    .at(-1)
+}
+
 /** The days an activity isn't running in the calendar week holding `day` (K419): none by default. */
 export function offDays(grid: Grid, activity: string, day: string): readonly Weekday[] {
   return weekOf(grid, day)?.cells[activity]?.off ?? []
