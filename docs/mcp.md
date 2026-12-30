@@ -183,7 +183,7 @@ week by the rule above. Its `item`, `before` and `after` are as they stand on `f
 change, send the fields it changed at their `before` values with `from_date` set to that `from`.
 A change from a day also replaces a later change that week to the same field, and that undo
 doesn't bring the later one back: `week_summary`'s `changes` shows any such change before the
-call. `add_item` and `remove_item` stay weekly, and the week's other items keep their day values.
+call. A week holds at most 200 items (K465): past that `add_item` is refused with `week: a week holds at most 200 items. Remove one first`. `add_item` and `remove_item` stay weekly, and the week's other items keep their day values.
 
 An item's note belongs to weeks, as its plan does. It is the note the item's row and its page show
 in the app for that week. A `note` sent to `add_item` or `update_item` goes to the current week,
@@ -253,12 +253,12 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   with `start_programme`, as any library programme. Each call adds another copy. The tools can't
   publish: publishing is in the app only, for an admin.
 - `start_programme(programme, start?, params?, name?)` returns `{tracker, run}`. `start` is
-  `YYYY-MM-DD`, today or later, today by default. `params` sets parameters by key, such as
+  `YYYY-MM-DD`, today or later, up to 52 weeks ahead (K464), today by default. `params` sets parameters by key, such as
   `{"squat": 50}`; the others keep their defaults. `name` is the tracker's, up to 60 characters.
 - `change_programme(tracker, change, from_date?, reason?, confirm?, rev?)` takes one change body
   ([programmes.md](programmes.md) §8), such as
   `{"type": "pause-activity", "activity": "squat", "weeks": 2}`, from `from_date` (today by
-  default) with an optional reason in the person's words. Without `confirm` it returns a preview:
+  default, up to 208 weeks ahead) with an optional reason in the person's words. Without `confirm` it returns a preview:
   `{preview: true, stale: false, message, rev, change, cells, blocking, endsShort, undoes,
   deletes}`, and nothing changes. Show the person the preview, then send the same call with
   `confirm: true` and the preview's `rev`. That returns `{preview: false, stale: false, message,
@@ -268,7 +268,7 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   reason, or the run's own `rev` from `get_programme`, the result is a fresh preview of the change
   sent with `stale: true`, and nothing changed.
 - `end_programme(tracker, from_date?, reason?, confirm?, rev?)` ends a run as End programme does
-  in the app: from `from_date`, today by default or a later day, with an optional reason in the
+  in the app: from `from_date`, today by default or a later day up to 208 weeks ahead, with an optional reason in the
   person's words. Without `confirm` it returns a preview: `{preview: true, stale: false, message,
   rev, end}`, and nothing changes. `end` is `{from, reason, lastWeek}`. `lastWeek` is the Monday
   of the last week the tracker shows, or null when it then shows in no week. `message` says the
@@ -279,7 +279,7 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   log, `from_date` and `reason`. If the run changed since, or the confirm sends another day or
   reason, the result is a fresh preview with `stale: true`, and nothing changed.
 - `restart_programme(tracker, start?, name?, confirm?, rev?)` starts a run again from week 1 as a
-  new tracker (K164). `start` is `YYYY-MM-DD`, today or later, today by default. `name` is the new
+  new tracker (K164). `start` is `YYYY-MM-DD`, today or later, up to 52 weeks ahead, today by default. `name` is the new
   tracker's, up to 60 characters, the old tracker's by default. The new run starts from the old
   run's own copy of the programme and the parameters it started with, so it works after the
   library programme is edited or deleted. Without `confirm` it returns a preview:
@@ -295,7 +295,7 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   name, the result is a fresh preview with `stale: true`, and nothing changed. A confirm sent twice
   previews again.
 - `reopen_programme(tracker, from_date?, reason?, confirm?, rev?)` carries on a run that End
-  programme stopped part way (K165). `from_date` is today by default, or a later day, and no
+  programme stopped part way (K165). `from_date` is today by default, or a later day up to 208 weeks ahead, and no
   earlier than the end's own day. A run a restart ended is refused: the new run replaces it
   (K167). The days from the end to the day before `from_date` count as a
   pause of the whole programme, and the run resumes at the programme week it stopped in. Without
@@ -614,7 +614,8 @@ from the same day, its result's `from` (§1).
 | `stale: true` from `change_programme` or another programme tool                      | The programme changed since the preview, so nothing changed. Show the fresh preview, then confirm with its `rev`.                                                                                                                                                                                                         |
 | `quota` in a tool error                                                              | The account is full (5 MiB). Delete old Ask conversations or library programmes in the app, or shorten long notes, then retry.                                                                                                                                                                                                                                            |
 | 405                                                                                  | The client sent a GET or a `DELETE`. The server accepts POST only, so use a client that supports it.                                                                                                                                                                                                                      |
-| 503 `busy`                                                                           | The server could not check the token because its database was busy or failing. This is not a bad token. Retry in a few seconds; the API log has the error.                                                                                                                                                                |
+| 503 `busy`                                                                           | The server could not check the token because its database was busy or failing. This is not a bad token. Retry in a few seconds; the API log has the error. |
+| `the server is busy, so nothing was done. Send this call again in a few seconds.` | Too many calls are waiting, 12 for one account or 20 for all (K467). Send fewer at once. The log has no error for this.                                                                                                                                                                |
 | claude.ai, Claude Code or ChatGPT cannot connect                                     | Cloudflare may block the sign-in requests before the tracker sees them. From outside your network, `curl -i https://<public host>/.well-known/oauth-authorization-server` must answer JSON, not a Cloudflare error page ([deployment.md](deployment.md) §5). claude.ai keeps its copy of these documents about 5 minutes. |
 | "error code: 1010" from `curl`                                                       | Cloudflare refused a client that is not a browser. Anthropic's servers need the custom rule in [deployment.md](deployment.md) §5.1, and OpenAI's need it too if Cloudflare's Security Events show them challenged (§5.2).                                                                                                 |
 | The page a refused app gets ends with "(unreachable)" or "(status)"                  | The API could not fetch the asking app's document: its egress proxy must allow `claude.ai:443`, `claude.com:443` and `chatgpt.com:443` ([deployment.md](deployment.md) §5.3).                                                                                                                                             |

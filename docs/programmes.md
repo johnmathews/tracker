@@ -287,7 +287,7 @@ same way, from the week on screen's Monday or today, whichever is later. A run e
 takes no more changes unless it is re-opened.
 
 **Restarting.** A restart starts a run again from week 1, as a new tracker, from today or a later
-day (K164). An agent's `restart_programme` does it, and so does `POST /api/runs/{tracker}/restart`,
+day up to 52 weeks ahead (K164, K464). An agent's `restart_programme` does it, and so does `POST /api/runs/{tracker}/restart`,
 each after a preview confirmed with its token (K167). The new run starts from the old run's own copy of the document
 and the parameters the old run started with, so it works after the library programme is edited or
 deleted. The new tracker takes the old one's name unless the agent gives another. A run still
@@ -377,8 +377,8 @@ goes in steps of 2.5, so give a multiple of 2.5." A set value must be a multiple
 step (K152) and no more than its progression's `max`; a hand-edit's needn't be. Every later week is then checked against the item's
 limits, as a document's are. Changes on the same day apply in log order.
 
-Undo is refused for an undo ("Make the change again instead."), for an end or a re-open, for a change already undone, and
-for a change that took effect before today. A change that no longer applies because one before it
+Undo is refused for an undo ("Make the change again instead."), for an end or a re-open, for a change already undone,
+for a change that took effect before today, and when it would put more than 30 activities on a day (K467). A change that no longer applies because one before it
 was undone, such as a resume with nothing paused, does nothing.
 
 ### 8.1 How a value change continues

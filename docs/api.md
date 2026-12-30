@@ -468,7 +468,16 @@ another `*.itsa-pizza.com` host, because the browser counts it as same-site. Bod
 get 413 `too-large` (8 KiB for the writes that need no session; 6 MiB for `POST /api/import`, so a
 full account's export goes back in whole; K463), counted as they stream in, so a chunked body is cut off at the limit rather than read
 whole. A body with nothing to send, such as logout's, is `{}`. A `DELETE` sends no body at all,
-but the same `Content-Type` header.
+but the same `Content-Type` header. A body over 32 KiB is handled one at a time, and an import
+that would take over about 42 MB of memory once parsed gets 413 `too-large` (K463).
+
+**Large answers take turns** (K467). Programmes, runs, imports, exports, Work charts, Ask's questions
+and an agent's calls are worked out one at a time, and page loads (`GET /state`) one at a time in a
+line of their own. An account waits for at most 12 of these answers, page loads included, and gets
+its next one once the last is sent. All accounts together wait for at most 20, and for 15 page
+loads. One more gets a 503 with `Retry-After` and no error code, which the app reads as offline: it
+tries the state and the queued writes again. An agent's call gets a JSON-RPC error (`-32000`) that
+says to send it again.
 
 | Method and path                            | Auth    | Does                                                                                                                                                |
 | ------------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -490,7 +499,7 @@ but the same `Content-Type` header.
 | `POST /trackers`                           | session | `{name, kind, id?, week?}` → 201 the new tracker; 200 and the stored one for an id it has (below)                                                   |
 | `PATCH /trackers/{id}`                     | session | `{rev, name?, position?, dailyTarget?, colour?}` → the tracker; 409 `conflict` with the server copy                                                          |
 | `POST /trackers/{id}/end`                  | session | `{week?}` → the tracker, ended from that week (Delete tracker, K122); a programme tracker's run ends (§3.4)                                         |
-| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 when the account waits for 5 large answers already, or all accounts for 20 (K467) |
+| `GET /trackers/{id}/work`                  | session | `?weeks=N` (1 to 156, 12 left out) → a plain tracker's `{total, activities}`, the last N weeks' work up to this one (below); 409 `programme-tracker` for a programme tracker, whose run carries its work; 503 when the account waits for 12 large answers already, or all accounts for 20 (K467) |
 | `PUT /plans/{section}/{week}`              | session | `{items, rev, days?}` → `{rev}`; 409 `conflict` with the server copy; 400 `invalid` for day values it can't take (below), or for more than 200 items (K465); a plan already over 200 can be saved with no more than it has. `section` is a tracker id; 409 `programme-tracker` for a programme tracker |
 | `PUT /ticks/{section}/{week}/{item}/{day}` | session | `{mark, sets?}` → `{days, counts}`, the week's seven marks and counts for that item; `sets` on an item that doesn't count sets is dropped, the mark kept (K200); 409 `locked-day` for a programme tracker's day before yesterday |
 | `PUT /rest/{section}/{week}/{day}`         | session | `{rest}` → `{}`: makes one day a rest day (true) or clears it (false), K218; 400 `invalid` for a tracker the account lacks; 409 `locked-day` for a programme tracker's day before yesterday (below) |
@@ -1711,7 +1720,7 @@ that isn't a programme tracker on the run routes. JSON keys are camelCase, as el
 
 | Status and code         | When                                                                                                                                              |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 400 `invalid`           | A document, start, change or end with problems: `{"error": "invalid", "errors": [{path, message}]}`, every problem at once, in order              |
+| 400 `invalid`           | A document, start, change or end with problems: `{"error": "invalid", "errors": [{path, message}]}`, its problems at once, in order, at most 200    |
 | 404 `not-found`         | No such programme, or no such programme tracker                                                                                                   |
 | 409 `conflict`          | A stale `rev`: the library's `{programme, rev}` with the server's copy; a change's, restart's or re-open's `{rev, preview}`, sent previewed again |
 | 409 `too-many`          | An add past 100 library programmes, or a start or restart past 100 trackers                                                                       |
@@ -1768,7 +1777,7 @@ documents count towards the quota (§3).
 **Starting.** `POST /programmes/{id}/start` takes `{params?, start?, name?}` and returns 201
 `{tracker, run}`: the new tracker (§3, Trackers) and its run (below).
 
-- `start` is a date, `YYYY-MM-DD`, today or later in `TIMEZONE`; today when left out. An earlier
+- `start` is a date, `YYYY-MM-DD`, today or later in `TIMEZONE`, up to 52 weeks ahead (K464); today when left out. An earlier
   one gets "a programme starts today or later." at `start`.
 - `params` maps parameter keys to numbers. Each must lie within its `min` and `max`, and fit every
   field that uses it. A key the programme lacks gets "the programme has no parameter called x." at
@@ -1871,7 +1880,7 @@ shape, with these differences:
 
 **Changes.** `POST /runs/{tracker}/changes` takes `{change, from, reason?, preview?, rev?}`.
 `change` is one of the bodies in [programmes.md](programmes.md) §8. `from` is its first day,
-`YYYY-MM-DD`, today or later. `reason` is up to 500 characters. `preview` is a boolean, true when
+`YYYY-MM-DD`, today or later, up to 208 weeks ahead (K464). `reason` is up to 500 characters. `preview` is a boolean, true when
 left out.
 
 - **A preview** writes nothing but the sealing, and returns `{preview: true, rev, change, cells,
@@ -1902,7 +1911,7 @@ later."), a long reason at `reason`, a confirm without a `rev` at `rev`, and a `
 a boolean at `preview`. A run End programme ended gets 409 `ended`.
 
 **End programme.** `POST /runs/{tracker}/end` takes `{from?, reason?}` and returns
-`{tracker, run}`. `from` is today, the default, or a later day. The tracker then shows in no week
+`{tracker, run}`. `from` is today, the default, or a later day, up to 208 weeks ahead. The tracker then shows in no week
 after the one holding the day before `from`, so the week holding `from` still shows unless it is a
 Monday; an end never brings a week back. Each goal in the weeks up to it counts its days before
 `from` only (K163); the weeks after it stay as they are. The end goes into the log as
@@ -1913,7 +1922,7 @@ already ended returns the tracker as it is. The MCP's `end_programme` ends a run
 after a preview confirmed with its `rev` (§3.1).
 
 **Restart.** `POST /runs/{tracker}/restart` takes `{start?, name?, preview?, rev?}` and starts
-the run again from week 1 as a new tracker (K164). `start` is today, the default, or a later day.
+the run again from week 1 as a new tracker (K164). `start` is today, the default, or a later day, up to 52 weeks ahead.
 `name` is the new tracker's, the old one's when left out. The new run takes the run's own copy of
 the document and the parameters it started with.
 
@@ -1934,7 +1943,7 @@ again. A start before today, a bad name or a confirm without a `rev` gets 400 `i
 past 100 trackers gets 409 `too-many`, and one past the quota 413 `quota`. Either writes nothing.
 
 **Re-open.** `POST /runs/{tracker}/reopen` takes `{from?, reason?, preview?, rev?}` and lifts an
-end that stopped a run part way (K165). `from` is today, the default, or a later day, and no
+end that stopped a run part way (K165). `from` is today, the default, or a later day up to 208 weeks ahead, and no
 earlier than the end's own day: an end set for a later day re-opens from that day. A preview (the
 default) returns `{preview: true, rev, reopen: {from, reason, week, paused, end, lastWeek}}`:
 `week` is the programme week it resumes at, `paused` the paused days `{from, to}` (null for none),
@@ -2448,7 +2457,8 @@ differs by default:
   character on both sides (`Array.from` in TypeScript).
 
 `tests/test_parity.py` runs every case in `fixtures/transfer/`, the same files the Vitest suite
-runs. A rule changed on one side without the other fails one of the two suites. The
+runs. A rule changed on one side without the other fails one of the two suites. The merged data is
+checked here alone: only the API merges, and the app says beforehand what a file adds. The
 `parse/cardio.json` case holds a cardio item to one normaliser (`normalise_cardio`,
 `normaliseCardio`): whole seconds capped at 86,400, km rounded and capped at 1,000 like a weight,
 and an exercise's fields dropped. The

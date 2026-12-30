@@ -752,8 +752,8 @@ listed in [api.md](api.md) §10):
   keys a cache holds, a cached section's and a cached tracker's; `-v5` added Cardio, K90; `-v6` the
   account's trackers, K123). It fails when the stored format changes under the same key, and when
   an older key isn't moved at sign-in.
-- `src/lib/__tests__/transfer.spec.ts`: every case in `fixtures/transfer/` (parsing an export and
-  merging one), plus building an export, a tracker's colour in it (K434), the merge summary and the download. Add a fixture rather
+- `src/lib/__tests__/transfer.spec.ts`: every case in `fixtures/transfer/` (parsing an export, and
+  what a merge would add; the API's tests run the merge), plus building an export, a tracker's colour in it (K434), the merge summary and the download. Add a fixture rather
   than an inline case when the behaviour is part of the export contract: the API's tests
   (`api/tests/test_parity.py`) read the same files.
 - `fixtures/transfer/parse/v6-*.json`: the version 6 cases: an empty file, sections by tracker id

@@ -1115,7 +1115,7 @@ an unplanned week carries forward from (§2). The import took its history from t
 the intended result.
 
 `fixtures/transfer/` holds the parse and merge cases as JSON, each with its expected result.
-`src/lib/__tests__/transfer.spec.ts` runs every case. The format is the contract for the API's
+`src/lib/__tests__/transfer.spec.ts` runs every parse case, and checks what each merge case adds. The format is the contract for the API's
 import and export as well: the API's tests (`api/tests/test_parity.py`) run the same files.
 `fixtures/types/registry.json` does the same for the tracker-type registry (§1).
 
