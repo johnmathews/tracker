@@ -9,8 +9,8 @@
 
 ## 1. What it does
 
-- **Today.** The app opens on Today, the screen before your trackers. **Planned for** today lists
-  the activities with today among their recommended days, and says how many are done. **Any day
+- **Today.** The app opens on Today, the screen before your trackers. First come
+  the activities with today among their recommended days, each with its plan beside it. **Any day
   this week** lists those with no recommended days, and those with fewer recommended days left than
   the goal still needs. An activity whose goal the other days already meet is on neither list. Each
   row has today's box, the same one as in the tracker. A press on a tracker's name goes to that

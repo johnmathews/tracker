@@ -337,6 +337,8 @@ every screen, and Arrange trackers became Customise trackers.
 On 2026-12-30 (K502, K503, K505 to K507, mockup `261230-today-and-activity-modal`) a row on Today got its plan
 in words under the name, "2 sets of 15", and each of its lists is centred by itself. A programme's activity got
 the page every other activity has, its numbers saved as they are typed, with Undo. Charts end that page.
+The same day (K508, K509, mockup `261230-today-shorter`) what is planned for today lost its heading and its count,
+each plan there moved beside its name, and rows got shorter. Labs has a second column for those who want it.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 
