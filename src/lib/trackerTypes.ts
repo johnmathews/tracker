@@ -23,7 +23,7 @@ import {
 } from '@/lib/storage'
 import { DEFAULT_SETTINGS, type PortableSettings } from '@/lib/accountSettings'
 import type { Tracked } from '@/lib/tracker'
-import { durationText } from '@/lib/words'
+import { durationText, timeWords } from '@/lib/words'
 
 /**
  * Tracker kinds (docs/architecture.md §1, K123): what a tracker records, and what follows from it.
@@ -236,6 +236,38 @@ function cardioChips(c: Cardio): [string | null, string | null] {
  */
 export function exerciseDetails(e: Exercise): string[] {
   return exerciseChips(e).filter((c) => c !== null)
+}
+
+/** An exercise's sets and amount in words (K502): "2 sets of 15", "1 set of 2 minutes each side". */
+function amountInWords(e: Exercise): string | null {
+  if (e.measure === 'run') return null
+  const sets = e.sets ? `${e.sets} ${e.sets === 1 ? 'set' : 'sets'}` : ''
+  const amount = e.duration
+    ? timeWords(e.duration)
+    : e.reps
+      ? `${e.reps}${e.measure === 'steps' ? ' steps' : ''}`
+      : ''
+  // Reps alone have no sets to say them for, so they read as the chip does.
+  if (!sets && amount && !e.duration) return exerciseChips(e)[0]
+  if (!sets || !amount) return sets || (amount ? `${amount}${e.perSide ? ' each side' : ''}` : null)
+  return `${sets} of ${amount}${e.perSide ? ' each side' : ''}`
+}
+
+/**
+ * A plan in words, as the Today screen says it (K502): "2 sets of 15", then "12 kg"; a cardio
+ * session's "30 minutes", then "5 km"; a count's "5 cups a day". The week keeps its short chips.
+ */
+export function planInWords(kind: TrackerTypeId, item: Tracked): string[] {
+  const { plan } = TRACKER_TYPES[kind]
+  if (plan === 'food') return foodDetails(item as Food)
+  if (plan === 'cardio') {
+    const { duration, distance } = item as Cardio
+    return [duration && timeWords(duration), distance && `${distance} km`].filter(
+      (w) => !!w,
+    ) as string[]
+  }
+  const e = item as Exercise
+  return [amountInWords(e), e.weight ? `${e.weight} kg` : null].filter((w) => w !== null)
 }
 
 /** A part of a changed week's chip (K287): plain, the old value, or the new one. */

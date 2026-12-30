@@ -73,6 +73,15 @@ export function durationText(seconds: number): string {
   return s ? `${min} min ${s} s` : `${min} min`
 }
 
+/** A time in whole words, as Today says a plan (K502): "45 seconds", "1 minute 30 seconds". */
+export function timeWords(seconds: number): string {
+  const min = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return [min && counted(min, 'minute', 'minutes'), s && counted(s, 'second', 'seconds')]
+    .filter(Boolean)
+    .join(' ')
+}
+
 /* ---- A plan change that counts from a day (K286, K288). ---- */
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -112,6 +121,15 @@ export function fromDayOptions(monday: Date, today: number | null, also?: number
           { length: Math.max(today, also ?? today) + 1 },
           (_, i) => Math.max(today, also ?? today) - i,
         )
+  return dayRows(monday, days, today)
+}
+
+/** FromDay's rows for `days` of the week starting `monday` (0 for Monday), in their order. */
+export function dayRows(
+  monday: Date,
+  days: readonly number[],
+  today: number | null,
+): FromDayOption[] {
   return days.map((d) => {
     const date = shortDate(dayOf(monday, d))
     return {

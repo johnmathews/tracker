@@ -66,17 +66,17 @@ async function mountApp(
 
 const byId = (id: string) => wrapper.get(`[data-testid="${id}"]`)
 const has = (id: string) => wrapper.find(`[data-testid="${id}"]`).exists()
-/** A list's rows as "Tracker: name, how its week stands". */
+/** A list's rows as "Tracker: name, its plan, a day that went by". */
 function rows(list: 'today-planned' | 'today-any-day'): string[] {
   return byId(list)
     .findAll('section')
     .flatMap((group) =>
-      group
-        .findAll('[data-testid="today-row"]')
-        .map(
-          (row) =>
-            `${group.get('h4').text()}: ${row.get('[data-testid="today-name"]').text()}, ${row.get('[data-testid="today-standing"]').text()}`,
-        ),
+      group.findAll('[data-testid="today-row"]').map((row) => {
+        const says = ['today-name', 'today-detail', 'today-missed'].flatMap((id) =>
+          row.findAll(`[data-testid="${id}"]`).map((el) => el.text()),
+        )
+        return `${group.get('h4').text()}: ${says.join(', ')}`
+      }),
     )
 }
 const mark = (from: Omit<DOMWrapper<Element>, 'exists'>, name: string) =>
@@ -119,8 +119,18 @@ describe('the Today screen (K432, K433)', () => {
     state.sections.exercise.log[WEEK]!.pu = [_, _, _, _, 'great', _, _]
     state.sections.exercise.counts = { [WEEK]: { pu: [0, 0, 0, 0, 2, 0, 0] } }
     await mountApp({ pu: ['fri'] }, state)
-    expect(rows('today-any-day')).toContain('Strength: Squats, 1 of 3 this week')
+    expect(rows('today-any-day')).toContain('Strength: Squats, 15 reps a set')
     expect(byId('today-planned').get('h3').text()).toBe('Planned for Fri 23 Oct Done')
+  })
+
+  it('says the plan as it stands today, in a week that changed on a day (K502)', async () => {
+    const state = ungrouped()
+    // Two sets until today, and four from tomorrow.
+    Object.assign(state.sections.exercise.plans[WEEK]![0]!, { sets: 4 })
+    const two = { pu: { sets: 2 } }
+    state.sections.exercise.days = { [WEEK]: { 0: two, 1: two, 2: two, 3: two, 4: two } }
+    await mountApp({ pu: ['fri'] }, state)
+    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
   })
 
   it('leaves out a tracker that ended before this week, though its days still show', async () => {
@@ -137,10 +147,10 @@ describe('the Today screen (K432, K433)', () => {
     expect(screens()).toEqual([TODAY_SCREEN, 'exercise', 'cardio', 'diet'])
     expect(byId('band-name').text()).toBe('Today')
     expect(byId('today-planned').get('h3').text()).toBe('Planned for Fri 23 Oct One to do')
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 0 of 2 this week'])
+    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
     expect(rows('today-any-day')).toEqual([
-      'Strength: Squats, 1 of 3 this week',
-      'Cardio: Cycling, 0 of 2, planned for Mon',
+      'Strength: Squats, 15 reps a set',
+      'Cardio: Cycling, 30 minutes, Planned for Mon',
     ])
   })
 
@@ -154,8 +164,8 @@ describe('the Today screen (K432, K433)', () => {
     await mark(byId('exercise-grid'), 'Push-ups').trigger('click')
     expect(mark(today, 'Push-ups').attributes('aria-label')).toContain('2 of 2')
     expect(byId('today-count').text()).toBe('Done')
-    // The row stays, and its week counts today.
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 1 of 2 this week'])
+    // The row stays, and says the same: no count of the week (K502).
+    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
     await mark(today, 'Push-ups').trigger('keydown', { key: 'Delete' })
     expect(useTrackersStore().markOf('exercise', 'pu', FRI)).toBeNull()
   })
@@ -189,7 +199,7 @@ describe('the Today screen (K432, K433)', () => {
   it('lists under Any day what its days still to come can’t finish (K478)', async () => {
     // Push-ups needs two days, and Saturday is one.
     await mountApp({ pu: ['sat'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
-    expect(rows('today-any-day')).toEqual(['Strength: Push-ups, 0 of 2 this week'])
+    expect(rows('today-any-day')).toEqual(['Strength: Push-ups, 2 sets of 12'])
   })
 
   it('leaves out a tracker on its rest day', async () => {
@@ -197,7 +207,7 @@ describe('the Today screen (K432, K433)', () => {
     useTrackersStore().toggleRest('exercise', FRI)
     await flushPromises()
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
-    expect(rows('today-any-day')).toEqual(['Cardio: Cycling, 0 of 2, planned for Mon'])
+    expect(rows('today-any-day')).toEqual(['Cardio: Cycling, 30 minutes, Planned for Mon'])
   })
 
   it('goes with another week and Edit plan, and comes back with today', async () => {
@@ -328,6 +338,6 @@ describe('the Today screen (K432, K433)', () => {
     usePlannerStore().refreshNow()
     await flushPromises()
     expect(byId('today-planned').get('h3').text()).toBe('Planned for Sat 24 Oct One to do')
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 0 of 2 this week'])
+    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
   })
 })

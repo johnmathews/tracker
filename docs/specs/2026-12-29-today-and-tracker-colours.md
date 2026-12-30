@@ -25,13 +25,13 @@ person scrolls through every tracker and matches the days by eye.
   first tracker.
 - **Planned for Tue 29 Dec** is over **Any day this week** (K438).
 - In each list a tracker has a tile, as wide as its longest row (K439). Tiles fit together as
-  a brick wall, so each list is as short as it can be (K501), in one centred block. Tab and a screen reader
-  keep the trackers' order. Settings › Labs › Width of Today is the most of the page the
-  block takes: 50%, 75% or 100% (K440). Folded, the tiles are one column.
+  a brick wall, so each list is as short as it can be (K501), and each list is centred by itself (K503). Tab and a screen reader
+  keep the trackers' order. Settings › Labs › Width of Today is the most of the page a
+  list takes: 50%, 75% or 100% (K440). Folded, the tiles are one column.
 - A tile has the tracker's name over its activities, a button that goes to that tracker's
   screen. An activity in a group of its tracker is listed on its own.
-- A row is today's DayMark, the name (a link to the activity's page), its plan's chips, and how the week
-  stands ("1 of 3 this week"). The DayMark is the tracker's own: the same press, count, keys, animation
+- A row is today's DayMark, the name (a link to the activity's page), and under the name its plan in
+  words, "2 sets of 15" (K502). The DayMark is the tracker's own: the same press, count, keys, animation
   and store action, so a mark made in either place shows in both.
 - Beside the Planned heading is how many are left: "Four to do", "Two of four done", "All four done".
 - Nothing planned: "Nothing planned for today." with no guilt and no suggestion to do more. An empty Any
@@ -46,7 +46,7 @@ isn't running.
 - **Planned:** today is one of its recommended days, and the week's goal isn't met by the other days.
 - **Any day this week:** the goal isn't met by the other days, and either it has no recommended days, or
   fewer are left after today than the goal still needs, whether or not one has gone by (K478). When one
-  went by without a mark, the row names the last of them: "0 of 2, planned for Mon".
+  went by without a mark, the row names the last of them: "Planned for Mon".
 
 "The other days" leave today out, so a row stays in place once it is marked. A row is done when today's
 mark is full: every set of a counted activity, a food's or a habit's great day, or any mark on the rest.

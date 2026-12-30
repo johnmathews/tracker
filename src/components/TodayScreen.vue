@@ -13,6 +13,7 @@ import { offDays } from '@/lib/programmes'
 import { SCREEN, TODAY_NAME, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { doneToday, plannedText, todayStanding, type TodayStanding } from '@/lib/today'
 import type { Tracked } from '@/lib/tracker'
+import { planInWords } from '@/lib/trackerTypes'
 import { showsIn, type TrackerInfo } from '@/lib/trackers'
 import { shortDate } from '@/lib/words'
 import { IconButton } from '@/components/ui/icon-button'
@@ -30,7 +31,7 @@ const trackers = useTrackersStore()
 const details = useDetailsStore()
 const programmes = useProgrammesStore()
 
-type Row = { item: Tracked; standing: TodayStanding; done: boolean }
+type Row = { item: Tracked; plan: string[]; standing: TodayStanding; done: boolean }
 
 /** Every activity in today's week that is in a list (K433), by tracker, in the planner's order. */
 const listed = computed(() => {
@@ -55,7 +56,9 @@ const listed = computed(() => {
         if (!standing) return []
         const mark = trackers.markOf(id, item.id, today, week)
         const count = trackers.countOf(id, item.id, today, week)
-        return [{ item, standing, done: doneToday(kind, onDay.get(item.id), mark, count) }]
+        const now = onDay.get(item.id)
+        const plan = planInWords(kind, now ?? item)
+        return [{ item, plan, standing, done: doneToday(kind, now, mark, count) }]
       })
       return { tracker, rows }
     })
@@ -75,11 +78,13 @@ const count = computed(() => {
 
 /** A short screen has no band, so its title is on a line of its own, after Menu (K284, K374). */
 const short = useMediaQuery(SHORT)
-/** The tiles' places (K501), and the lists as wide as they reach (K439). */
+/** The tiles' places (K501), and each list as wide as its own reach (K439, K503). */
 const lists = useTemplateRef<HTMLElement>('lists')
 useHugTiles(lists)
+/** A list, in the middle of the page and as wide as its tiles reach (`useHugTiles`). */
+const LIST = 'mx-auto w-(--hug,100%) max-w-full min-w-0 folded:w-full'
 const HEAD =
-  'flex flex-wrap gap-x-[calc(var(--u)*20)] pb-[calc(var(--u)*12)] text-[max(16px,calc(var(--u)*18))] leading-[1.35] font-normal text-ink-secondary folded:gap-x-5 folded:pb-3 folded:text-[18px]'
+  'flex gap-x-[calc(var(--u)*20)] whitespace-nowrap folded:flex-wrap pb-[calc(var(--u)*12)] text-[max(16px,calc(var(--u)*18))] leading-[1.35] font-normal text-ink-secondary folded:gap-x-5 folded:pb-3 folded:text-[18px]'
 const TILES =
   'relative gap-[max(12px,calc(var(--u)*20))] folded:grid folded:grid-cols-[minmax(0,1fr)] folded:gap-3'
 </script>
@@ -89,7 +94,8 @@ const TILES =
   261229-today-and-colours, 1A): what is planned for today across the trackers, and what can be done
   any day this week, one list over the other (K438). Each tracker has a tile of its own (TodayGroup,
   K439, mockup 261229-today-tiles, A), and they fit together as a brick wall, as short as they can be
-  (K501, mockup 261229-today-brick-wall, B), centred as one block. They stay in the trackers' order for
+  (K501, mockup 261229-today-brick-wall, B). Each list is centred by itself, its heading over its first
+  tile's left edge, whatever the setting (K503). The tiles stay in the trackers' order for
   Tab and a screen reader, wherever they stand. Settings › Labs has the most of the page they take (K440); on a small screen that
   is never less than 520u, so a tile keeps room for its rows. Folded, they are one column. It is a planner screen like the trackers'
   (`data-planner-screen`), under an id of its own, so the edge push, the wrap, the snaps, the arrows
@@ -127,15 +133,20 @@ const TILES =
     </SectionHeader>
     <div
       ref="lists"
-      class="mx-auto flex w-(--hug,100%) max-w-[min(100%,max(calc(var(--u)*520),var(--today-width)))] flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:mx-0 folded:w-auto folded:max-w-none folded:gap-y-8 folded:pt-4 short:pt-0"
+      class="mx-auto flex w-full max-w-[min(100%,max(calc(var(--u)*520),var(--today-width)))] flex-col gap-y-[calc(var(--u)*48)] pt-[calc(var(--u)*16)] folded:mx-0 folded:w-auto folded:max-w-none folded:gap-y-8 folded:pt-4 short:pt-0"
       :style="{ '--today-width': `${planner.todayWidth}%` }"
       data-testid="today-lists"
     >
-      <section class="min-w-0" aria-labelledby="today-planned" data-testid="today-planned">
+      <section
+        :class="LIST"
+        aria-labelledby="today-planned"
+        data-testid="today-planned"
+        data-hug-list
+      >
         <h3 id="today-planned" :class="HEAD">
-          <span data-hug>Planned for {{ shortDate(planner.now) }}</span
+          <span>Planned for {{ shortDate(planner.now) }}</span
           >{{ ' '
-          }}<span v-if="count" data-hug class="font-semibold text-ink" data-testid="today-count">{{
+          }}<span v-if="count" class="font-semibold text-ink" data-testid="today-count">{{
             count
           }}</span>
         </h3>
@@ -154,11 +165,12 @@ const TILES =
       </section>
       <section
         v-if="anyDay.length"
-        class="min-w-0"
+        :class="LIST"
         aria-labelledby="today-any-day"
         data-testid="today-any-day"
+        data-hug-list
       >
-        <h3 id="today-any-day" :class="HEAD"><span data-hug>Any day this week</span></h3>
+        <h3 id="today-any-day" :class="HEAD"><span>Any day this week</span></h3>
         <div :class="TILES" data-wall>
           <TodayGroup
             v-for="g in anyDay"

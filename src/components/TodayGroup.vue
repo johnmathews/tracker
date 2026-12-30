@@ -6,17 +6,15 @@ import { sprintToScreen } from '@/composables/screenSprint'
 import { itemHref } from '@/lib/routes'
 import { screenHeadingId } from '@/lib/screens'
 import type { TodayStanding } from '@/lib/today'
-import { standingText } from '@/lib/today'
+import { missedText } from '@/lib/today'
 import type { Tracked } from '@/lib/tracker'
-import { chipText } from '@/lib/trackerTypes'
 import { trackerTint, type TrackerInfo } from '@/lib/trackers'
-import { Chip } from '@/components/ui/chip'
 import { DayMark } from '@/components/ui/day-mark'
 
 const props = defineProps<{
   tracker: TrackerInfo
-  /** Its activities in this list, in the plan's order. */
-  rows: readonly { item: Tracked; standing: TodayStanding }[]
+  /** Its activities in this list, in the plan's order, each with its plan today in words (K502). */
+  rows: readonly { item: Tracked; plan: readonly string[]; standing: TodayStanding }[]
 }>()
 
 const planner = usePlannerStore()
@@ -27,10 +25,10 @@ const marks = useDayMarks(
   () => [today.value],
 )
 const shown = computed(() =>
-  props.rows.map(({ item, standing }) => ({
+  props.rows.map(({ item, plan, standing }) => ({
     item,
-    stands: standingText(standing),
-    chips: marks.chipsFor(item, today.value.week),
+    plan,
+    missed: missedText(standing),
     mark: marks.marksFor(item.id)[0] ?? null,
     count: marks.countsFor(item.id)[0]!,
     sets: marks.setsFor(item)[0]!,
@@ -45,12 +43,13 @@ const shown = computed(() =>
 <!--
   A tracker's tile in one of the Today screen's lists (TodayScreen card, K432, K439), as wide as its
   longest row: the tracker's name, a button that goes to its screen, over its colour's line (K434)
-  while it has one; then a row for each activity: today's DayMark, the name, its plan's chips and
-  how the week stands. Folded, how the week stands goes under the activity's name.
+  while it has one; then a row for each activity: today's DayMark, and the name over its plan in
+  words, "2 sets of 15" (K502, mockup 261230-today-and-activity-modal, 1B). One whose recommended day
+  went by says which after its plan. The week's count is the tracker's own to say.
 -->
 <template>
   <section
-    class="absolute w-max max-w-full min-w-0 rounded-lg border border-line bg-panel px-[max(12px,calc(var(--u)*20))] pt-[max(12px,calc(var(--u)*20))] pb-1 folded:static folded:w-auto folded:px-3.5 folded:pt-3 folded:pb-0.5"
+    class="absolute w-max max-w-full min-w-[min(100%,calc(var(--u)*340))] rounded-lg border border-line bg-panel px-[max(12px,calc(var(--u)*20))] pt-[max(12px,calc(var(--u)*20))] pb-1 folded:static folded:w-auto folded:min-w-0 folded:px-3.5 folded:pt-3 folded:pb-0.5"
     data-testid="today-tile"
   >
     <h4
@@ -70,13 +69,13 @@ const shown = computed(() =>
       <li
         v-for="row in shown"
         :key="row.item.id"
-        class="grid min-h-[calc(var(--u)*74)] grid-cols-[max(44px,calc(var(--u)*62))_minmax(0,1fr)_auto] items-center gap-x-[calc(var(--u)*14)] border-b border-line py-0.5 last:border-b-0 folded:min-h-[72px] folded:grid-cols-[calc(var(--n)*44)_minmax(0,1fr)] folded:gap-x-3.5 folded:py-1.5"
+        class="grid min-h-[calc(var(--u)*74)] grid-cols-[max(44px,calc(var(--u)*62))_minmax(0,1fr)] items-center gap-x-[calc(var(--u)*14)] border-b border-line py-0.5 last:border-b-0 folded:min-h-[72px] folded:grid-cols-[calc(var(--n)*44)_minmax(0,1fr)] folded:gap-x-3.5 folded:py-1.5"
         data-testid="today-row"
       >
         <!-- The DayMark fills its cell as in the week (`fill`), so the cell is a size container:
              the button's height and 7px more, and wide enough that its width never holds it back. -->
         <div
-          class="[container-type:size] -mx-[calc(var(--u)*7)] h-[max(51px,calc(var(--u)*62+7px))] folded:row-span-2 folded:-mx-1 folded:h-[calc(var(--n)*44+7px)]"
+          class="[container-type:size] -mx-[calc(var(--u)*7)] h-[max(51px,calc(var(--u)*62+7px))] folded:-mx-1 folded:h-[calc(var(--n)*44+7px)]"
         >
           <DayMark
             :name="row.item.name"
@@ -97,32 +96,24 @@ const shown = computed(() =>
             @toggle="marks.toggle(row.item.id, 0, $event)"
           />
         </div>
-        <span
-          class="flex min-w-0 flex-wrap items-baseline gap-x-[calc(var(--u)*12)] folded:gap-x-2"
-        >
+        <span class="flex min-w-0 flex-col items-start gap-y-px">
           <a
             :href="itemHref(tracker.id, row.item.id)"
-            class="min-w-0 rounded-[2px] text-(length:--name-text) leading-[1.2] font-semibold wrap-anywhere text-ink no-underline decoration-2 underline-offset-3 hover:underline"
+            class="max-w-full rounded-[2px] text-(length:--name-text) leading-[1.2] font-semibold wrap-anywhere text-ink no-underline decoration-2 underline-offset-3 hover:underline"
             data-slot="item-link"
             data-testid="today-name"
             >{{ row.item.name }}</a
           >
-          <Chip
-            v-for="d in row.chips"
-            :key="chipText(d)"
-            :parts="typeof d === 'string' ? undefined : d.parts"
-            :said="typeof d === 'string' ? undefined : d.said"
-            in-week
-            class="text-(length:--detail-text)"
-            data-testid="today-detail"
-            >{{ d }}</Chip
+          <span
+            v-if="row.plan.length || row.missed"
+            class="flex max-w-full flex-wrap gap-x-[max(10px,calc(var(--u)*14))] text-(length:--detail-text) leading-[1.35] text-ink-secondary tabular-nums"
           >
+            <span v-for="words in row.plan" :key="words" data-testid="today-detail">{{
+              words
+            }}</span>
+            <span v-if="row.missed" data-testid="today-missed">{{ row.missed }}</span>
+          </span>
         </span>
-        <span
-          class="ps-[calc(var(--u)*24)] text-(length:--detail-text) leading-[1.35] whitespace-nowrap text-ink-secondary tabular-nums folded:col-start-2 folded:ps-0"
-          data-testid="today-standing"
-          >{{ row.stands }}</span
-        >
       </li>
     </ul>
   </section>

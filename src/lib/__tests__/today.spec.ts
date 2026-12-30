@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { doneToday, plannedText, standingText, todayStanding } from '@/lib/today'
+import { doneToday, missedText, plannedText, todayStanding } from '@/lib/today'
 import type { TodayActivity } from '@/lib/today'
 import { WEEKDAYS, type Mark, type Weekday } from '@/lib/storage'
 import type { Item } from '@/lib/trackerTypes'
@@ -33,32 +33,27 @@ describe('todayStanding (K433)', () => {
   it('plans a recommended day whose week’s goal the other days don’t meet', () => {
     expect(standing(EMPTY, ['wed', 'sat'])).toEqual({
       list: 'planned',
-      total: 0,
-      goal: 2,
       passed: null,
     })
     expect(standing(['great', _, _, _, _, _, _], ['wed', 'sat'])).toMatchObject({
       list: 'planned',
-      total: 1,
     })
     // The other days meet it: nothing more to do today.
     expect(standing(['great', 'great', _, _, _, _, _], ['wed', 'sat'])).toBeNull()
   })
 
-  it('keeps a row once it is marked, today’s mark counting in the week’s total alone', () => {
+  it('keeps a row once it is marked, today’s mark left out of what the other days did', () => {
     expect(standing(['great', _, 'great', _, _, _, _], ['wed', 'sat'])).toEqual({
       list: 'planned',
-      total: 2,
-      goal: 2,
       passed: null,
     })
-    expect(standing(['great', _, 'great', _, _, _, _], [])).toMatchObject({ list: 'any', total: 2 })
+    expect(standing(['great', _, 'great', _, _, _, _], [])).toMatchObject({ list: 'any' })
     // Marked a day ahead, past the goal: the other days meet it.
     expect(standing(['great', _, 'great', 'great', _, _, _], [])).toBeNull()
   })
 
   it('lists an activity with no recommended days for any day until its goal is met', () => {
-    expect(standing(EMPTY, [])).toEqual({ list: 'any', total: 0, goal: 2, passed: null })
+    expect(standing(EMPTY, [])).toEqual({ list: 'any', passed: null })
     expect(standing(['great', 'missed', _, _, _, _, _], [])).toBeNull()
   })
 
@@ -66,8 +61,6 @@ describe('todayStanding (K433)', () => {
     // Monday went by, and Saturday alone can't make two.
     expect(standing(EMPTY, ['mon', 'sat'])).toEqual({
       list: 'any',
-      total: 0,
-      goal: 2,
       passed: 'mon',
     })
     // Two are still to come.
@@ -81,8 +74,6 @@ describe('todayStanding (K433)', () => {
     for (const today of [0, 1, 2, 3, 4]) {
       expect(standing(EMPTY, ['sat', 'sun'], { ...five, today })).toEqual({
         list: 'any',
-        total: 0,
-        goal: 5,
         passed: null,
       })
     }
@@ -92,7 +83,6 @@ describe('todayStanding (K433)', () => {
     // Two done leave three to do, one more than the weekend has.
     expect(standing(['great', 'great', _, _, _, _, _], ['sat', 'sun'], five)).toMatchObject({
       list: 'any',
-      total: 2,
     })
     // Three done: Saturday and Sunday make five.
     expect(standing(['great', 'great', _, 'great', _, _, _], ['sat', 'sun'], five)).toBeNull()
@@ -103,8 +93,6 @@ describe('todayStanding (K433)', () => {
     const three = { item: { ...item, target: 3 } }
     expect(standing(['great', _, _, _, _, _, _], ['mon', 'sat'], three)).toEqual({
       list: 'any',
-      total: 1,
-      goal: 3,
       passed: null,
     })
     expect(standing([_, 'great', _, _, _, _, _], ['mon', 'tue'], three)).toMatchObject({
@@ -118,7 +106,6 @@ describe('todayStanding (K433)', () => {
     const rest = NO_REST.map((_on, day) => day === 5)
     expect(standing(['great', _, _, _, _, _, _], ['mon', 'sat'], { rest })).toMatchObject({
       list: 'any',
-      total: 1,
     })
   })
 
@@ -137,7 +124,6 @@ describe('todayStanding (K433)', () => {
     // Paused on Saturday: Monday went by, and no day is left.
     expect(standing(['great', _, _, _, _, _, _], ['mon', 'sat'], { off: ['sat'] })).toMatchObject({
       list: 'any',
-      total: 1,
     })
     // Started today, after its one recommended day: any day will do.
     expect(standing(EMPTY, ['mon'], { off: ['mon', 'tue'] })).toMatchObject({
@@ -150,12 +136,12 @@ describe('todayStanding (K433)', () => {
     // Three until Wednesday, then none: 6 over 7 days is a goal of 1.
     const days = { '0': { pu: { target: 3 } }, '1': { pu: { target: 3 } } }
     const zero = { item: { ...item, target: 0 }, days }
-    expect(standing(EMPTY, [], zero)).toMatchObject({ list: 'any', goal: 1 })
+    expect(standing(EMPTY, [], zero)).toMatchObject({ list: 'any' })
   })
 
   it('counts a food’s great days alone (K425)', () => {
     const food = { kind: 'food' as const }
-    expect(standing(['great', 'partial', _, _, _, _, _], [], food)).toMatchObject({ total: 1 })
+    expect(standing(['great', 'partial', _, _, _, _, _], [], food)).toMatchObject({ list: 'any' })
     expect(standing(['great', 'great', _, _, _, _, _], [], food)).toBeNull()
   })
 
@@ -207,12 +193,8 @@ describe('the words (K432, voice)', () => {
     expect(plannedText(11, 12)).toBe('11 of 12 done')
   })
 
-  it('says how the week stands, naming a recommended day that went by', () => {
-    expect(standingText({ list: 'planned', total: 1, goal: 3, passed: null })).toBe(
-      '1 of 3 this week',
-    )
-    expect(standingText({ list: 'any', total: 0, goal: 2, passed: 'mon' })).toBe(
-      '0 of 2, planned for Mon',
-    )
+  it('names a recommended day that went by, and says nothing without one', () => {
+    expect(missedText({ list: 'any', passed: 'mon' })).toBe('Planned for Mon')
+    expect(missedText({ list: 'planned', passed: null })).toBe('')
   })
 })

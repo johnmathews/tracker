@@ -1,0 +1,60 @@
+<title>Today in words, and one activity dialog</title>
+<meta name="claude:search" content="A design mockup for a weekly training tracker app. Three choices with live drawings: how a row on the Today screen says its plan in words, where the charts go in an activity’s dialog, and how a change to a programme is saved. Press boxes and days, and type in the numbers, in light and dark and on a phone.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="tokens.css"><link rel="stylesheet" href="proto.css">
+<style>
+  body { margin: 0; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); }
+  .mockup-page {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: var(--space-8, 32px) var(--space-16, 64px);
+    max-width: 1500px; margin: 0 auto; display: grid; gap: var(--space-12, 48px);
+  }
+  .mockup-head { display: grid; gap: var(--space-2, 8px); max-width: 70ch; }
+  .mockup-head h1, .option h2 { margin: 0; text-wrap: balance; }
+  .mockup-head p, .option p { margin: 0; }
+  .mockup-meta { color: var(--ink-secondary); }
+  .option { display: grid; gap: var(--space-4, 16px); }
+  .option-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2, 8px) var(--space-3, 12px); }
+  .option-tag { color: var(--ink-secondary); }
+  .option[data-recommended] .option-tag::after { content: " · Recommended"; color: var(--ink); }
+  /* The same stage in light and in dark, side by side; stacked on a phone. Each pane is a
+     data-theme subtree, so the system's own tokens switch inside it. */
+  .panes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: var(--space-4, 16px); }
+  .pane { min-width: 0; background: var(--canvas); color: var(--ink); border: 1px solid var(--line);
+          border-radius: var(--radius-lg, 10px); padding: var(--space-4, 16px); overflow-x: auto; }
+  .pane-label { color: var(--ink-secondary); margin: 0 0 var(--space-3, 12px); }
+  .measures { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); }
+  .measures li { border: 1px solid var(--line); border-radius: var(--radius-sm, 4px); padding: 2px var(--space-2, 8px); font-variant-numeric: tabular-nums; }
+  .measures li[data-pass="no"] { border-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  .panes.wide { grid-template-columns: minmax(0, 1fr); }
+  .pane { padding: 12px; }
+  .panes { align-items: start; }
+  .q { display: grid; gap: 8px; max-width: 70ch; padding-top: 24px; border-top: 1px solid var(--line); }
+  .q h2, .q p, .option h3 { margin: 0; }
+  .duo { display: grid; grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr); gap: var(--space-4, 16px); align-items: start; }
+  .panes.big { grid-template-columns: repeat(auto-fit, minmax(min(100%, 600px), 1fr)); }
+  @media (max-width: 760px) { .duo { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<main class="mockup-page">
+<header class="mockup-head"><p class="caption mockup-meta">Mockup, 30 December 2026</p>
+<h1 class="title-1">Today in words, and one activity dialog</h1>
+<p class="body">Three choices: how a row on Today reads, where the charts go in an activity’s dialog, and how a change to a programme is saved.</p>
+<p class="body">Everything is live. Press a box to mark it, type in a number, press a day.</p></header>
+
+<header class="q" id="q1"><h2 class="title-1">1. A row on Today</h2><p class="body">In all three, the plan is in words, the week’s count is gone, and each list is centred at any width. An activity you missed still says which day it was planned for.</p></header>
+<section class="option" id="q1b" data-recommended aria-labelledby="q1b-h"><div class="option-head"><h3 class="title-2" id="q1b-h">Under the name</h3><span class="label option-tag">1B</span></div><p class="body">Names line up, and so do plans. The rows are no taller than now, and a phone reads the same way.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide window, Width of Today at 100%.</p><div data-today data-row="B" data-w="1440" data-h="1010"></div></div><div class="duo"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. The same window.</p><div data-today data-row="B" data-w="1440" data-h="1010"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">A phone.</p><div data-today data-row="B" data-shape="phone" data-h="760"></div></div></div></div></section>
+<section class="option" id="q1a" aria-labelledby="q1a-h"><div class="option-head"><h3 class="title-2" id="q1a-h">After the name</h3><span class="label option-tag">1A</span></div><p class="body">The closest to now. Where a plan starts depends on how long the name is.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide window, Width of Today at 100%.</p><div data-today data-row="A" data-w="1440" data-h="1010"></div></div><div class="duo"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. The same window.</p><div data-today data-row="A" data-w="1440" data-h="1010"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">A phone.</p><div data-today data-row="A" data-shape="phone" data-h="760"></div></div></div></div></section>
+<section class="option" id="q1c" aria-labelledby="q1c-h"><div class="option-head"><h3 class="title-2" id="q1c-h">At the right</h3><span class="label option-tag">1C</span></div><p class="body">The plan takes the place of the week’s count. These are the widest panels, so at this width the two under Any day no longer fit side by side. A phone puts the plan under the name.</p><div class="panes wide"><div class="pane" data-theme="light"><p class="caption pane-label">Light. A wide window, Width of Today at 100%.</p><div data-today data-row="C" data-w="1440" data-h="1010"></div></div><div class="duo"><div class="pane" data-theme="dark"><p class="caption pane-label">Dark. The same window.</p><div data-today data-row="C" data-w="1440" data-h="1010"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">A phone.</p><div data-today data-row="C" data-shape="phone" data-h="760"></div></div></div></div></section>
+
+<header class="q" id="q2"><h2 class="title-1">2. The activity’s dialog</h2><p class="body">The same dialog in a programme or out of one. The plan, the recommended days and your notes are at the top. A programme’s activity adds Increase. Its measure and sides are fixed by the programme, so they read as words. Pause and End take the place of Remove.</p></header>
+<section class="option" id="q2a" data-recommended aria-labelledby="q2a-h"><div class="option-head"><h3 class="title-2" id="q2a-h">Charts at the bottom</h3><span class="label option-tag">2A</span></div><p class="body">Charts have a section of their own under everything else. On a small laptop you scroll to reach them.</p><div class="panes big"><div class="pane" data-theme="light"><p class="caption pane-label">Push-ups, in a programme.</p><div data-dialog="push"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Single-arm swings, in a programme, with a weight.</p><div data-dialog="swing"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Squats, not in a programme.</p><div data-dialog="squat"></div></div><div class="pane" data-theme="light"><p class="caption pane-label">Push-ups on a phone.</p><div data-dialog="push" data-shape="phone"></div></div></div></section>
+<section class="option" id="q2b" aria-labelledby="q2b-h"><div class="option-head"><h3 class="title-2" id="q2b-h">Charts closed until you press</h3><span class="label option-tag">2B</span></div><p class="body">The section is one line until you open it, so the dialog is about a quarter shorter and fits a laptop without scrolling.</p><div class="panes big"><div class="pane" data-theme="light"><p class="caption pane-label">Push-ups, in a programme. Press Charts.</p><div data-dialog="push" data-charts="closed"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">Squats, not in a programme.</p><div data-dialog="squat" data-charts="closed"></div></div></div></section>
+
+<header class="q" id="q3"><h2 class="title-1">3. Saving a change to a programme</h2><p class="body">You type in the box, as in any other activity. Here Reps went from 15 to 17.</p></header>
+<section class="option" id="q3a" data-recommended aria-labelledby="q3a-h"><div class="option-head"><h3 class="title-2" id="q3a-h">Saved as you leave the box</h3><span class="label option-tag">3A</span></div><p class="body">It works as every other activity does. A line says what the weeks are now, with Undo.</p><div class="panes big"><div class="pane" data-theme="light"><p class="caption pane-label">Reps changed to 17.</p><div data-dialog="push" data-charts="closed" data-show="Reps:17"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">The same, dark.</p><div data-dialog="push" data-charts="closed" data-show="Reps:17"></div></div></div></section>
+<section class="option" id="q3b" aria-labelledby="q3b-h"><div class="option-head"><h3 class="title-2" id="q3b-h">Confirm first</h3><span class="label option-tag">3B</span></div><p class="body">The same line, but nothing changes until you press Confirm change. One more press each time.</p><div class="panes big"><div class="pane" data-theme="light"><p class="caption pane-label">Reps changed to 17, not saved yet.</p><div data-dialog="push" data-charts="closed" data-save="check" data-show="Reps:17"></div></div><div class="pane" data-theme="dark"><p class="caption pane-label">The same, dark.</p><div data-dialog="push" data-charts="closed" data-save="check" data-show="Reps:17"></div></div></div></section>
+</main>
+<script src="proto.js"></script>

@@ -30,12 +30,9 @@ export type TodayActivity = {
   today: number
 }
 
-/** An activity on the Today screen: its list, and how its week stands. */
+/** An activity on the Today screen: its list, and a day of it that was missed. */
 export type TodayStanding = {
   list: 'planned' | 'any'
-  /** The days that count this week, today's too, and the week's goal. */
-  total: number
-  goal: number
   /** In Any day: the last recommended day that has gone by without a mark; null with none. */
   passed: Weekday | null
 }
@@ -62,14 +59,13 @@ export function todayStanding(a: TodayActivity): TodayStanding | null {
   // A programme has no recommended day on a day it isn't running (K419).
   const recommended = a.recommended.filter((day) => !off.includes(day))
   const left = recommendedLeft(kind, item, others, days, recommended, rest)
-  const stands = { total: totalFor(kind, week, item.id), goal }
-  if (left[today]) return { list: 'planned', ...stands, passed: null }
-  if (!recommended.length) return { list: 'any', ...stands, passed: null }
+  if (left[today]) return { list: 'planned', passed: null }
+  if (!recommended.length) return { list: 'any', passed: null }
   const gone = WEEKDAYS.slice(0, today).filter((day) => recommended.includes(day))
   const later = left.filter((on, day) => on && day > today).length
   if (later >= goal - before) return null
   const missed = gone.filter((day) => (week[item.id]?.[WEEKDAYS.indexOf(day)] ?? null) === null)
-  return { list: 'any', ...stands, passed: missed.at(-1) ?? null }
+  return { list: 'any', passed: missed.at(-1) ?? null }
 }
 
 /**
@@ -98,10 +94,7 @@ export function plannedText(done: number, planned: number): string {
   return planned === 1 ? 'Done' : `All ${numberWord(planned)} done`
 }
 
-/** How a row's week stands: "1 of 3 this week", or "0 of 2, planned for Mon". */
-export function standingText({ total, goal, passed }: TodayStanding): string {
-  const of = `${total} of ${goal}`
-  return passed === null
-    ? `${of} this week`
-    : `${of}, planned for ${DAY_NAMES[WEEKDAYS.indexOf(passed)]}`
+/** The day a row in Any day was planned for, once it went by: "Planned for Mon"; "" for none. */
+export function missedText({ passed }: TodayStanding): string {
+  return passed === null ? '' : `Planned for ${DAY_NAMES[WEEKDAYS.indexOf(passed)]}`
 }

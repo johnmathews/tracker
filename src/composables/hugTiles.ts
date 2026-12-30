@@ -1,8 +1,8 @@
 /**
- * Places Today's tiles as a brick wall (K501, lib/brickWall.ts), and makes the block that holds them
- * as wide as they reach (K439), so they stand in the middle of the page and not to the left of a blank
- * strip. The width goes on the block as `--hug`, which its classes read; a tile's place is its `left`
- * and `top`, in a list as tall as its lowest tile.
+ * Places Today's tiles as a brick wall (K501, lib/brickWall.ts), and makes each list as wide
+ * as its own tiles reach (K439, K503), so a lone tile stands in the middle of the page too, not at the
+ * left of a wider list. The width goes on the list as `--hug`, which its classes read; a tile's place
+ * is its `left` and `top`, in a list as tall as its lowest tile.
  *
  * It is always measured without that width, before the browser paints. Folded, the tiles are one
  * column that CSS lays out, and are left alone.
@@ -10,13 +10,18 @@
 import { onBeforeUnmount, onUpdated, watch, type Ref } from 'vue'
 import { brickWall } from '@/lib/brickWall'
 
-/** What the block has to be wide enough for: its tiles, and its headings' words. */
+/**
+ * What a list has to be wide enough for: its tiles, or with none the words in their place. Not its
+ * heading: one wider than its tiles would push them off the middle, and has room to run past them.
+ */
 export const HUGGED = '[data-hug]'
-/** A list whose children are placed as a wall. */
+/** A list with its heading, as wide as what it holds. */
+export const LIST = '[data-hug-list]'
+/** The box whose children are placed as a wall. */
 export const WALL = '[data-wall]'
 
 /**
- * The width that holds every one of `boxes` in a block that starts at `left`, in whole pixels and
+ * The width that holds every one of `boxes` in a list that starts at `left`, in whole pixels and
  * always with a little to spare, a pixel at most. A tile held at exactly its own width would keep it
  * when its words grew, and nothing would measure it again: with room to grow, its size changes.
  */
@@ -46,7 +51,7 @@ function build(wall: HTMLElement, most: number): void {
 }
 
 /**
- * Keeps the tiles in their places, and `block`'s `--hug` right, as the tiles, their words or the page's
+ * Keeps the tiles in their places, and the `--hug` of each list in `block` right, as the tiles, their words or the page's
  * width change.
  */
 export function useHugTiles(block: Ref<HTMLElement | null>): void {
@@ -54,17 +59,16 @@ export function useHugTiles(block: Ref<HTMLElement | null>): void {
   function measure(): void {
     const el = block.value
     if (!el) return
-    el.style.removeProperty('--hug')
-    const most = el.getBoundingClientRect().width
-    for (const wall of el.querySelectorAll<HTMLElement>(WALL)) build(wall, most)
-    const held = [...el.querySelectorAll(HUGGED)]
-    const width = hugWidth(
-      el.getBoundingClientRect().left,
-      held.map((h) => h.getBoundingClientRect()),
-    )
-    if (width > 0) el.style.setProperty('--hug', `${width}px`)
+    for (const list of el.querySelectorAll<HTMLElement>(LIST)) {
+      list.style.removeProperty('--hug')
+      const { left, width: most } = list.getBoundingClientRect()
+      for (const wall of list.querySelectorAll<HTMLElement>(WALL)) build(wall, most)
+      const held = [...list.querySelectorAll(HUGGED)].map((h) => h.getBoundingClientRect())
+      const width = hugWidth(left, held)
+      if (width > 0) list.style.setProperty('--hug', `${width}px`)
+    }
     // Observing one again would report it again, without end.
-    for (const h of [el.parentElement, ...held]) {
+    for (const h of [el.parentElement, ...el.querySelectorAll(HUGGED)]) {
       if (!h || watched.has(h)) continue
       watched.add(h)
       sizes?.observe(h)

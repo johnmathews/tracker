@@ -32,6 +32,7 @@ import {
   isSection,
   isTrackerKind,
   measureOf,
+  planInWords,
   type TrackerType,
 } from '@/lib/trackerTypes'
 import { defaultExercises, defaultFoods } from '@/lib/storage'
@@ -353,5 +354,46 @@ describe('changedDetails: a changed week’s chips (K287)', () => {
   it('is the plain chips when only Times a week changed, or nothing did', () => {
     expect(changedDetails('strength', PU, { ...PU, target: 5 }, 2)).toEqual(['2 × 12'])
     expect(changedDetails('strength', PU, PU, 2)).toEqual(['2 × 12'])
+  })
+})
+
+describe('A plan in words, as Today says it (K502)', () => {
+  const words = (e: Partial<Exercise>) =>
+    planInWords('strength', { id: 'a', name: 'A', reps: 0, target: 1, ...e })
+
+  it('says sets of reps, one set in the singular', () => {
+    expect(words({ sets: 2, reps: 15 })).toEqual(['2 sets of 15'])
+    expect(words({ sets: 1, reps: 5 })).toEqual(['1 set of 5'])
+    expect(words({ sets: 3, reps: 8, perSide: true })).toEqual(['3 sets of 8 each side'])
+    expect(words({ sets: 3, reps: 20, measure: 'steps' })).toEqual(['3 sets of 20 steps'])
+  })
+
+  it('says a time in whole words', () => {
+    expect(words({ sets: 1, duration: 120 })).toEqual(['1 set of 2 minutes'])
+    expect(words({ sets: 2, duration: 45 })).toEqual(['2 sets of 45 seconds'])
+    expect(words({ sets: 2, duration: 61 })).toEqual(['2 sets of 1 minute 1 second'])
+    expect(words({ duration: 90, perSide: true })).toEqual(['1 minute 30 seconds each side'])
+  })
+
+  it('says what there is without sets, and the weight on its own', () => {
+    expect(words({ reps: 15 })).toEqual(['15 reps a set'])
+    expect(words({ sets: 3 })).toEqual(['3 sets'])
+    expect(words({ sets: 5, reps: 5, perSide: true, weight: 12 })).toEqual([
+      '5 sets of 5 each side',
+      '12 kg',
+    ])
+    expect(words({ measure: 'run' })).toEqual([])
+    expect(words({ measure: 'run', weight: 5 })).toEqual(['5 kg'])
+  })
+
+  it('says a cardio session’s time and distance, and a count’s target', () => {
+    const run: Cardio = { id: 'c', name: 'C', target: 1, duration: 1800, distance: 5 }
+    expect(planInWords('cardio', run)).toEqual(['30 minutes', '5 km'])
+    expect(
+      planInWords('cardio', { ...run, duration: undefined, distance: undefined } as Cardio),
+    ).toEqual([])
+    const cups = { id: 'f', name: 'Water', target: 7, measure: 'count', perDay: 5, unit: 'cups' }
+    expect(planInWords('food', cups as never)).toEqual(['5 cups a day'])
+    expect(planInWords('food', { ...cups, measure: undefined } as never)).toEqual([])
   })
 })
