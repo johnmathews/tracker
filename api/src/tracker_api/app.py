@@ -56,7 +56,8 @@ from .edits import new_id
 from .export_format import ExportError, normalise_title, parse_export
 from .item_sections import item_sections_valid
 from .mail import Mailer, Message, ResendMailer, send_quietly
-from .mcp_server import MCP_PATH, TrackerAccess, build_mcp
+from .mcp_server import MCP_PATH, build_mcp
+from .mcp_tools import TrackerAccess
 from .programme import SCHEMA_PATH, ProgrammeError, ProgrammeInvalid
 from .shapes import Invalid, Problem, Tracker, monday_key, week_key
 from .validate import (

@@ -41,7 +41,7 @@ from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.export_format import parse_export
-from tracker_api.mcp_server import TrackerAccess
+from tracker_api.mcp_tools import TrackerAccess
 from tracker_api.programme import Series
 
 from .conftest import ORIGIN, START, Clock

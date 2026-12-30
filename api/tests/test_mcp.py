@@ -21,9 +21,10 @@ from tracker_api import (
     auth,
     edits,
     insights,
-    mcp_server,
+    log_tools,
     oauth,
     programme_library,
+    programme_tools,
     run_changes,
     run_store,
     store,
@@ -34,7 +35,8 @@ from tracker_api.app import LARGE_BODY, MAX_BODY, create_app
 from tracker_api.config import Config
 from tracker_api.data import end_tracker, put_settings
 from tracker_api.edits import new_id
-from tracker_api.mcp_server import MCP_PATH, OUT_OF_RANGE, caller
+from tracker_api.mcp_server import MCP_PATH
+from tracker_api.mcp_tools import OUT_OF_RANGE, caller
 from tracker_api.programme import FORMAT, ProgrammeError, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
 from tracker_api.tracker_store import create_tracker
@@ -638,11 +640,11 @@ def test_the_reads_say_what_the_amounts_and_changes_are(agent: TestClient, token
     tools = {t["name"]: t for t in result(call(agent, "tools/list", token=token))["tools"]}
     for name in ("week_summary", "weeks", "item_history"):
         description = tools[name]["description"]
-        assert mcp_server.AMOUNTS_HELP in description, name
+        assert log_tools.AMOUNTS_HELP in description, name
     for word in ("`sets`", "`reps`", "`steps`", "`seconds`", "`weight_kg`", "`per_side`"):
-        assert word in mcp_server.AMOUNTS_HELP, word
-    assert "`changes`" in mcp_server.AMOUNTS_HELP
-    assert "`update_item` takes them as `reps`" in mcp_server.AMOUNTS_HELP
+        assert word in log_tools.AMOUNTS_HELP, word
+    assert "`changes`" in log_tools.AMOUNTS_HELP
+    assert "`update_item` takes them as `reps`" in log_tools.AMOUNTS_HELP
     assert "each day's goal" in tools["goals"]["description"]
     amounts = {"sets", "reps", "steps", "seconds", "distance_km", "weight_kg", "per_side"}
     for name, row in (
@@ -1345,9 +1347,9 @@ def test_update_item_says_how_a_from_day_counts_and_is_undone(
     for name in ("add_item", "remove_item"):
         assert "from" not in tools[name]["outputSchema"]["properties"], name
         assert "from_date" not in tools[name]["inputSchema"]["properties"], name
-    assert mcp_server.UNDO_HELP in update["description"]
+    assert log_tools.UNDO_HELP in update["description"]
     for words in ("`from_date`", "`from`", "`before`", "`changes`"):
-        assert words in mcp_server.UNDO_HELP, words
+        assert words in log_tools.UNDO_HELP, words
 
 
 def test_update_item_changes_what_an_exercise_counts(
@@ -1984,7 +1986,7 @@ def test_programme_format_gives_the_schema_a_worked_example_and_the_changes(
     out = tool(agent, token, "programme_format")
     assert out["format"] == FORMAT
     assert out["schema"] == programme_schema()
-    assert out["example"] == doc("format-example") == mcp_server.EXAMPLE
+    assert out["example"] == doc("format-example") == programme_tools.EXAMPLE
     squat, *others = out["example"]["activities"]
     assert squat.pop("recommendedDays") == ["mon", "wed", "fri"]  # K415
     assert [squat, others[0]] == EXAMPLE["activities"]

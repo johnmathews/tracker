@@ -57,7 +57,10 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `ask.py`           | Ask (§3.2): the question's checks, the daily caps, the history sent, the prompt, the tools, the Claude loop, saving   |
 | `edits.py`         | the MCP write tools' rules: one item, one mark, one rest day, one item's notes or the daily targets at a time, as the app does |
 | `app.py`           | the HTTP layer: routes, the write checks, error mapping, and where `/api/mcp` is served (§3.1)                        |
-| `mcp_server.py`    | the MCP endpoint: the SDK server, its token check, and the tools (§3.1)                                               |
+| `mcp_server.py`    | the MCP endpoint: the SDK server and its token check (§3.1) |
+| `mcp_tools.py`     | what the tools share: who is calling, and reading and writing as them |
+| `log_tools.py`     | the tools for trackers, plans, marks, rest days and goals |
+| `programme_tools.py` | the tools for programmes |
 | `oauth.py`         | OAuth connections: clients, consent requests, codes, grants, rotating refresh tokens, access tokens (§3.3)             |
 | `oauth_api.py`     | OAuth's HTTP routes: discovery, authorize, the consent screen's calls, token, revoke, Connections (§3.3)               |
 | `backup.py`        | the `VACUUM INTO` copies: one a day, and one before a migration                                                       |

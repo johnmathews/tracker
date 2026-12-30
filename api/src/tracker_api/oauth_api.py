@@ -38,7 +38,7 @@ from . import api_tokens, identity, logins, oauth
 from .config import Config
 from .db import connect
 from .mcp_server import MCP_PATH
-from .mcp_server import SCOPES as HELD
+from .mcp_tools import SCOPES as HELD
 
 log = logging.getLogger(__name__)
 

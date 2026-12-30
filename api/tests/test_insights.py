@@ -1562,7 +1562,7 @@ def test_the_data_layer_does_not_import_its_readers() -> None:
         tree = ast.parse((folder / f"{part}.py").read_text())
         found = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
         assert "shapes" in found, part
-        assert not found & {"insights", "edits", "ask", "mcp_server"}, part
+        assert not found & {"insights", "edits", "ask", "mcp_tools"}, part
 
 
 def test_default_items_are_for_the_first_strength_and_food_trackers_only() -> None:
