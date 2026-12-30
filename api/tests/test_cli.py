@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from tracker_api import auth, db
+from tracker_api import api_tokens, auth, clients, db, guests, identity, links, sessions
 from tracker_api.cli import main
 from tracker_api.config import Config
 
@@ -41,7 +41,7 @@ def test_invite_prints_a_link_that_works(
     code, out, _ = run(env, capsys, "invite", "alice@example.com")
     assert code == 0
     assert "expires 2026-10-30 08:00 UTC" in out  # 7 days from the pinned clock
-    assert auth.link_info(conn, config, link_token(out, "invite")) == (
+    assert links.link_info(conn, config, link_token(out, "invite")) == (
         "invite",
         "alice@example.com",
     )
@@ -71,9 +71,9 @@ def test_reset_disable_enable_and_revoke(
     conn: sqlite3.Connection,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    token = auth.mint_link(conn, config, "invite", "alice@example.com")
-    uid = auth.redeem(conn, config, token, PASSWORD).user_id
-    auth.create_session(conn, config, uid)
+    token = links.mint_link(conn, config, "invite", "alice@example.com")
+    uid = links.redeem(conn, config, token, PASSWORD).user_id
+    sessions.create_session(conn, config, uid)
     code, out, _ = run(env, capsys, "users")
     assert code == 0
     assert "alice@example.com" in out and "1 session" in out and "active" in out
@@ -111,7 +111,9 @@ def test_inviting_an_existing_user(
     conn: sqlite3.Connection,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    auth.redeem(conn, config, auth.mint_link(conn, config, "invite", "alice@example.com"), PASSWORD)
+    links.redeem(
+        conn, config, links.mint_link(conn, config, "invite", "alice@example.com"), PASSWORD
+    )
     code, _, err = run(env, capsys, "invite", "Alice@example.com")
     assert code == 1 and "already exists; use reset" in err
 
@@ -126,17 +128,17 @@ def test_admin_sets_and_clears_the_flag_and_users_shows_it(
     session reads it on its next request, with no sign-in again."""
     uid = auth.signup(conn, config, "alice@example.com", PASSWORD)
     auth.signup(conn, config, "bob@example.com", PASSWORD)
-    token = auth.create_session(conn, config, uid)
+    token = sessions.create_session(conn, config, uid)
     code, out, _ = run(env, capsys, "admin", "Alice@example.com")
     assert code == 0
     assert out == "Alice@example.com is now an admin: it can publish to the shared library.\n"
-    assert auth.session_user(conn, config, token).admin  # type: ignore[union-attr]
+    assert sessions.session_user(conn, config, token).admin  # type: ignore[union-attr]
     users = run(env, capsys, "users")[1].splitlines()
     assert re.match(r"alice@example\.com +active +admin +since ", users[0]), users
     assert re.match(r"bob@example\.com +active +user +since ", users[1]), users
     code, out, _ = run(env, capsys, "admin", "--off", "alice@example.com")
     assert (code, out) == (0, "alice@example.com is no longer an admin.\n")
-    assert not auth.session_user(conn, config, token).admin  # type: ignore[union-attr]
+    assert not sessions.session_user(conn, config, token).admin  # type: ignore[union-attr]
     assert "admin" not in run(env, capsys, "users")[1]
     # Clearing it twice is harmless; an unknown account is an error.
     assert run(env, capsys, "admin", "--off", "alice@example.com")[0] == 0
@@ -155,17 +157,17 @@ def test_ask_lets_an_account_ask_and_users_shows_it(
     not ask, and the session reads the flag on its next request."""
     uid = auth.signup(conn, config, "alice@example.com", PASSWORD)
     auth.signup(conn, config, "bob@example.com", PASSWORD)
-    token = auth.create_session(conn, config, uid)
-    assert not auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    token = sessions.create_session(conn, config, uid)
+    assert not sessions.session_user(conn, config, token).ask  # type: ignore[union-attr]
     code, out, _ = run(env, capsys, "ask", "Alice@example.com")
     assert (code, out) == (0, "Alice@example.com may now use Ask.\n")
-    assert auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    assert sessions.session_user(conn, config, token).ask  # type: ignore[union-attr]
     users = run(env, capsys, "users")[1].splitlines()
     assert re.match(r"alice@example\.com +active +user +ask +since ", users[0]), users
     assert re.match(r"bob@example\.com +active +user +since ", users[1]), users
     code, out, _ = run(env, capsys, "ask", "--off", "alice@example.com")
     assert (code, out) == (0, "alice@example.com may no longer use Ask.\n")
-    assert not auth.session_user(conn, config, token).ask  # type: ignore[union-attr]
+    assert not sessions.session_user(conn, config, token).ask  # type: ignore[union-attr]
     assert " ask " not in run(env, capsys, "users")[1]
     code, out, err = run(env, capsys, "ask", "nobody@example.com")
     assert (code, out) == (1, "")
@@ -190,7 +192,7 @@ def test_reset_works_for_a_signed_up_email(
     auth.signup(conn, config, "bob@example.com", PASSWORD)
     code, out, _ = run(env, capsys, "reset", "bob@example.com")
     assert code == 0
-    assert auth.link_info(conn, config, link_token(out, "reset")) == ("reset", "bob@example.com")
+    assert links.link_info(conn, config, link_token(out, "reset")) == ("reset", "bob@example.com")
 
 
 # --- token --------------------------------------------------------------------------------------
@@ -204,8 +206,8 @@ def api_token(out: str) -> str:
 
 @pytest.fixture
 def alice(config: Config, conn: sqlite3.Connection) -> int:
-    return auth.redeem(
-        conn, config, auth.mint_link(conn, config, "invite", "alice@example.com"), PASSWORD
+    return links.redeem(
+        conn, config, links.mint_link(conn, config, "invite", "alice@example.com"), PASSWORD
     ).user_id
 
 
@@ -222,14 +224,14 @@ def test_token_create_prints_a_working_token_once(
     assert out.count(token) == 1
     # Shown with `trk_`, so a prefix that starts with `-` still reads as an argument to revoke.
     assert f"prefix {token[:12]}" in out and "read" in out
-    assert auth.token_user(conn, config, token) == auth.TokenUser(
+    assert api_tokens.token_user(conn, config, token) == api_tokens.TokenUser(
         alice, "alice@example.com", "read"
     )
     code, out, _ = run(
         env, capsys, "token", "create", "alice@example.com", "--name", "agent", "--write"
     )
     assert code == 0
-    write = auth.token_user(conn, config, api_token(out))
+    write = api_tokens.token_user(conn, config, api_token(out))
     assert write is not None and write.scope == "write"
 
 
@@ -244,9 +246,9 @@ def test_token_list_and_users_show_the_tokens(
         "No tokens for alice@example.com."
     )
     assert "0 tokens" in run(env, capsys, "users")[1]
-    token = auth.create_token(conn, config, "alice@example.com", "laptop", "read")
-    auth.create_token(conn, config, "alice@example.com", "agent", "write")
-    auth.token_user(conn, config, token)
+    token = api_tokens.create_token(conn, config, "alice@example.com", "laptop", "read")
+    api_tokens.create_token(conn, config, "alice@example.com", "agent", "write")
+    api_tokens.token_user(conn, config, token)
     code, out, _ = run(env, capsys, "token", "list", "alice@example.com")
     assert code == 0
     lines = out.splitlines()
@@ -254,7 +256,7 @@ def test_token_list_and_users_show_the_tokens(
     assert lines[0].startswith(token[:12]) and "read" in lines[0] and "laptop" in lines[0]
     assert "created 2026-10-23 08:00 UTC, last used 2026-10-23 08:00 UTC" in lines[0]
     assert "write" in lines[1] and "agent" in lines[1] and "last used never" in lines[1]
-    assert token not in out and auth.token_hash(token) not in out
+    assert token not in out and identity.token_hash(token) not in out
     assert "0 sessions, 2 tokens" in run(env, capsys, "users")[1]
 
 
@@ -265,18 +267,19 @@ def test_token_revoke_one_or_all(
     capsys: pytest.CaptureFixture[str],
     alice: int,
 ) -> None:
-    one = auth.create_token(conn, config, "alice@example.com", "laptop", "read")
-    two = auth.create_token(conn, config, "alice@example.com", "agent", "write")
-    three = auth.create_token(conn, config, "alice@example.com", "phone", "read")
+    one = api_tokens.create_token(conn, config, "alice@example.com", "laptop", "read")
+    two = api_tokens.create_token(conn, config, "alice@example.com", "agent", "write")
+    three = api_tokens.create_token(conn, config, "alice@example.com", "phone", "read")
     code, out, _ = run(env, capsys, "token", "revoke", "alice@example.com", one[:12])
     assert code == 0
     assert out.strip() == f"Revoked the token {one[:12]} (laptop) for alice@example.com."
-    assert auth.token_user(conn, config, one) is None
-    assert auth.token_user(conn, config, two) is not None
+    assert api_tokens.token_user(conn, config, one) is None
+    assert api_tokens.token_user(conn, config, two) is not None
     code, out, _ = run(env, capsys, "token", "revoke", "alice@example.com", "--all")
     assert (code, out.strip()) == (0, "Revoked 2 tokens for alice@example.com.")
     assert (
-        auth.token_user(conn, config, two) is None and auth.token_user(conn, config, three) is None
+        api_tokens.token_user(conn, config, two) is None
+        and api_tokens.token_user(conn, config, three) is None
     )
 
 
@@ -287,10 +290,10 @@ def test_revoke_sessions_ends_tokens_too(
     capsys: pytest.CaptureFixture[str],
     alice: int,
 ) -> None:
-    token = auth.create_token(conn, config, "alice@example.com", "laptop", "read")
+    token = api_tokens.create_token(conn, config, "alice@example.com", "laptop", "read")
     out = run(env, capsys, "revoke-sessions", "alice@example.com")[1]
     assert out.strip() == "Ended 0 sessions and revoked 1 token for alice@example.com."
-    assert auth.token_user(conn, config, token) is None
+    assert api_tokens.token_user(conn, config, token) is None
 
 
 @pytest.mark.parametrize(
@@ -372,11 +375,11 @@ def test_users_marks_guests_and_counts_them_apart(
 ) -> None:
     """docs/api.md §5: members first, then guests with when they end, and a count of each."""
     auth.signup(conn, config, "zed@example.com", PASSWORD)
-    token = auth.CLIENT.set(auth.Client("10.0.0.1", vouched=False))
+    token = clients.CLIENT.set(clients.Client("10.0.0.1", vouched=False))
     try:
-        uid = auth.create_guest(conn, config)
+        uid = guests.create_guest(conn, config)
     finally:
-        auth.CLIENT.reset(token)
+        clients.CLIENT.reset(token)
     (name,) = conn.execute("SELECT username FROM users WHERE id = ?", (uid,)).fetchone()
     code, out, _ = run(env, capsys, "users")
     assert code == 0

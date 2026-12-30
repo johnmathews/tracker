@@ -7,7 +7,7 @@ import threading
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from . import auth, db, oauth
+from . import db, logins, oauth
 from .config import Config
 from .db import connect, transaction
 
@@ -91,7 +91,7 @@ class BackupThread(threading.Thread):
         try:
             conn = connect(self.config.db_path)
             try:
-                auth.delete_guests(conn, self.config, self.config.clock())
+                logins.delete_guests(conn, self.config, self.config.clock())
                 oauth.sweep(conn, self.config)
             finally:
                 conn.close()

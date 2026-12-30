@@ -13,7 +13,7 @@ from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
 from mcp.server.mcpserver.utilities.func_metadata import FuncMetadata, func_metadata
 
-from tracker_api import auth
+from tracker_api import passwords
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect, migrate
@@ -59,7 +59,9 @@ def shared_tool_schemas() -> Iterator[None]:
 @pytest.fixture(autouse=True)
 def fast_hasher(monkeypatch: pytest.MonkeyPatch) -> None:
     """argon2 at its 64 MiB defaults takes tenths of a second per hash; tests need many."""
-    monkeypatch.setattr(auth, "HASHER", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1))
+    monkeypatch.setattr(
+        passwords, "HASHER", PasswordHasher(time_cost=1, memory_cost=8, parallelism=1)
+    )
 
 
 @pytest.fixture(autouse=True)

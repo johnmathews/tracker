@@ -7,7 +7,7 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, oauth
+from tracker_api import api_tokens, auth, links, logins, oauth, passwords
 from tracker_api.app import create_app
 from tracker_api.config import Config
 
@@ -25,7 +25,7 @@ def uid(conn: sqlite3.Connection, config: Config) -> int:
 
 
 def set_new_password(conn: sqlite3.Connection, config: Config) -> None:
-    auth.redeem(conn, config, auth.mint_link(conn, config, "reset", EMAIL), NEW_PASSWORD)
+    links.redeem(conn, config, links.mint_link(conn, config, "reset", EMAIL), NEW_PASSWORD)
 
 
 def count(conn: sqlite3.Connection, table: str) -> int:
@@ -37,7 +37,7 @@ def once_verified(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[[], Non
     """Run something once, right after the next password check, before anything is made from it."""
 
     def arm(change: Callable[[], None]) -> None:
-        real = auth.verify_password
+        real = passwords.verify_password
         pending = [change]
 
         def verify(password_hash: str, password: str) -> bool:
@@ -46,7 +46,7 @@ def once_verified(monkeypatch: pytest.MonkeyPatch) -> Callable[[Callable[[], Non
                 pending.pop()()
             return ok
 
-        monkeypatch.setattr(auth, "verify_password", verify)
+        monkeypatch.setattr(logins, "verify_password", verify)
 
     return arm
 
@@ -73,14 +73,14 @@ def test_sign_in_makes_no_session_for_an_account_disabled_meanwhile(
     uid: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    real = auth.login
+    real = logins.login
 
     def login(*args: object) -> object:
         found = real(*args)  # type: ignore[arg-type]
         auth.set_disabled(conn, EMAIL, True)
         return found
 
-    monkeypatch.setattr(auth, "login", login)
+    monkeypatch.setattr(logins, "login", login)
     r = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
     assert (r.status_code, r.json()) == (401, {"error": "invalid"})
     assert count(conn, "sessions") == 0
@@ -95,7 +95,7 @@ def test_a_client_refused_that_way_is_not_remembered_as_signed_in(
 ) -> None:
     once_verified(lambda: set_new_password(conn, config))
     client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
-    assert not [key for key in auth._KNOWN if key[:2] == (str(config.db_path), uid)]
+    assert not [key for key in logins._KNOWN if key[:2] == (str(config.db_path), uid)]
 
 
 def test_approval_makes_a_connection_only_for_the_current_password(
@@ -135,16 +135,16 @@ def test_a_link_makes_a_session_only_for_the_password_it_set(
     uid: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = auth.mint_link(conn, config, "reset", EMAIL, mailed=True)
-    real = auth.redeem
+    first = links.mint_link(conn, config, "reset", EMAIL, mailed=True)
+    real = links.redeem
 
     def redeem(*args: object) -> object:
-        monkeypatch.setattr(auth, "redeem", real)
+        monkeypatch.setattr(links, "redeem", real)
         found = real(*args)  # type: ignore[arg-type]
         set_new_password(conn, config)
         return found
 
-    monkeypatch.setattr(auth, "redeem", redeem)
+    monkeypatch.setattr(links, "redeem", redeem)
     body = {"token": first, "password": "set by the first link"}
     r = client.post("/api/invites/redeem", json=body)
     assert (r.status_code, r.json()) == (401, {"error": "invalid"})
@@ -160,13 +160,13 @@ def test_a_token_is_made_only_while_its_session_lives(
 ) -> None:
     r = client.post("/api/auth/login", json={"username": EMAIL, "password": PASSWORD})
     assert r.status_code == 200, r.text
-    real = auth.create_token
+    real = api_tokens.create_token
 
     def create_token(*args: object, **kwargs: object) -> object:
         set_new_password(conn, config)
         return real(*args, **kwargs)  # type: ignore[arg-type]
 
-    monkeypatch.setattr(auth, "create_token", create_token)
+    monkeypatch.setattr(api_tokens, "create_token", create_token)
     r = client.post("/api/tokens", json={"name": "script", "scope": "write"})
     assert (r.status_code, r.json()) == (401, {"error": "auth"})
     assert count(conn, "api_tokens") == 0

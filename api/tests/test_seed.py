@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from tracker_api import auth, seed
+from tracker_api import auth, clients, guests, links, logins, seed
 from tracker_api.cli import main
 from tracker_api.config import Config
 from tracker_api.export_format import parse_export
@@ -80,9 +80,9 @@ def test_creates_a_confirmed_demo_account_that_signs_in(
     result = seed.seed(conn, local, seed.DEMO_EMAIL, None)
     assert result["created"]
     uid = user_id(conn, seed.DEMO_EMAIL)
-    assert auth.login(conn, local, seed.DEMO_EMAIL, seed.DEMO_PASSWORD).user_id == uid
+    assert logins.login(conn, local, seed.DEMO_EMAIL, seed.DEMO_PASSWORD).user_id == uid
     # No mail on a local stack, so the account starts confirmed.
-    assert auth.confirmed(conn, uid) is True
+    assert links.confirmed(conn, uid) is True
 
 
 def test_fills_three_weeks_ending_today_with_every_kind_and_drawing(
@@ -187,7 +187,7 @@ def test_an_existing_account_keeps_its_password_and_its_own_marks(
     set_tick(conn, uid, "exercise", week, "pu", 0, "missed", quota=local.user_quota_bytes)
     result = seed.seed(conn, local, "alice@example.com", "ignored password")
     assert not result["created"]
-    assert auth.login(conn, local, "alice@example.com", "her own password").user_id == uid
+    assert logins.login(conn, local, "alice@example.com", "her own password").user_id == uid
     log = tracked(conn, local, uid, "exercise")["log"]
     assert log[week]["pu"][0] == "missed"
 
@@ -577,11 +577,11 @@ def test_puts_back_a_deleted_library_programme_without_a_second_run(
 
 
 def guest(conn: sqlite3.Connection, config: Config) -> int:
-    token = auth.CLIENT.set(auth.Client("10.0.0.1", vouched=False))
+    token = clients.CLIENT.set(clients.Client("10.0.0.1", vouched=False))
     try:
-        return auth.create_guest(conn, config)
+        return guests.create_guest(conn, config)
     finally:
-        auth.CLIENT.reset(token)
+        clients.CLIENT.reset(token)
 
 
 def test_seed_guest_fills_a_guest_as_seed_demo_does_on_any_origin(

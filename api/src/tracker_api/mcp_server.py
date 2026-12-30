@@ -34,8 +34,9 @@ from starlette.applications import Starlette
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from . import (
-    auth,
+    api_tokens,
     edits,
+    identity,
     insights,
     oauth,
     programme_library,
@@ -56,7 +57,7 @@ MCP_PATH = "/api/mcp"
 log = logging.getLogger(__name__)
 
 #: What each token scope may do. A write token may also read.
-SCOPES: dict[auth.TokenScope, list[str]] = {"read": ["read"], "write": ["read", "write"]}
+SCOPES: dict[api_tokens.TokenScope, list[str]] = {"read": ["read"], "write": ["read", "write"]}
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, destructive_hint=False, open_world_hint=False)
 #: Adds an item: a second call adds a second one.
@@ -87,7 +88,7 @@ OUT_OF_RANGE = "date: a week or date is out of range; use one between 2000 and 2
 class TrackerAccess(AccessToken):
     """A verified token, personal or OAuth, carrying the account it acts as."""
 
-    user: auth.TokenUser
+    user: api_tokens.TokenUser
     #: The connection's name, as Settings › Connections lists it: a personal token's own name,  # noqa: RUF003
     #: or the app an OAuth connection was given to ("Claude"). The source of what it changes.
     source: str
@@ -148,7 +149,7 @@ class Tokens(TokenVerifier):
     """Looks a bearer token up by its prefix (D8), on a worker thread, as REST's sync routes do:
     the lookup may wait for SQLite's write lock.
 
-    - `trk_`, a personal token: `auth.token_user`, for this server's own resource.
+    - `trk_`, a personal token: `api_tokens.token_user`, for this server's own resource.
     - `tka_`, an OAuth access token: `oauth.access_user`, for the resource its grant was issued
       for, which the SDK then compares with this server's (F5).
     - Anything else is no token: a 401.
@@ -160,21 +161,22 @@ class Tokens(TokenVerifier):
         self.config = config
         self.resource = resource
 
-    def _lookup(self, token: str) -> tuple[auth.TokenUser, str, str] | None:
+    def _lookup(self, token: str) -> tuple[api_tokens.TokenUser, str, str] | None:
         with connection(self.config) as conn:
-            if token.startswith(auth.TOKEN_PREFIX):
-                user = auth.token_user(conn, self.config, token)
+            if token.startswith(api_tokens.TOKEN_PREFIX):
+                user = api_tokens.token_user(conn, self.config, token)
                 if user is None:
                     return None
                 row = conn.execute(
-                    "SELECT name FROM api_tokens WHERE token_hash = ?", (auth.token_hash(token),)
+                    "SELECT name FROM api_tokens WHERE token_hash = ?",
+                    (identity.token_hash(token),),
                 ).fetchone()
                 return user, self.resource, _named(row)
             if token.startswith(oauth.ACCESS_PREFIX):
                 access = oauth.access_user(conn, self.config, token)
                 if access is None:
                     return None
-                user = auth.TokenUser(access.user_id, access.username, access.scope)
+                user = api_tokens.TokenUser(access.user_id, access.username, access.scope)
                 row = conn.execute(
                     "SELECT client_name FROM oauth_grants WHERE id = ?", (access.grant_id,)
                 ).fetchone()
@@ -192,7 +194,7 @@ class Tokens(TokenVerifier):
         user, resource, name = found
         # The hash stands in for the token, so no repr of this object can leak it.
         return TrackerAccess(
-            token=auth.token_hash(token),
+            token=identity.token_hash(token),
             client_id=f"user-{user.user_id}",
             subject=str(user.user_id),
             scopes=SCOPES[user.scope],
@@ -210,7 +212,7 @@ def _named(row: sqlite3.Row | None) -> str:
     return str(row[0])
 
 
-def caller() -> auth.TokenUser:
+def caller() -> api_tokens.TokenUser:
     """The account the current request's token acts as.
 
     The SDK verifies the token on every HTTP request, and in stateless mode each request is one
@@ -281,7 +283,7 @@ def build_mcp(config: Config, max_body: int) -> McpEndpoint:
 
 class WhoAmI(TypedDict):
     email: str
-    scope: auth.TokenScope
+    scope: api_tokens.TokenScope
 
 
 class Dates(TypedDict):

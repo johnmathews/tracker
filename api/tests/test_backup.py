@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, backup, db, oauth
+from tracker_api import backup, db, logins, oauth
 from tracker_api.app import create_app
 from tracker_api.backup import BackupThread, backup_once, migrate_with_copy
 from tracker_api.config import Config
@@ -188,7 +188,7 @@ def test_a_failed_sweep_does_not_stop_the_backup(
     def broken(*_: object) -> int:
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(auth, "delete_guests", broken)
+    monkeypatch.setattr(logins, "delete_guests", broken)
     thread = BackupThread(config, interval=60)
     thread.start()
     wait_for_copy(config)

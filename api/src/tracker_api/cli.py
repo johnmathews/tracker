@@ -9,12 +9,12 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from . import auth, seed
+from . import api_tokens, auth, identity, links, seed
 from .backup import migrate_with_copy
 from .config import Config
 from .db import connect
 
-MESSAGES: dict[auth.AuthCode, str] = {
+MESSAGES: dict[identity.AuthCode, str] = {
     "email": "invites name an email address, like name@example.com",
     "exists": "already exists; use reset to give them a new password",
     "password": "a password is 10 to 256 characters",
@@ -49,7 +49,7 @@ def _listed(parts: list[str]) -> str:
 
 def _shown(prefix: str) -> str:
     """A prefix as the CLI shows it: with `trk_`, so it never starts with `-`."""
-    return auth.TOKEN_PREFIX + prefix
+    return api_tokens.TOKEN_PREFIX + prefix
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -126,7 +126,7 @@ def main(
     except seed.NotLocal as e:
         print(f"tracker-admin: {e}", file=sys.stderr)
         return 1
-    except auth.AuthError as e:
+    except identity.AuthError as e:
         name = getattr(args, "username", "")
         text = f"no user named {name!r}" if e.code == "no-user" else f"{name}: {MESSAGES[e.code]}"
         print(f"tracker-admin: {text}", file=sys.stderr)
@@ -138,8 +138,8 @@ def main(
 def _run(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -> int:
     match args.command:
         case "invite" | "reset":
-            token = auth.mint_link(conn, config, args.command, args.username)
-            lifetime = auth.link_lifetime(config, args.command)
+            token = links.mint_link(conn, config, args.command, args.username)
+            lifetime = links.link_lifetime(config, args.command)
             print(
                 f"{args.command.capitalize()} link for {args.username},"
                 f" expires {_when(config.clock() + lifetime)}:"
@@ -232,14 +232,14 @@ def _token(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -
     # never to a log (docs/api.md §4).
     match args.token_command:
         case "create":
-            scope: auth.TokenScope = "write" if args.write else "read"
-            token = auth.create_token(conn, config, args.username, args.name, scope)
-            prefix = _shown(auth.token_info(conn, token).prefix)
+            scope: api_tokens.TokenScope = "write" if args.write else "read"
+            token = api_tokens.create_token(conn, config, args.username, args.name, scope)
+            prefix = _shown(api_tokens.token_info(conn, token).prefix)
             print(f"A {scope} token for {args.username}, prefix {prefix}:")
             print(token)
             print("It is shown only this once. Send it as Authorization: Bearer <token>.")
         case "list":
-            infos = auth.list_tokens(conn, args.username)
+            infos = api_tokens.list_tokens(conn, args.username)
             if not infos:
                 print(f"No tokens for {args.username}.")
             for t in infos:
@@ -250,10 +250,10 @@ def _token(args: argparse.Namespace, config: Config, conn: sqlite3.Connection) -
                 )
         case _:  # revoke
             if args.all:
-                n = auth.revoke_tokens(conn, args.username)
+                n = api_tokens.revoke_tokens(conn, args.username)
                 print(f"Revoked {_plural(n, 'token')} for {args.username}.")
             else:
-                info = auth.revoke_token(conn, args.username, args.prefix)
+                info = api_tokens.revoke_token(conn, args.username, args.prefix)
                 print(f"Revoked the token {_shown(info.prefix)} ({info.name}) for {args.username}.")
 
 

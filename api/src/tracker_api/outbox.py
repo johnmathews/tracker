@@ -4,10 +4,10 @@ import secrets
 import sqlite3
 from typing import Literal
 
-from . import auth, emails
-from .auth import DAY, HOUR, AuthError
+from . import auth, emails, links
 from .config import Config
 from .db import transaction
+from .identity import DAY, HOUR, AuthError
 from .mail import Message
 
 MailKind = Literal["confirm", "reset"]
@@ -56,13 +56,13 @@ def _message(to: str, kind: MailKind, email: emails.Email) -> Message:
 def confirmation(conn: sqlite3.Connection, config: Config, user_id: int) -> Message:
     """The confirm-your-email message for an account, with a fresh link; or AuthError
     `no-email` (a username that is no email), `confirmed`, or `too-soon`."""
-    state = auth.confirmed(conn, user_id)
+    state = links.confirmed(conn, user_id)
     if state is None:
         raise AuthError("no-email")
     if state:
         raise AuthError("confirmed")
     _claim(conn, config, user_id, "confirm")
-    token = auth.mint_confirmation(conn, config, user_id)
+    token = links.mint_confirmation(conn, config, user_id)
     address = conn.execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()[0]
     lifetime = config.confirm_days * DAY
     return _message(address, "confirm", emails.confirm(config.public_origin, token, lifetime))
@@ -81,6 +81,6 @@ def reset(conn: sqlite3.Connection, config: Config, email: str) -> Message | Non
         _claim(conn, config, int(row["id"]), "reset")
     except AuthError:
         return None
-    token = auth.mint_link(conn, config, "reset", email, mailed=True)
-    lifetime = auth.link_lifetime(config, "reset", mailed=True)
+    token = links.mint_link(conn, config, "reset", email, mailed=True)
+    lifetime = links.link_lifetime(config, "reset", mailed=True)
     return _message(email, "reset", emails.reset(config.public_origin, email, token, lifetime))

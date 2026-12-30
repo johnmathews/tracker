@@ -17,7 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tracker_api import auth, oauth, oauth_api
+from tracker_api import api_tokens, auth, identity, logins, oauth, oauth_api
 from tracker_api.app import MAX_BODY, create_app
 from tracker_api.config import Config
 from tracker_api.db import connect as connect_db
@@ -489,7 +489,7 @@ def test_an_unknown_or_other_kind_of_token_gets_401(
 def test_a_personal_token_still_works(
     conn: sqlite3.Connection, config: Config, claude: TestClient, uid: int
 ) -> None:
-    token = auth.create_token(conn, config, EMAIL, "laptop", "read")
+    token = api_tokens.create_token(conn, config, EMAIL, "laptop", "read")
     assert result(whoami(claude, token))["structuredContent"] == {"email": EMAIL, "scope": "read"}
 
 
@@ -506,7 +506,7 @@ def test_a_failed_token_check_is_503_not_401(
     def broken(*_: object) -> None:
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(auth, "token_user", broken)
+    monkeypatch.setattr(api_tokens, "token_user", broken)
     monkeypatch.setattr(oauth, "access_user", broken)
     token = prefix + "A" * 43
     with caplog.at_level(logging.ERROR):
@@ -728,7 +728,7 @@ def test_write_defaults_to_read(browser: TestClient, claude: TestClient, uid: in
 def failures(config: Config, uid: int) -> int:
     """Failed sign-ins counted for this account, over every client (auth's per-client table)."""
     db = str(config.db_path)
-    return sum(f.count for k, f in auth._FAILURES.items() if k[0] == db and k[1] == uid)
+    return sum(f.count for k, f in logins._FAILURES.items() if k[0] == db and k[1] == uid)
 
 
 def test_a_wrong_password_keeps_the_lockout_count(
@@ -781,9 +781,9 @@ def test_a_busy_hasher_is_503(
     rid = request_id(authorize(browser, pkce()[1]))
 
     def busy(*_: object) -> int:
-        raise auth.AuthError("busy", retry_after=1)
+        raise identity.AuthError("busy", retry_after=1)
 
-    monkeypatch.setattr(auth, "login", busy)
+    monkeypatch.setattr(logins, "login", busy)
     r = approve(browser, rid)
     assert (r.status_code, r.json()) == (503, {"error": "busy", "retryAfter": 1})
 
@@ -793,14 +793,14 @@ def test_a_disabled_account_cannot_approve(
 ) -> None:
     rid = request_id(authorize(browser, pkce()[1]))
     # Disabled between the password check and the approval.
-    real_login = auth.login
+    real_login = logins.login
 
-    def then_disabled(*args: Any) -> auth.Verified:
+    def then_disabled(*args: Any) -> identity.Verified:
         found = real_login(*args)
         auth.set_disabled(conn, EMAIL, True)
         return found
 
-    monkeypatch.setattr(auth, "login", then_disabled)
+    monkeypatch.setattr(logins, "login", then_disabled)
     r = approve(browser, rid)
     assert (r.status_code, r.json()) == (403, {"error": "disabled"})
 

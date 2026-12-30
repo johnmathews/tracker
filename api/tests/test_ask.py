@@ -30,6 +30,7 @@ from tracker_api import (
     ask_history,
     auth,
     insights,
+    links,
     run_store,
     seed,
     store,
@@ -260,7 +261,7 @@ def sign_up(
     does."""
     conn = connect(config.db_path)
     try:
-        token = auth.mint_link(conn, config, "invite", email)
+        token = links.mint_link(conn, config, "invite", email)
     finally:
         conn.close()
     client.cookies.clear()

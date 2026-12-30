@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth
+from tracker_api import api_tokens, auth, identity
 from tracker_api.app import create_app
 from tracker_api.config import Config
 
@@ -76,7 +76,7 @@ def test_the_plaintext_appears_only_in_the_create_response(alice: TestClient) ->
     assert r.status_code == 200
     assert token not in r.text
     assert token[12:] not in r.text
-    assert auth.token_hash(token) not in r.text
+    assert identity.token_hash(token) not in r.text
     assert [set(t) for t in r.json()["tokens"]] == [INFO_KEYS]
 
 
@@ -123,7 +123,7 @@ def test_revoking_twice_or_an_unknown_prefix_is_404(alice: TestClient) -> None:
 
 
 def test_the_21st_token_is_409_too_many(alice: TestClient) -> None:
-    assert auth.MAX_TOKENS == 20
+    assert api_tokens.MAX_TOKENS == 20
     for i in range(20):
         assert make(alice, f"t{i}").status_code == 201
     r = make(alice, "one too many")
@@ -132,7 +132,7 @@ def test_the_21st_token_is_409_too_many(alice: TestClient) -> None:
 
 
 def test_the_cap_is_per_user_and_frees_on_revoke(alice: TestClient, bob: TestClient) -> None:
-    for i in range(auth.MAX_TOKENS):
+    for i in range(api_tokens.MAX_TOKENS):
         make(alice, f"t{i}")
     assert make(bob).status_code == 201
     drop(alice, f"{listed(alice)[0]['prefix']}")
@@ -141,10 +141,10 @@ def test_the_cap_is_per_user_and_frees_on_revoke(alice: TestClient, bob: TestCli
 
 def test_the_cli_path_is_not_capped(conn: sqlite3.Connection, config: Config) -> None:
     auth.signup(conn, config, ALICE, "correct horse battery")
-    for i in range(auth.MAX_TOKENS + 1):
-        auth.create_token(conn, config, ALICE, f"t{i}", "read")
-    with pytest.raises(auth.AuthError) as e:
-        auth.create_token(conn, config, ALICE, "x", "read", limit=auth.MAX_TOKENS)
+    for i in range(api_tokens.MAX_TOKENS + 1):
+        api_tokens.create_token(conn, config, ALICE, f"t{i}", "read")
+    with pytest.raises(identity.AuthError) as e:
+        api_tokens.create_token(conn, config, ALICE, "x", "read", limit=api_tokens.MAX_TOKENS)
     assert e.value.code == "too-many-tokens"
 
 

@@ -40,9 +40,11 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from .auth import DAY, AuthError, TokenScope, Verified, check_current, token_hash
+from .api_tokens import TokenScope
 from .config import Config
 from .db import transaction
+from .identity import DAY, AuthError, Verified, token_hash
+from .logins import check_current
 
 log = logging.getLogger(__name__)
 
@@ -599,7 +601,7 @@ def approve(
     """Approve the request for the user: a new grant, `write` or `read` by the consent screen's
     box, and its code. The request is used up.
 
-    `who` is `auth.login`'s answer (Argon2, the shared lockout), which runs outside any
+    `who` is `logins.login`'s answer (Argon2, the shared lockout), which runs outside any
     transaction; nothing here hashes, so the write lock is held briefly.
 
     AuthError `no-request`, `no-user`, `disabled`, `invalid` when the password has changed since

@@ -15,11 +15,11 @@ from typing import Any
 
 import pytest
 
-from tracker_api import auth, oauth
-from tracker_api.auth import AuthError
+from tracker_api import api_tokens, auth, identity, links, oauth, passwords, sessions
 from tracker_api.cli import main
 from tracker_api.config import Config
 from tracker_api.db import connect
+from tracker_api.identity import AuthError
 from tracker_api.oauth import ClientRefused, Fetched, InvalidGrant
 
 from .conftest import ORIGIN, Clock
@@ -114,8 +114,8 @@ def resolver(config: Config, stub: StubFetch) -> oauth.ClientResolver:
 
 
 def make_user(conn: sqlite3.Connection, config: Config, name: str = "alice@example.com") -> int:
-    token = auth.mint_link(conn, config, "invite", name)
-    return auth.redeem(conn, config, token, PASSWORD).user_id
+    token = links.mint_link(conn, config, "invite", name)
+    return links.redeem(conn, config, token, PASSWORD).user_id
 
 
 @pytest.fixture
@@ -123,10 +123,10 @@ def alice(conn: sqlite3.Connection, config: Config) -> int:
     return make_user(conn, config)
 
 
-def verified(conn: sqlite3.Connection, uid: int) -> auth.Verified:
-    """The account as `auth.login` returns it, without the hash's cost."""
+def verified(conn: sqlite3.Connection, uid: int) -> identity.Verified:
+    """The account as `logins.login` returns it, without the hash's cost."""
     row = conn.execute("SELECT password_hash FROM users WHERE id = ?", (uid,)).fetchone()
-    return auth.Verified(uid, row["password_hash"] if row else "")
+    return identity.Verified(uid, row["password_hash"] if row else "")
 
 
 def pkce() -> tuple[str, str]:
@@ -890,13 +890,13 @@ def test_approval_needs_no_password_hash_under_the_write_lock(
     alice: int,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The password is checked by `auth.login` before `approve` (W4), outside any transaction:
+    """The password is checked by `logins.login` before `approve` (W4), outside any transaction:
     approve itself never touches the hasher."""
 
     def no_hashing() -> None:
         raise AssertionError("approve hashed a password")
 
-    monkeypatch.setattr(auth, "_hashing", no_hashing)
+    monkeypatch.setattr(passwords, "_hashing", no_hashing)
     assert alive(conn, config, connect_claude(conn, config, resolver, alice))
 
 
@@ -1493,13 +1493,13 @@ def test_the_sweep_removes_what_has_expired(
 
 
 def _reset(conn: sqlite3.Connection, config: Config) -> None:
-    link = auth.mint_link(conn, config, "reset", "alice@example.com")
-    auth.redeem(conn, config, link, "a brand new password")
+    link = links.mint_link(conn, config, "reset", "alice@example.com")
+    links.redeem(conn, config, link, "a brand new password")
 
 
 def _mailed_reset(conn: sqlite3.Connection, config: Config) -> None:
-    link = auth.mint_link(conn, config, "reset", "alice@example.com", mailed=True)
-    auth.redeem(conn, config, link, "a brand new password")
+    link = links.mint_link(conn, config, "reset", "alice@example.com", mailed=True)
+    links.redeem(conn, config, link, "a brand new password")
 
 
 def _disable(conn: sqlite3.Connection, config: Config) -> None:
@@ -1520,15 +1520,15 @@ def test_a_reset_disable_or_revoke_sessions_ends_every_connection(
     action: Any,
 ) -> None:
     bob = make_user(conn, config, "bob@example.com")
-    auth.create_session(conn, config, alice)
-    token = auth.create_token(conn, config, "alice@example.com", "laptop", "read")
+    sessions.create_session(conn, config, alice)
+    token = api_tokens.create_token(conn, config, "alice@example.com", "laptop", "read")
     mine = [
         connect_claude(conn, config, resolver, alice),
         connect_claude(conn, config, resolver, alice, write=True),
     ]
     bobs = connect_claude(conn, config, resolver, bob)
     action(conn, config)
-    assert auth.token_user(conn, config, token) is None
+    assert api_tokens.token_user(conn, config, token) is None
     for issued in mine:
         assert not alive(conn, config, issued)
         with pytest.raises(InvalidGrant):
@@ -1540,7 +1540,7 @@ def test_a_reset_disable_or_revoke_sessions_ends_every_connection(
 def test_end_credentials_counts_what_it_ended(
     conn: sqlite3.Connection, config: Config, resolver: oauth.ClientResolver, alice: int
 ) -> None:
-    auth.create_token(conn, config, "alice@example.com", "laptop", "read")
+    api_tokens.create_token(conn, config, "alice@example.com", "laptop", "read")
     connect_claude(conn, config, resolver, alice)
     assert auth.end_credentials(conn, alice) == (1, 1)
     assert auth.end_credentials(conn, alice) == (0, 0)

@@ -2554,7 +2554,7 @@ An admin publishes a snapshot of a library programme into `shared_programmes`, a
 one back into their own library. Three choices hold it together:
 
 - **The admin flag is the server's check.** `users.admin` is set only by `tracker-admin admin`.
-  `auth.session_user` reads it with the session on every request into `SessionUser.admin`, so
+  `sessions.session_user` reads it with the session on every request into `SessionUser.admin`, so
   publish and unpublish check it on every call, and a flag cleared mid-session takes effect at
   once. `/auth/me` and the sign-in answers carry `admin: true` for an admin only. An MCP token
   carries no admin rights, so no tool publishes.

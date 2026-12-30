@@ -32,7 +32,15 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `programme.py`     | the `tracker-programme/1` format: its check (every problem with its path), the parameters, each field's expansion, and the JSON Schema it writes to `programme.schema.json` ([programmes.md](programmes.md)) |
 | `programme_replay.py` | a run's change log and its replay into dated weeks: the clocks, each change type, hand-edits, the preview and its `rev`, and a sealed day's form (§3.4) |
 | `work.py`          | the Work charts' amounts, planned and done week by week: a run's `work` and a plain tracker's (K179, K289), from one per-day core |
-| `auth.py`          | password hashing, lockout, sessions, sign-up and its caps, invite, reset and confirmation tokens, personal API tokens, and the one helper that ends tokens and connections together |
+| `auth.py`          | accounts: sign-up and its caps, deleting one, what an admin sets, and the one helper that ends tokens and connections together |
+| `identity.py`      | what the account files share: the refusals, the signed-in user, and the hash a secret is kept as |
+| `clients.py`       | who a request comes from, as the lockout and the hasher queue count it |
+| `passwords.py`     | hashing one password at a time, and the queue in front of it |
+| `logins.py`        | checking a password at sign-in, and the lockout |
+| `sessions.py`      | sign-in sessions |
+| `guests.py`        | guest accounts: making one, and keeping it as a member's |
+| `links.py`         | invite, reset and confirmation links |
+| `api_tokens.py`    | personal API tokens |
 | `outbox.py`        | which emails go out and when: the limits (§4.1), the links, the message                                               |
 | `emails.py`        | the two emails, built to the EmailLayout card, and that card's preview                                                |
 | `mail.py`          | the Resend client, and sending after the response                                                                     |
@@ -1141,7 +1149,7 @@ the endpoint's rules. The tools are listed below.
   `resource_metadata="$PUBLIC_ORIGIN/.well-known/oauth-protected-resource/api/mcp"`. That URL is
   the protected-resource document (§3.3), and it is how a client finds the sign-in.
 - **The verifier** (`Tokens` in `mcp_server.py`) reads the token's prefix and looks it up on a
-  worker thread. `trk_` goes to `auth.token_user`, and the token is for this server. `tka_` goes
+  worker thread. `trk_` goes to `api_tokens.token_user`, and the token is for this server. `tka_` goes
   to `oauth.access_user`, and the token is for the `resource` its grant was approved for; the SDK
   compares that with this server's `$PUBLIC_ORIGIN/api/mcp` and answers 401 on a mismatch.
   Expiry is checked on the server clock (`config.clock`), not the wall clock, inside each lookup:

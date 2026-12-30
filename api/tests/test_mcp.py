@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from tracker_api import (
+    api_tokens,
     auth,
     edits,
     insights,
@@ -95,7 +96,7 @@ def uid(conn: sqlite3.Connection, config: Config) -> int:
 
 @pytest.fixture
 def token(conn: sqlite3.Connection, config: Config, uid: int) -> str:
-    return auth.create_token(conn, config, EMAIL, "laptop", "read")
+    return api_tokens.create_token(conn, config, EMAIL, "laptop", "read")
 
 
 def call(
@@ -143,7 +144,7 @@ def test_initialize_list_and_whoami_with_a_token_and_no_origin(
 def test_whoami_reports_a_write_token(
     agent: TestClient, conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    write = auth.create_token(conn, config, EMAIL, "agent", "write")
+    write = api_tokens.create_token(conn, config, EMAIL, "agent", "write")
     who = result(call(agent, "tools/call", {"name": "whoami", "arguments": {}}, token=write))
     assert who["structuredContent"] == {"email": EMAIL, "scope": "write"}
 
@@ -152,7 +153,7 @@ def test_each_user_sees_their_own_account(
     agent: TestClient, conn: sqlite3.Connection, config: Config, token: str
 ) -> None:
     auth.signup(conn, config, "bob@example.com", PASSWORD)
-    bobs = auth.create_token(conn, config, "bob@example.com", "phone", "write")
+    bobs = api_tokens.create_token(conn, config, "bob@example.com", "phone", "write")
     for t, email in [(token, EMAIL), (bobs, "bob@example.com"), (token, EMAIL)]:
         who = result(call(agent, "tools/call", {"name": "whoami", "arguments": {}}, token=t))
         assert who["structuredContent"]["email"] == email
@@ -255,7 +256,9 @@ def test_a_token_in_another_scheme_gets_401(agent: TestClient, token: str) -> No
 
 def test_a_revoked_token_gets_401(agent: TestClient, conn: sqlite3.Connection, token: str) -> None:
     result(call(agent, "initialize", INITIALIZE, token=token))
-    auth.revoke_token(conn, EMAIL, token[: len(auth.TOKEN_PREFIX) + auth.PREFIX_CHARS])
+    api_tokens.revoke_token(
+        conn, EMAIL, token[: len(api_tokens.TOKEN_PREFIX) + api_tokens.PREFIX_CHARS]
+    )
     unauthorised(call(agent, "initialize", INITIALIZE, token=token))
 
 
@@ -873,7 +876,7 @@ def write_error(client: TestClient, token: str, tool_name: str, arguments: dict[
 
 @pytest.fixture
 def writer(conn: sqlite3.Connection, config: Config, uid: int) -> str:
-    return auth.create_token(conn, config, EMAIL, "agent", "write")
+    return api_tokens.create_token(conn, config, EMAIL, "agent", "write")
 
 
 def rows(conn: sqlite3.Connection) -> tuple[int, ...]:
@@ -2057,7 +2060,7 @@ def test_save_programme_refuses_past_the_library_and_size_caps(
 @pytest.fixture
 def full(config: Config, conn: sqlite3.Connection, uid: int) -> Iterator[tuple[TestClient, str]]:
     """An agent on a server whose quota a fresh account already fills, with its write token."""
-    token = auth.create_token(conn, config, EMAIL, "agent", "write")
+    token = api_tokens.create_token(conn, config, EMAIL, "agent", "write")
     small = replace(config, user_quota_bytes=1)
     with TestClient(create_app(small, run_backups=False), base_url=ORIGIN) as c:
         yield c, token

@@ -14,8 +14,19 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from httpx2 import ASGITransport, AsyncClient
 
+from tracker_api import (
+    api_tokens,
+    ask_history,
+    auth,
+    identity,
+    links,
+    logins,
+    oauth_api,
+    programme_library,
+    store,
+    week_store,
+)
 from tracker_api import app as app_module
-from tracker_api import ask_history, auth, oauth_api, programme_library, store, week_store
 from tracker_api.app import (
     LARGE_BODY,
     MAX_BODY,
@@ -115,7 +126,7 @@ def as_version_7(file: dict[str, Any], trackers: list[dict[str, Any]]) -> dict[s
 def invite(config: Config, name: str) -> str:
     conn = connect(config.db_path)
     try:
-        return auth.mint_link(conn, config, "invite", name)
+        return links.mint_link(conn, config, "invite", name)
     finally:
         conn.close()
 
@@ -332,9 +343,9 @@ def test_deeply_nested_json_is_a_400(client: TestClient, config: Config) -> None
 
 def test_a_busy_hasher_is_a_503(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     def busy(*_: object) -> bool:
-        raise auth.AuthError("busy", retry_after=1)
+        raise identity.AuthError("busy", retry_after=1)
 
-    monkeypatch.setattr(auth, "verify_password", busy)
+    monkeypatch.setattr(logins, "verify_password", busy)
     r = client.post("/api/auth/login", json={"username": "a", "password": PASSWORD})
     assert (r.status_code, r.json(), r.headers["retry-after"]) == (
         503,
@@ -396,7 +407,7 @@ def test_rest_refuses_a_bearer_token(
     try:
         auth.signup(conn, config, "alice@example.com", PASSWORD)
         for scope in ("read", "write"):
-            token = auth.create_token(conn, config, "alice@example.com", scope, scope)
+            token = api_tokens.create_token(conn, config, "alice@example.com", scope, scope)
             headers = {"Authorization": f"Bearer {token}"}
             r = client.request(method, path, json={"items": [], "rev": 0}, headers=headers)
             assert (r.status_code, r.json()) == (401, {"error": "auth"})

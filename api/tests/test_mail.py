@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, emails, outbox
+from tracker_api import auth, emails, links, outbox, passwords
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -288,7 +288,7 @@ def test_resend_refusals(client: TestClient, mail_client: TestClient, config: Co
     conn = connect(config.db_path)
     conn.execute(
         "INSERT INTO users (username, password_hash, created_at) VALUES ('alice', ?, 0)",
-        (auth.hash_password(PASSWORD),),
+        (passwords.hash_password(PASSWORD),),
     )
     conn.close()
     mail_client.post("/api/auth/login", json={"username": "alice", "password": PASSWORD})
@@ -353,7 +353,7 @@ def test_mailed_reset_links_last_an_hour(
 def test_an_admin_reset_does_not_confirm(mail_client: TestClient, mail_config: Config) -> None:
     sign_up(mail_client)
     conn = connect(mail_config.db_path)
-    token = auth.mint_link(conn, mail_config, "reset", "sam@example.com")
+    token = links.mint_link(conn, mail_config, "reset", "sam@example.com")
     conn.close()
     mail_client.post("/api/invites/redeem", json={"token": token, "password": NEW_PASSWORD})
     assert mail_client.get("/api/auth/me").json()["confirmed"] is False
@@ -365,7 +365,7 @@ def test_forgot_answers_the_same_for_anyone(
     sign_up(mail_client, "taken@example.com")
     conn = connect(mail_config.db_path)
     auth.set_disabled(conn, "taken@example.com", True)
-    auth.mint_link(conn, mail_config, "invite", "alice@example.com")
+    links.mint_link(conn, mail_config, "invite", "alice@example.com")
     conn.close()
     mailer.sent.clear()
     for email in ("nobody@example.com", "taken@example.com"):
@@ -493,7 +493,7 @@ def test_a_new_reset_request_leaves_earlier_links_working(
     nor one `tracker-admin` handed over."""
     sign_up(mail_client)
     conn = connect(mail_config.db_path)
-    admin = auth.mint_link(conn, mail_config, "reset", "sam@example.com")
+    admin = links.mint_link(conn, mail_config, "reset", "sam@example.com")
     conn.close()
     forgot(mail_client, "sam@example.com")
     clock.advance(60)
@@ -507,7 +507,7 @@ def test_redeeming_an_invite_sends_a_confirmation(
     mail_client: TestClient, mailer: RecordingMailer, mail_config: Config
 ) -> None:
     conn = connect(mail_config.db_path)
-    token = auth.mint_link(conn, mail_config, "invite", "dana@example.com")
+    token = links.mint_link(conn, mail_config, "invite", "dana@example.com")
     conn.close()
     r = mail_client.post("/api/invites/redeem", json={"token": token, "password": PASSWORD})
     assert r.json() == {"username": "dana@example.com", "confirmed": False}

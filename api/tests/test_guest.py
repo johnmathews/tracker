@@ -12,10 +12,21 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, seed
+from tracker_api import (
+    api_tokens,
+    auth,
+    clients,
+    guests,
+    identity,
+    links,
+    logins,
+    passwords,
+    seed,
+    sessions,
+)
 from tracker_api.app import create_app
-from tracker_api.auth import AuthError
 from tracker_api.config import Config
+from tracker_api.identity import AuthError
 
 from .conftest import ORIGIN, Clock, RecordingMailer
 
@@ -36,11 +47,11 @@ def app_client(config: Config) -> Iterator[TestClient]:
 @contextmanager
 def from_client(key: str) -> Iterator[None]:
     """Run as one client, the way app.py's middleware sets it for a request."""
-    token = auth.CLIENT.set(auth.Client(key, vouched=False))
+    token = clients.CLIENT.set(clients.Client(key, vouched=False))
     try:
         yield
     finally:
-        auth.CLIENT.reset(token)
+        clients.CLIENT.reset(token)
 
 
 def start_demo(client: TestClient) -> dict[str, object]:
@@ -125,8 +136,8 @@ def test_a_guest_row_holds_its_end_and_client_and_no_usable_password(
     assert row["guest_until"] == config.clock() + 24 * HOUR
     assert row["guest_client"] == "testclient"  # TestClient's peer, as lockout counts it
     assert row["password_hash"] == auth.GUEST_HASH
-    assert auth.verify_password(auth.GUEST_HASH, "") is False
-    assert auth.verify_password(auth.GUEST_HASH, PASSWORD) is False
+    assert passwords.verify_password(auth.GUEST_HASH, "") is False
+    assert passwords.verify_password(auth.GUEST_HASH, PASSWORD) is False
     assert (row["admin"], row["ask"], row["email_confirmed_at"]) == (0, 0, None)
 
 
@@ -135,7 +146,7 @@ def test_nobody_signs_in_to_a_guest_with_a_password(
 ) -> None:
     name = str(start_demo(client)["username"])
     with pytest.raises(AuthError) as e:
-        auth.login(conn, config, name, "anything at all")
+        logins.login(conn, config, name, "anything at all")
     assert e.value.code == "invalid"
     r = client.post("/api/auth/login", json={"username": name, "password": auth.GUEST_HASH})
     assert (r.status_code, r.json()) == (401, {"error": "invalid"})
@@ -201,7 +212,7 @@ def test_the_twenty_first_live_guest_is_refused_and_sign_up_still_works(
     first_until = clock.now + 24 * HOUR
     for i in range(20):
         with from_client(f"10.0.0.{i}"):
-            auth.create_guest(conn, config)
+            guests.create_guest(conn, config)
         clock.advance(60)
     with app_client(config) as c:
         r = c.post("/api/auth/guest", json={})
@@ -219,13 +230,13 @@ def test_an_expired_guest_frees_its_place_before_any_sweep(
 ) -> None:
     config = replace(config, max_guests=1)
     with from_client("10.0.0.1"):
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
     with pytest.raises(AuthError) as e, from_client("10.0.0.2"):
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
     assert e.value.code == "demo-full"
     clock.advance(24 * HOUR)
     with from_client("10.0.0.2"):
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
 
 
 def test_a_fourth_guest_from_one_client_in_an_hour_is_refused(
@@ -239,7 +250,7 @@ def test_a_fourth_guest_from_one_client_in_an_hour_is_refused(
     assert r.headers["retry-after"] == str(HOUR - 180)
     # Another client is not held up.
     with from_client("192.0.2.7"):
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
     # Once the first leaves the hour, the client may make one more.
     clock.advance(HOUR - 180)
     start_demo(client)
@@ -262,9 +273,9 @@ def test_guests_from_no_known_client_share_one_hour(
     conn: sqlite3.Connection, config: Config
 ) -> None:
     for _ in range(3):
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
     with pytest.raises(AuthError) as e:
-        auth.create_guest(conn, config)
+        guests.create_guest(conn, config)
     assert e.value.code == "too-many"
 
 
@@ -272,7 +283,7 @@ def test_parallel_guests_cannot_pass_the_cap(conn: sqlite3.Connection, config: C
     """The cap is checked again under the write lock: a guest made after the first check, by
     another request, counts."""
     config = replace(config, max_guests=1)
-    real = auth._guest_refusal
+    real = guests._guest_refusal
     calls: list[int] = []
 
     def racing(c: sqlite3.Connection, cfg: Config, now: int, key: str | None) -> AuthError | None:
@@ -289,9 +300,9 @@ def test_parallel_guests_cannot_pass_the_cap(conn: sqlite3.Connection, config: C
         return real(c, cfg, now, key)
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(auth, "_guest_refusal", racing)
+        mp.setattr(guests, "_guest_refusal", racing)
         with pytest.raises(AuthError) as e, from_client("10.0.0.1"):
-            auth.create_guest(conn, config)
+            guests.create_guest(conn, config)
     assert e.value.code == "demo-full"
     assert len(calls) == 2
     assert conn.execute("SELECT count(*) FROM users").fetchone()[0] == 1
@@ -347,14 +358,14 @@ def test_session_user_names_a_guests_end_and_refuses_it_after(
     conn: sqlite3.Connection, config: Config, clock: Clock
 ) -> None:
     with from_client("10.0.0.1"):
-        uid = auth.create_guest(conn, config)
-    token = auth.create_session(conn, config, uid)
+        uid = guests.create_guest(conn, config)
+    token = sessions.create_session(conn, config, uid)
     # Even a session row that outlives the guest (as one made before the cap would) ends.
     conn.execute("UPDATE sessions SET expires_at = expires_at + 90 * 86400")
-    user = auth.session_user(conn, config, token)
+    user = sessions.session_user(conn, config, token)
     assert user is not None and user.guest_until == clock.now + 24 * HOUR
     clock.advance(24 * HOUR)
-    assert auth.session_user(conn, config, token) is None
+    assert sessions.session_user(conn, config, token) is None
     assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
 
 
@@ -366,7 +377,7 @@ def test_a_members_account_has_no_guest_key(client: TestClient) -> None:
 
 def test_a_members_session_user_has_no_guest_end(conn: sqlite3.Connection, config: Config) -> None:
     uid = auth.signup(conn, config, "m@example.com", PASSWORD)
-    user = auth.session_user(conn, config, auth.create_session(conn, config, uid))
+    user = sessions.session_user(conn, config, sessions.create_session(conn, config, uid))
     assert user is not None and user.guest_until is None
 
 
@@ -394,7 +405,7 @@ def owned_rows(conn: sqlite3.Connection, uid: int) -> dict[str, int]:
 
 def make_guest(conn: sqlite3.Connection, config: Config, key: str = "10.0.0.1") -> int:
     with from_client(key):
-        return auth.create_guest(conn, config)
+        return guests.create_guest(conn, config)
 
 
 def name_of(conn: sqlite3.Connection, uid: int) -> str:
@@ -476,11 +487,11 @@ def test_one_sweep_deletes_an_ended_guest_and_leaves_members_and_live_guests(
     clock.advance(12 * HOUR)
     live = make_guest(conn, config)
     clock.advance(12 * HOUR - 1)
-    assert auth.delete_guests(conn, config, clock.now) == 0
+    assert logins.delete_guests(conn, config, clock.now) == 0
     clock.advance(1)
-    assert auth.delete_guests(conn, config, clock.now) == 1
+    assert logins.delete_guests(conn, config, clock.now) == 1
     assert user_ids(conn) == {member, live}
-    assert auth.delete_guests(conn, config, clock.now) == 0
+    assert logins.delete_guests(conn, config, clock.now) == 0
 
 
 def test_a_sweep_logs_how_many_it_deleted_and_no_names(
@@ -489,11 +500,11 @@ def test_a_sweep_logs_how_many_it_deleted_and_no_names(
     caplog.set_level("INFO", logger="tracker_api")
     names = [name_of(conn, make_guest(conn, config, f"10.0.0.{i}")) for i in range(2)]
     clock.advance(24 * HOUR)
-    auth.delete_guests(conn, config, clock.now)
+    logins.delete_guests(conn, config, clock.now)
     assert [r.getMessage() for r in caplog.records] == ["ended guests deleted: 2"]
     assert not any(n in caplog.text for n in names)
     caplog.clear()
-    auth.delete_guests(conn, config, clock.now)
+    logins.delete_guests(conn, config, clock.now)
     assert caplog.records == []
 
 
@@ -527,18 +538,18 @@ def test_a_deleted_guests_id_reused_carries_no_lockout(
     with from_client("10.0.0.9"):
         for _ in range(config.lockout_attempts):
             with pytest.raises(AuthError):
-                auth.login(conn, config, name, "a wrong password")
+                logins.login(conn, config, name, "a wrong password")
         with pytest.raises(AuthError) as e:
-            auth.login(conn, config, name, "a wrong password")
+            logins.login(conn, config, name, "a wrong password")
         assert e.value.code == "locked"
     if how == "sweep":
         clock.advance(24 * HOUR)
-        assert auth.delete_guests(conn, config, clock.now) == 1
+        assert logins.delete_guests(conn, config, clock.now) == 1
     else:
         auth.delete_account(conn, config, uid)
     assert auth.signup(conn, config, "new@example.com", PASSWORD) == uid
     with from_client("10.0.0.9"):
-        assert auth.login(conn, config, "new@example.com", PASSWORD).user_id == uid
+        assert logins.login(conn, config, "new@example.com", PASSWORD).user_id == uid
 
 
 # --- what a guest can't do (docs/api.md §4) -----------------------------------------------------
@@ -595,11 +606,11 @@ def test_a_live_guest_session_cannot_use_a_confirm_link_and_the_link_stays(
     client: TestClient, conn: sqlite3.Connection, config: Config
 ) -> None:
     uid = auth.signup(conn, config, "m@example.com", PASSWORD)
-    link = auth.mint_confirmation(conn, config, uid)
+    link = links.mint_confirmation(conn, config, uid)
     start_demo(client)
     r = client.post("/api/auth/confirm", json={"token": link})
     assert (r.status_code, r.json()) == (403, {"error": "guest"})
-    assert auth.confirmed(conn, uid) is False
+    assert links.confirmed(conn, uid) is False
     # Signed out, the same link works, as it does on any device.
     client.cookies.clear()
     r = client.post("/api/auth/confirm", json={"token": link})
@@ -612,7 +623,7 @@ def test_an_ended_guests_cookie_does_not_stop_a_confirm_link(
     start_demo(client)
     clock.advance(24 * HOUR)
     uid = auth.signup(conn, config, "m@example.com", PASSWORD)
-    link = auth.mint_confirmation(conn, config, uid)
+    link = links.mint_confirmation(conn, config, uid)
     assert client.post("/api/auth/confirm", json={"token": link}).status_code == 200
 
 
@@ -625,8 +636,8 @@ def test_a_guest_can_export(client: TestClient) -> None:
 
 def test_no_token_is_made_for_a_guest(conn: sqlite3.Connection, config: Config) -> None:
     uid = make_guest(conn, config)
-    with pytest.raises(auth.AuthError) as e:
-        auth.create_token(conn, config, name_of(conn, uid), "agent", "write")
+    with pytest.raises(identity.AuthError) as e:
+        api_tokens.create_token(conn, config, name_of(conn, uid), "agent", "write")
     assert e.value.code == "guest"
     assert conn.execute("SELECT count(*) FROM api_tokens").fetchone()[0] == 0
 
@@ -635,10 +646,10 @@ def test_a_token_on_a_guests_account_is_refused(conn: sqlite3.Connection, config
     """Belt and braces: a token that somehow sits on a guest's account never works."""
     uid = make_guest(conn, config)
     conn.execute("UPDATE users SET guest_until = NULL WHERE id = ?", (uid,))
-    token = auth.create_token(conn, config, name_of(conn, uid), "agent", "write")
-    assert auth.token_user(conn, config, token) is not None
+    token = api_tokens.create_token(conn, config, name_of(conn, uid), "agent", "write")
+    assert api_tokens.token_user(conn, config, token) is not None
     conn.execute("UPDATE users SET guest_until = ? WHERE id = ?", (config.clock() + 3600, uid))
-    assert auth.token_user(conn, config, token) is None
+    assert api_tokens.token_user(conn, config, token) is None
 
 
 def test_a_guest_never_asks_whatever_the_flag(config: Config, conn: sqlite3.Connection) -> None:
@@ -694,7 +705,7 @@ def test_a_guest_keeps_the_account_under_a_free_email(
     row = guest_row(conn, EMAIL)
     assert row["id"] == uid
     assert (row["created_at"], row["guest_until"], row["guest_client"]) == (clock.now, None, None)
-    assert auth.verify_password(row["password_hash"], PASSWORD)
+    assert passwords.verify_password(row["password_hash"], PASSWORD)
     # The same trackers and marks, and the session carries on for a member's 90 days.
     after = owned_rows(conn, uid)
     assert {k: v for k, v in after.items() if k != "sessions"} == {
@@ -722,7 +733,7 @@ def test_no_sweep_deletes_a_kept_account(
     start_demo(client)
     assert keep(client).status_code == 200
     clock.advance(25 * HOUR)
-    assert auth.delete_guests(conn, config, clock.now) == 0
+    assert logins.delete_guests(conn, config, clock.now) == 0
     assert client.get("/api/auth/me").json() == {"username": EMAIL}
     assert user_ids(conn) == {guest_row(conn, EMAIL)["id"]}
 
@@ -799,10 +810,10 @@ def test_keep_guest_checks_again_under_the_write_lock(
     """The guest may end, be deleted or be kept while the password hashes: nothing changes."""
     member = auth.signup(conn, config, "m@example.com", PASSWORD)
     with pytest.raises(AuthError) as e:
-        auth.keep_guest(conn, config, member, EMAIL, PASSWORD)
+        guests.keep_guest(conn, config, member, EMAIL, PASSWORD)
     assert e.value.code == "not-guest"
     uid = make_guest(conn, config)
-    real = auth.hash_password
+    real = passwords.hash_password
 
     def sign_out_meanwhile(password: str) -> str:
         auth.delete_account(conn, config, uid)
@@ -810,7 +821,7 @@ def test_keep_guest_checks_again_under_the_write_lock(
 
     monkeypatch.setattr(auth, "hash_password", sign_out_meanwhile)
     with pytest.raises(AuthError) as e:
-        auth.keep_guest(conn, config, uid, EMAIL, PASSWORD)
+        guests.keep_guest(conn, config, uid, EMAIL, PASSWORD)
     assert e.value.code == "auth"
     assert user_ids(conn) == {member}
 
@@ -822,7 +833,7 @@ def test_keep_guest_checks_the_cap_again_under_the_write_lock(
     config = replace(config, max_users=1)
     uid = make_guest(conn, config)
     before = snapshot(conn, uid)
-    real = auth.hash_password
+    real = passwords.hash_password
 
     def sign_up_meanwhile(password: str) -> str:
         conn.execute(
@@ -833,7 +844,7 @@ def test_keep_guest_checks_the_cap_again_under_the_write_lock(
 
     monkeypatch.setattr(auth, "hash_password", sign_up_meanwhile)
     with pytest.raises(AuthError) as e:
-        auth.keep_guest(conn, config, uid, EMAIL, PASSWORD)
+        guests.keep_guest(conn, config, uid, EMAIL, PASSWORD)
     assert e.value.code == "closed"
     assert snapshot(conn, uid) == before
 
@@ -845,14 +856,14 @@ def test_an_ended_guest_cannot_be_kept(
     before = snapshot(conn, uid)
     clock.advance(24 * HOUR)
     with pytest.raises(AuthError) as e:
-        auth.keep_guest(conn, config, uid, EMAIL, PASSWORD)
+        guests.keep_guest(conn, config, uid, EMAIL, PASSWORD)
     assert e.value.code == "auth"
     assert snapshot(conn, uid) == before
 
 
 def test_a_kept_account_counts_towards_max_users(config: Config, conn: sqlite3.Connection) -> None:
     config = replace(config, max_users=1)
-    auth.keep_guest(conn, config, make_guest(conn, config), EMAIL, PASSWORD)
+    guests.keep_guest(conn, config, make_guest(conn, config), EMAIL, PASSWORD)
     with pytest.raises(AuthError) as e:
         auth.signup(conn, config, "other@example.com", PASSWORD)
     assert e.value.code == "closed"
@@ -863,7 +874,7 @@ def test_a_kept_account_starts_with_no_lockout(conn: sqlite3.Connection, config:
     with from_client("10.0.0.9"):
         for _ in range(config.lockout_attempts):
             with pytest.raises(AuthError):
-                auth.login(conn, config, name_of(conn, uid), "a wrong password")
-    auth.keep_guest(conn, config, uid, EMAIL, PASSWORD)
+                logins.login(conn, config, name_of(conn, uid), "a wrong password")
+    guests.keep_guest(conn, config, uid, EMAIL, PASSWORD)
     with from_client("10.0.0.9"):
-        assert auth.login(conn, config, EMAIL, PASSWORD).user_id == uid
+        assert logins.login(conn, config, EMAIL, PASSWORD).user_id == uid

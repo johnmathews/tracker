@@ -24,10 +24,16 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.types import Message as AsgiMessage
 
 from . import (
+    api_tokens,
     ask,
     ask_history,
     auth,
+    clients,
     data,
+    guests,
+    identity,
+    links,
+    logins,
     oauth,
     oauth_api,
     outbox,
@@ -35,6 +41,7 @@ from . import (
     run_changes,
     run_store,
     seed,
+    sessions,
     store,
     tracker_store,
     transfer,
@@ -170,8 +177,8 @@ def body_limit(path: str) -> int:
 WRITES = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 # Query parameters a client might put a token in. nginx and uvicorn log query strings.
 TOKEN_PARAMS = frozenset({"token", "access_token"})
-# The HTTP status for each refusal code an auth step can raise, every one of `auth.AuthCode`.
-AUTH_STATUS: dict[auth.AuthCode, int] = {
+# The HTTP status for each refusal code an auth step can raise, every one of `identity.AuthCode`.
+AUTH_STATUS: dict[identity.AuthCode, int] = {
     "invalid": 401,
     "locked": 423,
     "busy": 503,
@@ -200,7 +207,7 @@ AUTH_STATUS: dict[auth.AuthCode, int] = {
     "too-many-connections": 409,
 }
 # Refusals the app tells apart by their status alone: both are `too-many` in the answer.
-AUTH_ANSWER: dict[auth.AuthCode, str] = {
+AUTH_ANSWER: dict[identity.AuthCode, str] = {
     "too-many-tokens": "too-many",
     "too-many-connections": "too-many",
 }
@@ -406,12 +413,14 @@ def create_app(
         if refusal is not None:
             return refusal
         # Set before call_next, so the endpoint (run on a worker thread with a copy of this
-        # context) sees it: lockout and the hasher queue count by it (auth.CLIENT).
+        # context) sees it: lockout and the hasher queue count by it (clients.CLIENT).
         peer = request.client.host if request.client else None
-        auth.CLIENT.set(
-            auth.client_of(peer, request.headers, config.client_ip_header, config.trusted_proxies)
+        clients.CLIENT.set(
+            clients.client_of(
+                peer, request.headers, config.client_ip_header, config.trusted_proxies
+            )
         )
-        auth.SESSION.set(request.cookies.get(config.cookie_name))
+        clients.SESSION.set(request.cookies.get(config.cookie_name))
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -424,8 +433,8 @@ def create_app(
     async def on_busy(_: Request, __: Busy) -> Response:
         return busy_response()
 
-    @app.exception_handler(auth.AuthError)
-    async def on_auth_error(_: Request, e: auth.AuthError) -> JSONResponse:
+    @app.exception_handler(identity.AuthError)
+    async def on_auth_error(_: Request, e: identity.AuthError) -> JSONResponse:
         status, code = AUTH_STATUS[e.code], AUTH_ANSWER.get(e.code, e.code)
         if e.retry_after is None:
             return error_response(status, code)
@@ -523,7 +532,7 @@ def create_app(
 
     def set_session_cookie(response: Response, token: str, guest_until: int | None = None) -> None:
         """The session cookie, kept `session_days`, or for a guest only until it ends (§4)."""
-        max_age = config.session_days * auth.DAY
+        max_age = config.session_days * identity.DAY
         if guest_until is not None:
             max_age = max(0, min(max_age, guest_until - config.clock()))
         response.set_cookie(
@@ -536,9 +545,9 @@ def create_app(
             samesite="lax",
         )
 
-    def current_user(request: Request, response: Response, conn: Conn) -> auth.SessionUser:
+    def current_user(request: Request, response: Response, conn: Conn) -> identity.SessionUser:
         token = request.cookies.get(config.cookie_name)
-        user = auth.session_user(conn, config, token) if token else None
+        user = sessions.session_user(conn, config, token) if token else None
         if user is None:
             raise ApiError(401, "auth")
         # A tab still showing one user sends their name; if the cookie now belongs to someone
@@ -550,7 +559,7 @@ def create_app(
             set_session_cookie(response, token or "", user.guest_until)
         return user
 
-    User = Annotated[auth.SessionUser, Depends(current_user)]
+    User = Annotated[identity.SessionUser, Depends(current_user)]
 
     async def body_text(request: Request) -> str:
         # Counted as it arrives: a chunked body has no Content-Length for the guard to check, and
@@ -644,7 +653,7 @@ def create_app(
         row = conn.execute(
             "SELECT username, admin, guest_until FROM users WHERE id = ?", (uid,)
         ).fetchone()
-        state = auth.confirmed(conn, uid) if mailer is not None else None
+        state = links.confirmed(conn, uid) if mailer is not None else None
         return (
             {"username": row["username"]}
             | ({"admin": True} if row["admin"] else {})
@@ -661,14 +670,14 @@ def create_app(
         """Send a confirm link to an unconfirmed account that has never been sent one: a new
         sign-up, a redeemed invite, or an account from before mail was on. Over a limit, none;
         the banner's "Send it again" can ask later."""
-        if mailer is None or auth.confirmed(conn, uid) is not False:
+        if mailer is None or links.confirmed(conn, uid) is not False:
             return
         if conn.execute("SELECT 1 FROM confirmations WHERE user_id = ?", (uid,)).fetchone():
             return
-        with suppress(auth.AuthError):
+        with suppress(identity.AuthError):
             deliver(background, outbox.confirmation(conn, config, uid))
 
-    def need_member(user: auth.SessionUser) -> None:
+    def need_member(user: identity.SessionUser) -> None:
         """Guests get no tokens, import or email (§4). Checked before anything else the route
         checks, so a guest learns nothing else from it."""
         if user.guest_until is not None:
@@ -689,8 +698,8 @@ def create_app(
         body: OpenBody, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         username, password = strings(body, "username", "password")
-        who = auth.login(conn, config, username, password)
-        session = auth.start_session(conn, config, who)
+        who = logins.login(conn, config, username, password)
+        session = sessions.start_session(conn, config, who)
         set_session_cookie(response, session)
         first_confirmation(conn, who.user_id, background)
         return account(conn, who.user_id)
@@ -701,7 +710,7 @@ def create_app(
     ) -> dict[str, Any]:
         email, password = strings(body, "email", "password")
         uid = auth.signup(conn, config, email, password)
-        set_session_cookie(response, auth.create_session(conn, config, uid))
+        set_session_cookie(response, sessions.create_session(conn, config, uid))
         first_confirmation(conn, uid, background)
         return account(conn, uid)
 
@@ -710,9 +719,9 @@ def create_app(
         """A guest account filled with the demo data, and its session (§4). The account, its seed
         and its session commit together, so a failure part way leaves no guest behind."""
         with transaction(conn):
-            uid = auth.create_guest(conn, config)
+            uid = guests.create_guest(conn, config)
             seed.seed_guest(conn, config, uid)
-            token = auth.create_session(conn, config, uid)
+            token = sessions.create_session(conn, config, uid)
         body = account(conn, uid)
         set_session_cookie(response, token, body["guest"]["until"])
         return body
@@ -732,7 +741,7 @@ def create_app(
         if user.guest_until is None:
             raise ApiError(403, "not-guest")
         email, password = strings(body, "email", "password")
-        auth.keep_guest(conn, config, user.id, email, password)
+        guests.keep_guest(conn, config, user.id, email, password)
         set_session_cookie(response, request.cookies.get(config.cookie_name) or "")
         first_confirmation(conn, user.id, background)
         return account(conn, user.id)
@@ -742,16 +751,16 @@ def create_app(
         """Ends this session. A guest's sign-out deletes the guest, since nobody could reach it
         again (§4)."""
         token = request.cookies.get(config.cookie_name)
-        user = auth.session_user(conn, config, token) if token else None
+        user = sessions.session_user(conn, config, token) if token else None
         deleted = False
         if user is not None and user.guest_until is not None:
             try:
                 auth.delete_account(conn, config, user.id)
                 deleted = True
-            except auth.AuthError:
+            except identity.AuthError:
                 pass  # kept by another tab meanwhile: a member now, so only this session ends
         if token and not deleted:
-            auth.end_session(conn, token)
+            sessions.end_session(conn, token)
         response.delete_cookie(
             config.cookie_name, path="/", secure=config.cookie_secure, httponly=True, samesite="lax"
         )
@@ -760,7 +769,7 @@ def create_app(
     def me(user: User, conn: Conn) -> dict[str, Any]:
         return account(conn, user.id)
 
-    def token_json(info: auth.TokenInfo) -> dict[str, Any]:
+    def token_json(info: api_tokens.TokenInfo) -> dict[str, Any]:
         """A token as the Connections list shows it: never its hash or the token itself."""
         return {
             "name": info.name,
@@ -773,35 +782,35 @@ def create_app(
     @app.get("/api/tokens")
     def tokens(user: User, conn: Conn) -> dict[str, Any]:
         need_member(user)
-        return {"tokens": [token_json(t) for t in auth.list_tokens(conn, user.username)]}
+        return {"tokens": [token_json(t) for t in api_tokens.list_tokens(conn, user.username)]}
 
     @app.post("/api/tokens", status_code=201)
     def create_token(body: Body, user: User, request: Request, conn: Conn) -> dict[str, Any]:
         need_member(user)
         name, given = strings(body, "name", "scope")
-        scope: auth.TokenScope
+        scope: api_tokens.TokenScope
         if given == "read":
             scope = "read"
         elif given == "write":
             scope = "write"
         else:
             raise ApiError(400, "invalid")
-        token = auth.create_token(
+        token = api_tokens.create_token(
             conn,
             config,
             user.username,
             name,
             scope,
-            limit=auth.MAX_TOKENS,
+            limit=api_tokens.MAX_TOKENS,
             session=request.cookies.get(config.cookie_name),
         )
         # The one response that carries the token; only its hash is stored.
-        return {"token": token, "info": token_json(auth.token_info(conn, token))}
+        return {"token": token, "info": token_json(api_tokens.token_info(conn, token))}
 
     @app.delete("/api/tokens/{prefix}", status_code=204)
     def delete_token(prefix: str, user: User, conn: Conn) -> None:
         need_member(user)
-        auth.revoke_token(conn, user.username, prefix)
+        api_tokens.revoke_token(conn, user.username, prefix)
 
     @app.get("/api/auth/options")
     def options(request: Request, conn: Conn) -> dict[str, bool]:
@@ -809,7 +818,7 @@ def create_app(
         the app shows Ask to those accounts alone; signed out, it is false. `demo` is whether
         this API makes guest accounts (§4): false at `MAX_GUESTS` 0."""
         token = request.cookies.get(config.cookie_name)
-        may_ask = token is not None and auth.session_may_ask(conn, config, token)
+        may_ask = token is not None and sessions.session_may_ask(conn, config, token)
         return {
             "mail": mailer is not None,
             "ask": ask_client is not None and may_ask,
@@ -829,10 +838,10 @@ def create_app(
     def confirm(body: OpenBody, request: Request, conn: Conn) -> dict[str, Any]:
         """Anyone may use a link, signed in or out, but not from a live guest's session (§4)."""
         session = request.cookies.get(config.cookie_name)
-        if session and auth.session_guest(conn, config, session):
+        if session and guests.session_guest(conn, config, session):
             raise ApiError(403, "guest")
         (token,) = strings(body, "token")
-        uid = auth.confirm(conn, config, token)
+        uid = links.confirm(conn, config, token)
         return account(conn, uid)
 
     @app.post("/api/auth/confirm/resend", status_code=202)
@@ -845,7 +854,7 @@ def create_app(
     @app.post("/api/invites/lookup")
     def lookup(body: OpenBody, conn: Conn) -> dict[str, str]:
         (token,) = strings(body, "token")
-        info = auth.link_info(conn, config, token)
+        info = links.link_info(conn, config, token)
         if info is None:
             raise ApiError(410, "gone")
         return {"kind": info[0], "username": info[1]}
@@ -855,8 +864,8 @@ def create_app(
         body: OpenBody, response: Response, background: BackgroundTasks, conn: Conn
     ) -> dict[str, Any]:
         token, password = strings(body, "token", "password")
-        who = auth.redeem(conn, config, token, password)
-        session = auth.start_session(conn, config, who)
+        who = links.redeem(conn, config, token, password)
+        session = sessions.start_session(conn, config, who)
         set_session_cookie(response, session)
         first_confirmation(conn, who.user_id, background)
         return account(conn, who.user_id)
@@ -1344,7 +1353,7 @@ def create_app(
 
     # --- the shared library (docs/specs/2026-11-19-shared-library.md §5) -----------------------
 
-    def need_admin(user: auth.SessionUser) -> None:
+    def need_admin(user: identity.SessionUser) -> None:
         """S1: the account's flag, read with the session on this request. Checked before the id,
         so a non-admin learns nothing about which ids exist."""
         if not user.admin:
@@ -1422,7 +1431,7 @@ def create_app(
         if not programme_library.unpublish(conn, shared_id):
             raise ApiError(404, "not-found")
 
-    def need_ask(user: auth.SessionUser) -> AsyncAnthropic:
+    def need_ask(user: identity.SessionUser) -> AsyncAnthropic:
         """Ask's client, for a member's account `tracker-admin ask` let in (§3.2). Off for
         everyone is 503; off for this account alone, or for a guest, is 403."""
         if ask_client is None:

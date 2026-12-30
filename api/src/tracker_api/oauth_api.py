@@ -9,7 +9,7 @@ Two kinds of caller:
 
 - A browser: `/authorize` (a top-level GET from claude.ai or Claude Code's browser tab), and the
   consent screen at `/#/connect/<id>`, whose approve and deny are REST writes under `guard`'s
-  Origin and JSON rules. Approval proves the password through `auth.login`, so the login lockout
+  Origin and JSON rules. Approval proves the password through `logins.login`, so the login lockout
   counts it, and creates no web session (P34).
 - Claude's servers: `/token` and `/revoke`, form-encoded, with no Origin and no cookie. `guard`
   applies `form_refusal` to them instead of REST's rules, and `form_fields` reads the body with a
@@ -34,7 +34,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.concurrency import run_in_threadpool
 
-from . import auth, oauth
+from . import api_tokens, identity, logins, oauth
 from .config import Config
 from .db import connect
 from .mcp_server import MCP_PATH
@@ -142,7 +142,7 @@ def with_query(uri: str, params: list[tuple[str, str]]) -> str:
     return urlunsplit(parts._replace(query=f"{parts.query}&{added}" if parts.query else added))
 
 
-def scope_text(scope: auth.TokenScope) -> str:
+def scope_text(scope: api_tokens.TokenScope) -> str:
     """A grant's scope as OAuth spells it: a write grant may read too."""
     return " ".join(HELD[scope])
 
@@ -206,7 +206,7 @@ class Routing:
     #: A database connection for the request.
     conn: Callable[..., Any]
     #: The signed-in user, or 401 `auth`.
-    user: Callable[..., auth.SessionUser]
+    user: Callable[..., identity.SessionUser]
     #: The JSON object body.
     body: Callable[..., Any]
     #: `ApiError(status, code, headers=None, **extra)`.
@@ -220,7 +220,7 @@ def register(
     origin = config.public_origin
     resource = origin + MCP_PATH
     Conn = Annotated[sqlite3.Connection, Depends(routing.conn)]
-    User = Annotated[auth.SessionUser, Depends(routing.user)]
+    User = Annotated[identity.SessionUser, Depends(routing.user)]
     Body = Annotated[dict[str, Any], Depends(routing.body)]
     fail = routing.fail
 
@@ -343,7 +343,7 @@ def register(
                 scope=scope,
                 state=state,
             )
-        except auth.AuthError:  # `busy`: too many requests pending
+        except identity.AuthError:  # `busy`: too many requests pending
             log.warning("oauth authorize from %s refused: too many pending requests", client.host)
             error = "temporarily_unavailable"
             return RedirectResponse(back(redirect_uri, state, error=error), status_code=302)
@@ -355,7 +355,7 @@ def register(
     def pending(conn: sqlite3.Connection, request_id: str) -> oauth.PendingRequest:
         found = oauth.get_request(conn, config, request_id)
         if found is None:
-            raise auth.AuthError("no-request")
+            raise identity.AuthError("no-request")
         return found
 
     @app.get("/api/oauth/requests/{request_id}")
@@ -374,14 +374,14 @@ def register(
     @app.post("/api/oauth/requests/{request_id}/approve")
     def approve(request_id: str, body: Body, conn: Conn) -> dict[str, str]:
         """Approve with the account's email and password, even when signed in. The password
-        goes through `auth.login`, so the login lockout counts it; no session is made (P34)."""
+        goes through `logins.login`, so the login lockout counts it; no session is made (P34)."""
         email, password, write = body.get("email"), body.get("password"), body.get("write", False)
         if not isinstance(email, str) or not isinstance(password, str):
             raise fail(400, "invalid")
         if not isinstance(write, bool):
             raise fail(400, "invalid")
         pending(conn, request_id)  # before the hash: a dead request costs no guess
-        who = auth.login(conn, config, email.strip(), password)
+        who = logins.login(conn, config, email.strip(), password)
         approval = oauth.approve(conn, config, request_id, who, write=write)
         redirect = back(approval.redirect_uri, approval.state, code=approval.code)
         return {"redirectTo": redirect}
