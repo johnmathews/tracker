@@ -118,7 +118,7 @@ class Config:
     guests_per_client_hour: int = 3
     #: How long a guest account lasts, and its session with it.
     guest_hours: int = 24
-    #: What each user may store, as `data.usage` measures it.
+    #: What each user may store, as `store.usage` measures it.
     user_quota_bytes: int = 5 * 1024 * 1024
     #: Mail is on when this is set. Kept out of repr, so a logged config never shows it.
     resend_api_key: str | None = field(default=None, repr=False)

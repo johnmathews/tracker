@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data
+from tracker_api import week_store
 from tracker_api.config import Config
 from tracker_api.db import connect
 
@@ -145,8 +145,8 @@ def test_a_put_without_days_keeps_the_saved_ones(client: TestClient, config: Con
     conn = connect(config.db_path)
     try:
         uid = conn.execute("SELECT id FROM users").fetchone()[0]
-        saved = data.put_plan(conn, uid, "exercise", WEEK, [SQ, PU], 2, quota=QUOTA)
-        assert saved == data.PlanSaved(3)
+        saved = week_store.put_plan(conn, uid, "exercise", WEEK, [SQ, PU], 2, quota=QUOTA)
+        assert saved == week_store.PlanSaved(3)
     finally:
         conn.close()
     assert section_of(client)["days"] == {WEEK: MON_TUE}

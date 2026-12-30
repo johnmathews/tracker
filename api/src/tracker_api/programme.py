@@ -261,8 +261,8 @@ class ProgrammeError:
     """One problem: where it is, as a JSON path (`activities[2].weight.rate`), and a sentence.
 
     `limit` is set on a week-limit problem only ("week 6 comes to 510 kg"), so the builder's
-    draft can mark the weeks over (`data.draft_programme`). It takes no part in equality or the
-    repr: the error reads as its path and message."""
+    draft can mark the weeks over (`run_changes.draft_programme`). It takes no part in equality or
+    the repr: the error reads as its path and message."""
 
     path: str
     message: str

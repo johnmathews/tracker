@@ -5,7 +5,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any, get_args
 
-from tracker_api import auth, data, validate
+from tracker_api import auth, tracker_store, validate
 from tracker_api.config import Config
 from tracker_api.types import SECTION_TYPES, SECTIONS, TYPES, Section
 
@@ -27,7 +27,7 @@ def test_a_new_account_starts_with_the_web_app_s_three_trackers(
 ) -> None:
     """Their names (K123: the Exercises tracker reads "Strength") and kinds, in order."""
     uid = auth.signup(conn, config, "new@example.com", "correct horse battery")
-    trackers = data.load_trackers(conn, uid)
+    trackers = tracker_store.load_trackers(conn, uid)
     assert {t["id"]: t["name"] for t in trackers} == EXPECTED["names"]
     assert [(t["id"], t["kind"]) for t in trackers] == list(EXPECTED["sections"].items())
 

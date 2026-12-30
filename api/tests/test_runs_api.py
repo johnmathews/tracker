@@ -25,7 +25,17 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tracker_api import app, data, insights, programme_replay
+from tracker_api import (
+    app,
+    data,
+    insights,
+    programme_replay,
+    run_changes,
+    run_store,
+    store,
+    transfer,
+    week_store,
+)
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -321,7 +331,7 @@ def test_a_start_past_the_tracker_cap_is_409(
 ) -> None:
     sign_up(client, config)
     programme_id = library(client)
-    monkeypatch.setattr(data, "MAX_TRACKERS", 3)
+    monkeypatch.setattr(run_changes, "MAX_TRACKERS", 3)
     r = start(client, programme_id, start=NEXT_MONDAY)
     assert (r.status_code, r.json()) == (409, {"error": "too-many"})
     assert rows(config, "SELECT count(*) FROM programme_runs") == [(0,)]
@@ -807,17 +817,17 @@ def replays(monkeypatch: pytest.MonkeyPatch) -> list[date]:
         seen.append(run.start)
         return real(run, *args, **kwargs)
 
-    monkeypatch.setattr(data, "replay", replay)
+    monkeypatch.setattr(run_store, "replay", replay)
     return seen
 
 
-def on_day(clock: Clock, day: str) -> data.When:
+def on_day(clock: Clock, day: str) -> store.When:
     """The day as the state reads it, weeks past the end of a sign-in."""
     go_to(clock, day)
-    return data.When(clock.now, ZoneInfo("Europe/Amsterdam"))
+    return store.When(clock.now, ZoneInfo("Europe/Amsterdam"))
 
 
-def summary_on(config: Config, tracker: str, when: data.When) -> dict[str, Any]:
+def summary_on(config: Config, tracker: str, when: store.When) -> dict[str, Any]:
     conn = connect(config.db_path)
     try:
         uid = conn.execute("SELECT user_id FROM trackers WHERE id = ?", (tracker,)).fetchone()[0]
@@ -1059,7 +1069,7 @@ def test_a_change_past_the_quota_is_413_and_writes_nothing(
     rev = change(client, tracker, body, TODAY).json()["rev"]
     conn = connect(config.db_path)
     try:
-        used = data.usage(conn, rows(config, "SELECT id FROM users")[0][0])
+        used = store.usage(conn, rows(config, "SELECT id FROM users")[0][0])
     finally:
         conn.close()
     before = plans(client, tracker)
@@ -1082,9 +1092,9 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
     try:
 
         def grows(sql: str, *args: object) -> int:
-            before = data.usage(conn, uid)
+            before = store.usage(conn, uid)
             conn.execute(sql, args)
-            return data.usage(conn, uid) - before
+            return store.usage(conn, uid) - before
 
         (params,) = conn.execute("SELECT params_json FROM programme_runs").fetchone()
         assert grows(
@@ -1099,14 +1109,14 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
             tracker,
             TODAY,
         )
-        assert added == len('{"type":"x"}') + len("Knée".encode()) + data.RUN_ROW_BYTES
+        assert added == len('{"type":"x"}') + len("Knée".encode()) + store.RUN_ROW_BYTES
         added = grows(
             "INSERT INTO programme_days (user_id, tracker_id, date, items_json, sealed_at)"
             " VALUES (?, ?, '2026-10-24', '{\"d\":1}', 0)",
             uid,
             tracker,
         )
-        assert added == len('{"d":1}') + data.RUN_ROW_BYTES
+        assert added == len('{"d":1}') + store.RUN_ROW_BYTES
         added = grows(
             "INSERT INTO mark_events"
             " (user_id, tracker_id, date, item_id, mark, entered_at, source, late)"
@@ -1115,7 +1125,7 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
             tracker,
             TODAY,
         )
-        assert added == data.RUN_ROW_BYTES
+        assert added == store.RUN_ROW_BYTES
         # The whole account: every table's bytes, and a row allowance for each run row too.
         rows_of = {
             table: conn.execute(
@@ -1127,8 +1137,8 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
                 *("ticks", "plans", "item_details"),
             )
         }
-        others = data.TICK_BYTES * rows_of.pop("ticks") + data.PLAN_BYTES * rows_of.pop("plans")
-        others += data.DETAILS_BYTES * rows_of.pop("item_details")
+        others = store.TICK_BYTES * rows_of.pop("ticks") + store.PLAN_BYTES * rows_of.pop("plans")
+        others += store.DETAILS_BYTES * rows_of.pop("item_details")
         text = conn.execute(
             "SELECT (SELECT sum(length(CAST(items_json AS BLOB))) FROM plans WHERE user_id = :u)"
             " + (SELECT sum(length(CAST(details_json AS BLOB))) FROM item_details"
@@ -1142,7 +1152,9 @@ def test_the_runs_tables_count_towards_the_quota(client: TestClient, config: Con
             "  WHERE user_id = :u)",
             {"u": uid},
         ).fetchone()[0]
-        assert data.usage(conn, uid) == text + others + (data.RUN_ROW_BYTES * sum(rows_of.values()))
+        assert store.usage(conn, uid) == text + others + (
+            store.RUN_ROW_BYTES * sum(rows_of.values())
+        )
     finally:
         conn.rollback()
         conn.close()
@@ -1161,7 +1173,7 @@ def test_a_full_account_refuses_a_change_but_takes_marks_and_seals(
     rev = change(client, tracker, SQUAT_45, TODAY).json()["rev"]
     conn = connect(config.db_path)
     try:
-        used = data.usage(conn, rows(config, "SELECT id FROM users")[0][0])
+        used = store.usage(conn, rows(config, "SELECT id FROM users")[0][0])
     finally:
         conn.close()
     full = create_app(replace(config, user_quota_bytes=used), run_backups=False)
@@ -1225,15 +1237,17 @@ def test_the_data_layer_refuses_a_mark_on_a_run_without_today(
     uid = rows(config, "SELECT id FROM users")[0][0]
     conn = connect(config.db_path)
     try:
-        with pytest.raises(data.LockedDay):
-            data.set_tick(
+        with pytest.raises(store.LockedDay):
+            week_store.set_tick(
                 conn, uid, made["tracker"]["id"], THIS_WEEK, "squat", 4, "great", quota=10**9
             )
-        tick = data.set_tick(conn, uid, "exercise", "2020-01-06", "pu", 0, "great", quota=10**9)
+        tick = week_store.set_tick(
+            conn, uid, "exercise", "2020-01-06", "pu", 0, "great", quota=10**9
+        )
         assert tick.days[0] == "great"
         # A connection names itself as the source.
-        when = data.When(now=START, zone=config.timezone)
-        data.set_tick(
+        when = store.When(now=START, zone=config.timezone)
+        week_store.set_tick(
             conn,
             uid,
             made["tracker"]["id"],
@@ -1361,7 +1375,7 @@ def test_a_run_that_cant_be_replayed_leaves_everything_else_answering(
     def broken(*_: object, **__: object) -> None:
         raise RuntimeError("engine broke")
 
-    monkeypatch.setattr(data, "replay", broken)
+    monkeypatch.setattr(run_store, "replay", broken)
     r = client.get("/api/state")
     assert r.status_code == 200, r.text
     state = r.json()
@@ -1394,7 +1408,7 @@ def test_a_database_error_is_not_taken_for_an_unreadable_run(
     def locked(*_: object, **__: object) -> None:
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(data, "_load_run", locked)
+    monkeypatch.setattr(run_store, "load_run", locked)
     with pytest.raises(sqlite3.OperationalError):
         client.get("/api/state")
 
@@ -1508,7 +1522,7 @@ def test_the_data_layer_ends_a_programme_tracker_only_with_today(
     uid = rows(config, "SELECT id FROM users")[0][0]
     conn = connect(config.db_path)
     try:
-        with pytest.raises(data.ProgrammeTracker):
+        with pytest.raises(store.ProgrammeTracker):
             data.end_tracker(conn, uid, made["tracker"]["id"], THIS_WEEK)
     finally:
         conn.close()
@@ -1589,7 +1603,7 @@ def test_a_restart_confirmed_with_the_previews_rev_starts_a_new_tracker(
     run = run_of(client, old)
     assert run["ended"] == {
         "from": NEXT_MONDAY,
-        "reason": data.RESTARTED,
+        "reason": run_store.RESTARTED,
         "seq": 1,
         "restarted": True,
     }
@@ -1659,13 +1673,13 @@ def test_a_restart_of_a_run_ended_early_leaves_it_unable_to_reopen(
     run = run_of(client, old)
     assert run["ended"] == {
         "from": "2026-11-04",
-        "reason": data.RESTARTED,
+        "reason": run_store.RESTARTED,
         "seq": 2,
         "restarted": True,
     }
     assert (run["status"], run["end"], run["canReopen"]) == ("ended", before["end"], False)
     assert [(e["from"], e["change"], e["reason"]) for e in run["log"]] == [
-        ("2026-11-04", {"type": "end-programme", "restarted": True}, data.RESTARTED),
+        ("2026-11-04", {"type": "end-programme", "restarted": True}, run_store.RESTARTED),
         ("2026-11-04", {"type": "end-programme"}, None),
     ]
     assert run["grid"] == before["grid"]
@@ -1713,7 +1727,7 @@ def test_a_restart_past_the_tracker_cap_is_409(
     made = started(client, config, on=TODAY)
     tracker = made["tracker"]["id"]
     preview = restart(client, tracker).json()
-    monkeypatch.setattr(data, "MAX_TRACKERS", 4)
+    monkeypatch.setattr(run_changes, "MAX_TRACKERS", 4)
     r = restart(client, tracker, preview=False, rev=preview["rev"])
     assert (r.status_code, r.json()) == (409, {"error": "too-many"})
     assert run_of(client, tracker)["ended"] is None
@@ -2509,10 +2523,10 @@ def test_an_import_seals_a_runs_past_days_and_counts_them_in_the_quota(
         days = "SELECT count(*) FROM programme_days WHERE user_id = 2"
         # 5 January to yesterday, 27 October.
         assert rows(config, days) == [(296,)]
-        used = data.usage(conn, 2)
+        used = store.usage(conn, 2)
         bob.get("/api/state")
         assert rows(config, days) == [(296,)]
-        assert data.usage(conn, 2) == used
+        assert store.usage(conn, 2) == used
     conn.close()
     # One byte short of that: the whole import is refused, and nothing of it stays.
     tight = replace(config, user_quota_bytes=used - 1)
@@ -2534,7 +2548,7 @@ def test_a_run_that_cant_be_sealed_costs_the_import_nothing_else(
     def broken(*_: object) -> None:
         raise RuntimeError("engine broke")
 
-    monkeypatch.setattr(data, "_unsealed", broken)
+    monkeypatch.setattr(transfer, "unsealed", broken)
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         r = post_import(bob, file).json()
@@ -2561,7 +2575,7 @@ def test_an_import_never_replays_a_run_while_it_holds_the_write_lock(
 
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
-        monkeypatch.setattr(data, "replay", while_replaying)
+        monkeypatch.setattr(run_store, "replay", while_replaying)
         assert post_import(bob, file).json()["runs"] == 1
     assert saved == 2
 
@@ -2575,14 +2589,14 @@ def test_an_import_stops_at_the_run_the_account_has_no_room_for(
     tracker = next(t for t in file["trackers"] if t["id"] == run["tracker"])
     file["trackers"] += [{**tracker, "id": f"more{i}"} for i in range(3)]
     file["runs"] += [{**run, "tracker": f"more{i}"} for i in range(3)]
-    read = data._file_run
+    read = transfer._file_run
     checked: list[str] = []
 
     def counted(run: Any, *args: Any) -> Any:
         checked.append(run["tracker"])
         return read(run, *args)
 
-    monkeypatch.setattr(data, "_file_run", counted)
+    monkeypatch.setattr(transfer, "_file_run", counted)
     small = replace(config, user_quota_bytes=50_000)
     with TestClient(
         create_app(small, run_backups=False), base_url=ORIGIN, headers={"Origin": ORIGIN}
@@ -2628,7 +2642,7 @@ def test_an_import_counts_the_weeks_ahead_before_it_reads_the_next_run(
 ) -> None:
     """A run that starts next month has no past days, and its weeks count all the same."""
     file = future_runs(client, config, clock, 4)
-    read = data._file_run
+    read = transfer._file_run
     sizes: list[int] = []
 
     def counted(*args: Any) -> Any:
@@ -2637,14 +2651,14 @@ def test_an_import_counts_the_weeks_ahead_before_it_reads_the_next_run(
         sizes.append(found.size)
         return found
 
-    monkeypatch.setattr(data, "_file_run", counted)
+    monkeypatch.setattr(transfer, "_file_run", counted)
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         assert post_import(bob, file).json()["runs"] == 4
         conn = connect(config.db_path)
         stored = conn.execute(
             "SELECT sum(length(CAST(items_json AS BLOB)) + ?) FROM plans WHERE section LIKE 'run%'",
-            (data.PLAN_BYTES,),
+            (store.PLAN_BYTES,),
         ).fetchone()[0]
         conn.close()
     assert sum(sizes) == stored > 0
@@ -2675,7 +2689,7 @@ def test_an_import_keeps_no_replay_while_it_reads_the_next_run(
         made.append(weakref.ref(found))
         return found
 
-    monkeypatch.setattr(data, "replay", watched)
+    monkeypatch.setattr(run_store, "replay", watched)
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         assert post_import(bob, file).json()["runs"] == 4
@@ -2687,17 +2701,19 @@ def test_a_run_whose_tracker_doesnt_fit_costs_the_import_nothing(
 ) -> None:
     """Its tracker is over the account's most, so it is neither replayed nor counted."""
     file = future_runs(client, config, clock, 4)
-    read = data._file_run
+    read = transfer._file_run
     checked: list[str] = []
 
     def counted(run: Any, *args: Any) -> Any:
         checked.append(run["tracker"])
         return read(run, *args)
 
-    monkeypatch.setattr(data, "_file_run", counted)
+    monkeypatch.setattr(transfer, "_file_run", counted)
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
-        monkeypatch.setattr(data, "MAX_TRACKERS", len(bob.get("/api/state").json()["trackers"]) + 1)
+        monkeypatch.setattr(
+            transfer, "MAX_TRACKERS", len(bob.get("/api/state").json()["trackers"]) + 1
+        )
         r = post_import(bob, file).json()
         assert (r["trackers"], r["runs"]) == (1, 1)
     assert checked == ["run0"]
@@ -2765,8 +2781,8 @@ def test_two_first_reads_of_the_day_seal_each_day_once(
     tracker = started(client, config, on=TODAY)["tracker"]["id"]
     go_to(clock, "2026-10-28")
     uid = rows(config, "SELECT id FROM users")[0][0]
-    when = data.When(clock.now, config.timezone)
-    real, others = data._load_run, 0
+    when = store.When(clock.now, config.timezone)
+    real, others = run_store.load_run, 0
 
     def load(conn: sqlite3.Connection, *args: Any) -> Any:
         nonlocal others
@@ -2775,15 +2791,15 @@ def test_two_first_reads_of_the_day_seal_each_day_once(
             others += 1
             other = connect(config.db_path)
             try:
-                data.read_run(other, uid, tracker, when)
+                run_store.read_run(other, uid, tracker, when)
             finally:
                 other.close()
         return loaded
 
-    monkeypatch.setattr(data, "_load_run", load)
+    monkeypatch.setattr(run_store, "load_run", load)
     conn = connect(config.db_path)
     try:
-        assert data.read_run(conn, uid, tracker, when) is not None
+        assert run_store.read_run(conn, uid, tracker, when) is not None
     finally:
         conn.close()
     assert [day[0] for day in sealed(config)] == [
@@ -2812,14 +2828,18 @@ def test_programmes_are_worked_out_one_request_at_a_time(
         return work
 
     routes = {
-        "read_run": ("GET", "/api/runs/p1", None),
-        "change_run": ("POST", "/api/runs/p1/changes", {"change": {}, "from": "2026-12-16"}),
-        "tracker_work": ("GET", "/api/trackers/exercise/work", None),
-        "export_file": ("GET", "/api/export", None),
-        "import_data": ("POST", "/api/import", {"format": "tracker-export", "version": 7}),
+        "run_store.read_run": ("GET", "/api/runs/p1", None),
+        "run_changes.change_run": (
+            "POST",
+            "/api/runs/p1/changes",
+            {"change": {}, "from": "2026-12-16"},
+        ),
+        "run_store.tracker_work": ("GET", "/api/trackers/exercise/work", None),
+        "transfer.export_file": ("GET", "/api/export", None),
+        "transfer.import_data": ("POST", "/api/import", {"format": "tracker-export", "version": 7}),
     }
     for name in routes:
-        monkeypatch.setattr(data, name, slow(name))
+        monkeypatch.setattr(f"tracker_api.{name}", slow(name))
     monkeypatch.setattr(app, "MAX_PLACES", 15)
     with ThreadPoolExecutor(15) as pool:
         sent = [
@@ -2850,7 +2870,7 @@ def test_a_files_run_stops_at_the_first_day_past_30_activities(
     with pytest.MonkeyPatch.context() as patch, other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         patch.setattr(programme_replay._Sim, "_settle", counted)
-        with caplog.at_level("INFO", logger="tracker_api.data"):
+        with caplog.at_level("INFO", logger="tracker_api.transfer"):
             assert post_import(bob, file).json()["runs"] == 0
     first = date.fromisoformat(file["runs"][0]["start"])
     assert days <= 2 * ((date.fromisoformat(NEXT_MONDAY) - first).days + 1)
@@ -2876,7 +2896,7 @@ def test_an_account_waits_for_at_most_12_large_answers(
             return client.get("/api/runs/p1")
         return call(client, "tools/call", {"name": "goals", "arguments": {}}, token=token)
 
-    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(insights, "goals", stuck)
     assert app.MAX_PLACES == 12
     with ThreadPoolExecutor(15) as pool:
@@ -2912,7 +2932,7 @@ def test_one_account_has_one_large_answer_at_a_time(
         assert go.wait(20)
         return {}
 
-    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(data, "state", lambda *_, **__: {})
     with ThreadPoolExecutor(2) as pool:
         run = pool.submit(client.get, "/api/runs/p1")
@@ -3031,7 +3051,7 @@ def test_a_page_reads_its_data_while_somebody_elses_programme_is_worked_out(
         reading -= 1
         return {}
 
-    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(data, "state", read)
     with ThreadPoolExecutor(5) as pool:
         run = pool.submit(client.get, "/api/runs/p1", headers=alice)
@@ -3063,7 +3083,7 @@ def test_waiting_answers_leave_room_for_other_requests(
         assert go.wait(20)
         return {}
 
-    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(data, "state", stuck)
     monkeypatch.setattr(app, "MAX_SUMS", 3)
     monkeypatch.setattr(app, "MAX_READS", 2)

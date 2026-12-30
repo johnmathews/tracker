@@ -30,7 +30,15 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `outbox.py`        | which emails go out and when: the limits (§4.1), the links, the message                                               |
 | `emails.py`        | the two emails, built to the EmailLayout card, and that card's preview                                                |
 | `mail.py`          | the Resend client, and sending after the response                                                                     |
-| `data.py`          | reading and writing trackers, plans, ticks, item details, settings and Ask's history; the programme library and runs (start, change, end, sealing, the lock, §3.4); import, export; the quota |
+| `data.py`          | an account as a whole: the state the app reads, its settings, and the end of a tracker |
+| `store.py`         | what the store's modules below share: the quota, the refusals, and now in the server's time zone (`When`) |
+| `tracker_store.py` | trackers: reading, making and changing them, and which weeks show each |
+| `week_store.py`    | plans and their day values, item details, marks with their counts, and rest days, by week |
+| `programme_library.py` | the programme library and the shared one |
+| `run_store.py`     | a programme's run as stored: loading and replaying it, sealing its days, the weeks it writes, and what the app shows of it (§3.4) |
+| `run_changes.py`   | starting, changing, ending, restarting and re-opening a run, each with its preview (§3.4) |
+| `ask_history.py`   | Ask's conversations and their turns |
+| `transfer.py`      | export and import |
 | `insights.py`      | read-only views of a user's weeks, counted as the screen counts them (§1.1)                                           |
 | `ask.py`           | Ask (§3.2): the question's checks, the daily caps, the history sent, the prompt, the tools, the Claude loop, saving   |
 | `edits.py`         | the MCP write tools' rules: one item, one mark, one rest day, one item's notes or the daily targets at a time, as the app does |
@@ -50,7 +58,7 @@ through it. It counts the way the screen counts, so an answer never contradicts 
 Each reader of one tracker takes `tracker`: an id, or a name matched without regard to case or
 surrounding spaces (`find_tracker`, `tracker_of`). The user's trackers count, ended ones too. An
 id the user lacks, or a name two trackers share, raises `InsightsError` naming `tracker`, with the
-user's trackers or the matching ids in its text. The readers follow `data.shows_in` (spec §2):
+user's trackers or the matching ids in its text. The readers follow `tracker_store.shows_in` (spec §2):
 
 - `week_summary` refuses a week the tracker doesn't show in, naming `week`, with why: it starts
   later, or it was deleted from that week on.
@@ -147,7 +155,7 @@ The rules are ports of the web app's:
   now calls `validate.week_goal_from`. In `week_summary`, `weeks`, `item_history` and
   `consistency`, an item's `target`, `goal_met` and the week's `goals_met` read this goal, so a
   week with no day values reads the item's own target as before. `goals` gives this goal too, for
-  today's week, from its own day values (`data.load_week_days`).
+  today's week, from its own day values (`week_store.load_week_days`).
 
 The readers each return a dict:
 
@@ -451,7 +459,7 @@ Version 40 adds `programme_runs.summary_json`, nullable text: the summary `GET /
 run that has ended, with the run's `rev` and the day it was made. Reading the state replays a run from
 its first day, and an ended one gives the same summary every time, so it is replayed once and kept.
 A change to the run moves its `rev`, and a summary of another `rev`, of a later day than today, or of
-another form (`data._SUMMARY_FORMAT`) is made again. It only adds a column, so rolling the code back
+another form (`run_store._SUMMARY_FORMAT`) is made again. It only adds a column, so rolling the code back
 leaves it unused.
 
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
@@ -635,7 +643,7 @@ keys. Plan items differ by kind:
 - `rev` counts its changes, as a plan's revision does.
 
 A tracker shows in the week whose Monday is W when `startWeek <= W` (or it is null) and
-`endWeek > W` (or it is null). `data.shows_in` and `data.trackers_in` hold the rule for the week
+`endWeek > W` (or it is null). `tracker_store.shows_in` and `tracker_store.trackers_in` hold the rule for the week
 view, the Claude tools and Ask. Each account has at most 100 trackers, ended ones included.
 
 `POST /trackers` takes `{name, kind}`. The tracker goes after the account's others, empty, with
@@ -1204,8 +1212,8 @@ too. A write past the account's quota gets `quota: the account is full`, with wh
 
 **Write tools.** These change John's plans, marks, rest days and daily targets as the app does. Each needs a
 `write` token or connection. A `read` one gets a tool error, "this connection is read-only", which
-tells the person to create a write token in Settings › Connections or to reconnect and allow changes. The rules live in `edits.py`, over `data.put_plan`'s rules, `data.set_tick`,
-`data.patch_tracker` and, for a note, `data.set_notes_locked` (`put_details`' rules), so REST's
+tells the person to create a write token in Settings › Connections or to reconnect and allow changes. The rules live in `edits.py`, over `week_store.put_plan`'s rules, `week_store.set_tick`,
+`tracker_store.patch_tracker` and, for a note, `week_store.set_details_locked` (`put_details`' rules), so REST's
 endpoints and limits are unchanged.
 
 | Tool                | Arguments (defaults)                                                                                   | Annotations       |
@@ -1330,7 +1338,7 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
   `daily_target` together. The older form still works: `exercises_a_day` sets the `exercise`
   tracker's, `foods_a_day` the `diet` tracker's, and either can join the new form in one call. A
   cardio tracker has no daily target, and a tracker given twice is refused. Every target is
-  checked before any is written. Each goes through `data.patch_tracker`, so the `exercise` and
+  checked before any is written. Each goes through `tracker_store.patch_tracker`, so the `exercise` and
   `diet` trackers' targets reach `daily_pick` and `food_pick` too (W4), and a stale `rev` is
   replayed up to three times. Nothing else changes. It still saves the numbers while Daily goal is
   off, which only the app can turn on, and its result has `daily_goal`.
@@ -2288,7 +2296,7 @@ The library gains the beginner programme of `fixtures/programmes/valid/beginner-
 the id `beginner-5x5`, when it has no programme with that id. Then, when the account has no
 tracker `beginner-5x5-run`, it starts a run of it on the Monday three weeks before this week's, so
 today falls in programme week 4, a deload. A start and a change take effect today or later, so the
-run's past is lived through the same data functions as the API, each with `data.When` set to the
+run's past is lived through the same data functions as the API, each with `store.When` set to the
 moment it happened: the start at 07:00 on its Monday; the deadlift paused for a week on week 2's
 Wednesday ("Sore lower back after Monday."); the squat's increase set to 7.5% on week 3's Monday
 ("Squats feel easy."), each previewed and then confirmed with its `rev`; and Monday, Wednesday and

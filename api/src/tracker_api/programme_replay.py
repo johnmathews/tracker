@@ -10,9 +10,9 @@ shown on a sealed day reads the sealed record, never the replay's own output (P1
 
 ## A change
 
-`data.change_run` stores each change as a row: `seq`, `from_date`, `made_at`, the body as JSON,
-`reason`, `source` and `undone_by`. The body is a JSON object tagged by `type`, one per row of the
-spec's §7 table:
+`run_changes.change_run` stores each change as a row: `seq`, `from_date`, `made_at`, the body as
+JSON, `reason`, `source` and `undone_by`. The body is a JSON object tagged by `type`, one per row of
+the spec's §7 table:
 
 | `type`             | Keys                                                                      |
 | ------------------ | ------------------------------------------------------------------------- |
@@ -375,7 +375,7 @@ class RunActivity:
     #: The add-activity change, or None for the programme's own.
     added_by: int | None
     ended_on: date | None
-    #: Ended before it had a day: `data.change_run` deletes the item outright (§7).
+    #: Ended before it had a day: `run_changes.change_run` deletes the item outright (§7).
     deleted: bool
 
 
@@ -1579,10 +1579,10 @@ class Preview:
     token: str
     #: The change to append when confirmed.
     change: Change
-    #: For an undo, the change it reverses (`data.change_run` sets that row's `undone_by`).
+    #: For an undo, the change it reverses (`run_changes.change_run` sets that row's `undone_by`).
     undoes: int | None
-    #: For an end-activity on an activity with no days yet, its key: `data.change_run` deletes it
-    #: outright.
+    #: For an end-activity on an activity with no days yet, its key: `run_changes.change_run`
+    #: deletes it outright.
     deletes: str | None
 
 
@@ -1707,7 +1707,7 @@ def preview_change(
     )
 
 
-# ---- For data.py: plan items and sealed days ----
+# ---- For run_store.py: plan items and sealed days ----
 
 
 def week_goal(days: Iterable[ActivityDay]) -> int:

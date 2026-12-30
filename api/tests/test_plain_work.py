@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import app, data, edits, work
+from tracker_api import app, edits, run_store, week_store, work
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.validate import MAX_PLAN_ITEMS, CountLog, Item, Log, PlanDays, normalise_exercise
@@ -445,7 +445,7 @@ def test_a_plan_already_over_200_can_be_saved_with_no_more_items(
     clock.now = int(datetime(2026, 12, 16, 12, tzinfo=UTC).timestamp())
     sign_up(client, config)
     with monkeypatch.context() as before:
-        before.setattr(data, "MAX_PLAN_ITEMS", 1000)
+        before.setattr(week_store, "MAX_PLAN_ITEMS", 1000)
         r = client.put(f"/api/plans/exercise/{LAST}", json={"items": many(203), "rev": 0})
         assert r.status_code == 200
     # It is copied to the next week, and shortened; it never grows, there or here.
@@ -512,7 +512,7 @@ def test_charts_are_made_one_at_a_time(
         making -= 1
         return {"total": None, "activities": []}
 
-    monkeypatch.setattr(data, "tracker_work", slow)
+    monkeypatch.setattr(run_store, "tracker_work", slow)
     with ThreadPoolExecutor(4) as pool:
         replies = list(pool.map(lambda _: client.get("/api/trackers/exercise/work"), range(4)))
     assert [r.json() for r in replies] == [{"total": None, "activities": []}] * 4
@@ -530,7 +530,7 @@ def test_a_waiting_chart_holds_no_worker_thread(
         assert go.wait(20)
         return {"total": None, "activities": []}
 
-    monkeypatch.setattr(data, "tracker_work", stuck)
+    monkeypatch.setattr(run_store, "tracker_work", stuck)
     monkeypatch.setattr(app, "MAX_PLACES", 50)
     monkeypatch.setattr(app, "MAX_SUMS", 50)
     with ThreadPoolExecutor(60) as pool:

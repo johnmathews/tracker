@@ -14,20 +14,9 @@ import pytest
 
 from tracker_api import data, edits, insights
 from tracker_api.config import Config
-from tracker_api.data import (
-    DetailsSaved,
-    PlanSaved,
-    create_tracker,
-    end_tracker,
-    import_data,
-    load_settings,
-    load_week_days,
-    patch_tracker,
-    put_details,
-    put_plan,
-    put_settings,
-    set_tick,
-)
+from tracker_api.data import end_tracker, load_settings, put_settings
+from tracker_api.tracker_store import create_tracker, patch_tracker
+from tracker_api.transfer import import_data
 from tracker_api.types import SECTION_TYPES, TypeId
 from tracker_api.validate import (
     MAX_NOTES,
@@ -39,6 +28,14 @@ from tracker_api.validate import (
     day_items,
     first_week,
     week_goal_of,
+)
+from tracker_api.week_store import (
+    DetailsSaved,
+    PlanSaved,
+    load_week_days,
+    put_details,
+    put_plan,
+    set_tick,
 )
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "insights"
@@ -1567,11 +1564,14 @@ def plan_in(conn: sqlite3.Connection, uid: int, tracker_id: str, week: str, item
 
 
 def test_the_data_layer_does_not_import_its_readers() -> None:
-    """`insights` reads through `data`, so an import back would be a loop, wherever it hides."""
-    tree = ast.parse(Path(data.__file__).read_text())
-    found = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
-    assert "validate" in found
-    assert not found & {"insights", "edits", "ask", "mcp_server"}
+    """`insights` reads through the store, so an import back would be a loop, wherever it hides."""
+    folder = Path(data.__file__).parent
+    names = "store tracker_store week_store programme_library run_store run_changes ask_history"
+    for part in (*names.split(), "transfer", "data"):
+        tree = ast.parse((folder / f"{part}.py").read_text())
+        found = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.level}
+        assert "validate" in found, part
+        assert not found & {"insights", "edits", "ask", "mcp_server"}, part
 
 
 def test_default_items_are_for_the_first_strength_and_food_trackers_only() -> None:

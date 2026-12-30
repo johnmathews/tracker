@@ -2,7 +2,7 @@
 
 The port of src/lib/trackerTypes.ts. A kind is code: what an item records, and whether a tracker
 of it has a daily target. A tracker is data: each account's own, with an id, a name and a kind
-(`data.py`). Each account's first three trackers keep today's section names as their ids
+(`tracker_store.py`). Each account's first three trackers keep today's section names as their ids
 (`exercise`, `cardio`, `diet`: in URLs, the database and exports). `tests/test_types.py` and the
 web app's `trackerTypes.spec.ts` both read `fixtures/types/registry.json`, which keeps the two in
 step.

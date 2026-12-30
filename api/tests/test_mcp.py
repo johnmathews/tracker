@@ -16,14 +16,27 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
-from tracker_api import auth, data, edits, insights, mcp_server, oauth
+from tracker_api import (
+    auth,
+    edits,
+    insights,
+    mcp_server,
+    oauth,
+    programme_library,
+    run_changes,
+    run_store,
+    store,
+    tracker_store,
+    week_store,
+)
 from tracker_api.app import LARGE_BODY, MAX_BODY, create_app
 from tracker_api.config import Config
-from tracker_api.data import create_tracker, end_tracker, put_settings
+from tracker_api.data import end_tracker, put_settings
 from tracker_api.edits import new_id
 from tracker_api.mcp_server import MCP_PATH, OUT_OF_RANGE, caller
 from tracker_api.programme import FORMAT, ProgrammeError, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
+from tracker_api.tracker_store import create_tracker
 
 from .conftest import ORIGIN, START, Clock
 from .test_insights import CASES, PUSH_UPS, TWELVE_MON_TUE, load_case
@@ -357,7 +370,7 @@ def test_calls_are_handled_one_at_a_time(
         running -= 1
         return [ProgrammeError("", "no.")]
 
-    monkeypatch.setattr(data, "programme_problems", check)
+    monkeypatch.setattr(programme_library, "programme_problems", check)
 
     def send(size: str) -> int:
         doc = {"size": size, "pad": "x" * (LARGE_BODY if size == "large" else 0)}
@@ -600,10 +613,10 @@ def test_the_reads_give_the_amounts_and_their_changes_in_the_structured_result(
     """W5, JOH-18: the SDK drops a key the output schema lacks, so the structured result is
     where a missing declaration would show. Push Ups read `sets` 3 and `reps` 15, with
     `changes` on this week, the one that changed, and on no other."""
-    saved = data.put_plan(
+    saved = week_store.put_plan(
         conn, uid, "exercise", THIS_WEEK, [PUSH_UPS], 0, quota=10**9, raw_days=TWELVE_MON_TUE
     )
-    assert isinstance(saved, data.PlanSaved)
+    assert isinstance(saved, week_store.PlanSaved)
     history = tool(agent, token, "item_history", item_id="pu", weeks=2)
     before, changed = history["weeks"]
     assert (changed["week"], changed["sets"], changed["reps"]) == (THIS_WEEK, 3, 15)
@@ -1021,10 +1034,10 @@ def test_a_note_in_november_leaves_octobers_note(
     """A note an agent writes in November goes to November's week: an October week keeps the
     note it had, in `week_summary` and `weeks`."""
     load_tracked(conn, uid, exercise=plans(("sq", "Squats", 3)))
-    saved = data.put_details(
+    saved = week_store.put_details(
         conn, uid, "exercise", "sq", {"notes": "October."}, 0, quota=10**9, week=THIS_WEEK
     )
-    assert isinstance(saved, data.DetailsSaved)
+    assert isinstance(saved, week_store.DetailsSaved)
     # Wednesday 11 November 2026, in the week of Monday 9 November.
     clock.now = int(datetime(2026, 11, 11, 12, tzinfo=UTC).timestamp())
     out = tool(agent, writer, "update_item", item_id="sq", note="November.")
@@ -1188,9 +1201,9 @@ def test_mark_day_refuses_a_count_it_cannot_keep(
         {"id": "zero", "name": "No sets", "sets": 0, "reps": 8, "target": 3},
         {"id": "pu", "name": "Push-ups", "reps": 10, "target": 4},
     ]
-    data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
+    week_store.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
     cycling = {"id": "cy", "name": "Cycling", "target": 2}
-    data.put_plan(conn, uid, "cardio", THIS_WEEK, [cycling], 0, quota=10**9)
+    week_store.put_plan(conn, uid, "cardio", THIS_WEEK, [cycling], 0, quota=10**9)
     before = conn.execute("SELECT count(*) FROM ticks").fetchone()[0]
     assert words in write_error(agent, writer, "mark_day", arguments)
     assert conn.execute("SELECT count(*) FROM ticks").fetchone()[0] == before
@@ -1279,8 +1292,8 @@ def test_update_item_counts_a_change_from_today_and_undoes_it_by_from(
     undoes it."""
     clock.now = WEDNESDAY_8AM
     twelve = {**PUSH_UPS, "reps": 12}
-    saved = data.put_plan(conn, uid, "exercise", THIS_WEEK, [twelve], 0, quota=10**9)
-    assert isinstance(saved, data.PlanSaved)
+    saved = week_store.put_plan(conn, uid, "exercise", THIS_WEEK, [twelve], 0, quota=10**9)
+    assert isinstance(saved, week_store.PlanSaved)
     out = write(agent, writer, "update_item", {"item_id": "pu", "reps": 15})
     assert (out["from"], out["week_goal"], out["week"]) == ("2026-10-21", 4, THIS_WEEK)
     assert (out["before"][0]["reps"], out["after"][0]["reps"], out["item"]["reps"]) == (12, 15, 15)
@@ -1410,7 +1423,7 @@ def test_a_run_refuses_sets_and_other_items_refuse_recovery_days(
         {"id": "pr", "name": "Park run", "measure": "run", "target": 2},
         {"id": "rows", "name": "Rows", "sets": 3, "reps": 8, "target": 3},
     ]
-    data.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
+    week_store.put_plan(conn, uid, "exercise", THIS_WEEK, items, 0, quota=10**9)
     before = conn.execute("SELECT count(*) FROM ticks").fetchone()[0]
     name = "update_item" if "seconds" in arguments else "mark_day"
     assert words in write_error(agent, writer, name, arguments)
@@ -2029,12 +2042,12 @@ def test_save_programme_replaces_a_programme_with_its_rev(
 def test_save_programme_refuses_past_the_library_and_size_caps(
     agent: TestClient, uid: int, writer: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(data, "MAX_PROGRAMME_BYTES", 100)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMME_BYTES", 100)
     text = refused(agent, writer, "save_programme", {"doc": EXAMPLE})
     assert text.startswith("doc: the programme has 1 problem, so nothing was saved.")
     assert "\n- doc: the programme is over 100 bytes as stored." in text
     monkeypatch.undo()
-    monkeypatch.setattr(data, "MAX_PROGRAMMES", 1)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMMES", 1)
     save(agent, writer)
     text = refused(agent, writer, "save_programme", {"doc": EXAMPLE})
     assert text.startswith("doc: the library holds 1 programme")
@@ -2057,10 +2070,16 @@ def test_a_full_account_saves_and_starts_nothing(
     assert refused(client, token, "save_programme", {"doc": EXAMPLE}).startswith(
         "quota: the account is full"
     )
-    stored = data.add_programme(conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1")
+    stored = programme_library.add_programme(
+        conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1"
+    )
     text = refused(client, token, "start_programme", {"programme": stored["id"]})
     assert text.startswith("quota: the account is full")
-    assert [t["id"] for t in data.load_trackers(conn, uid)] == ["exercise", "cardio", "diet"]
+    assert [t["id"] for t in tracker_store.load_trackers(conn, uid)] == [
+        "exercise",
+        "cardio",
+        "diet",
+    ]
 
 
 def test_a_full_account_previews_a_change_but_applies_nothing(
@@ -2068,9 +2087,11 @@ def test_a_full_account_previews_a_change_but_applies_nothing(
 ) -> None:
     """A change that would store more (an activity with its notes) past the quota."""
     client, token = full
-    stored = data.add_programme(conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1")
-    when = data.When(START, config.timezone)
-    started = data.start_programme(
+    stored = programme_library.add_programme(
+        conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1"
+    )
+    when = store.When(START, config.timezone)
+    started = run_changes.start_programme(
         conn, uid, stored["id"], when=when, quota=10**9, make_id=lambda _: "x1"
     )
     assert started is not None
@@ -2080,7 +2101,7 @@ def test_a_full_account_previews_a_change_but_applies_nothing(
     arguments = {"tracker": "x1", "change": body, "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "change_programme", arguments)
     assert text == f"quota: {edits.account_full('changed')}"
-    run = data.read_run(conn, uid, "x1", when)
+    run = run_store.read_run(conn, uid, "x1", when)
     assert run is not None
     assert run["log"] == []
 
@@ -2174,14 +2195,14 @@ def test_get_programme_gives_a_runs_work_from_its_first_week(
 
 def broken_run(monkeypatch: pytest.MonkeyPatch, tracker: str) -> None:
     """Make one run's replay fail, as an engine change since or a bad row would."""
-    real = data._seal_and_replay
+    real = run_store._seal_and_replay
 
     def seal_and_replay(conn: sqlite3.Connection, user_id: int, tracker_id: str, when: Any) -> Any:
         if tracker_id == tracker:
             raise RuntimeError("engine broke")
         return real(conn, user_id, tracker_id, when)
 
-    monkeypatch.setattr(data, "_seal_and_replay", seal_and_replay)
+    monkeypatch.setattr(run_store, "_seal_and_replay", seal_and_replay)
 
 
 def test_a_run_that_cant_be_read_is_a_plain_refusal_and_the_rest_still_answer(
@@ -2267,7 +2288,11 @@ def test_start_programme_lists_every_problem_and_starts_nothing(
         assert f"\n{line}" in text, line
     unknown = refused(agent, writer, "start_programme", {"programme": "nope"})
     assert unknown.startswith("programme: no programme nope in the library")
-    assert [t["id"] for t in data.load_trackers(conn, uid)] == ["exercise", "cardio", "diet"]
+    assert [t["id"] for t in tracker_store.load_trackers(conn, uid)] == [
+        "exercise",
+        "cardio",
+        "diet",
+    ]
 
 
 def test_start_programme_takes_a_date_parameters_and_a_name(
@@ -2283,7 +2308,7 @@ def test_start_programme_refuses_past_the_tracker_cap(
     agent: TestClient, uid: int, writer: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     programme_id = save(agent, writer)["id"]
-    monkeypatch.setattr(data, "MAX_TRACKERS", 3)
+    monkeypatch.setattr(run_changes, "MAX_TRACKERS", 3)
     text = refused(agent, writer, "start_programme", {"programme": programme_id})
     assert text.startswith("tracker: the account has 3 trackers, the most it can hold")
 
@@ -2385,7 +2410,7 @@ def test_change_programme_refuses_an_ordinary_or_an_ended_tracker(
     )
     assert text.startswith("tracker: Strength is not a programme tracker")
     tracker = running(agent, writer)["tracker"]["id"]
-    data.end_run(conn, uid, tracker, when=data.When(START, config.timezone))
+    run_changes.end_run(conn, uid, tracker, when=store.When(START, config.timezone))
     text = refused(agent, writer, "change_programme", {"tracker": tracker, "change": PAUSE_SQUAT})
     assert text == (
         f"tracker: {NAME} has ended, so its programme takes no more changes. restart_programme "
@@ -2576,7 +2601,7 @@ def test_end_programme_previews_then_ends_with_the_previews_rev(
         assert words in message, words
     # Nothing changed: the run, its log and the tracker's weeks are as they were.
     assert tool(agent, writer, "get_programme", tracker=tracker)["run"] == before
-    assert data.load_tracker(conn, uid, tracker) == started["tracker"]
+    assert tracker_store.load_tracker(conn, uid, tracker) == started["tracker"]
 
     out = end(
         agent,
@@ -2606,7 +2631,7 @@ def test_end_programme_previews_then_ends_with_the_previews_rev(
         NEXT_MONDAY,
         "agent",
     )
-    assert data.load_tracker(conn, uid, tracker)["endWeek"] == NEXT_MONDAY  # type: ignore[index]
+    assert tracker_store.load_tracker(conn, uid, tracker)["endWeek"] == NEXT_MONDAY  # type: ignore[index]
     go_to(clock, NEXT_MONDAY)
     assert tool(agent, writer, "get_programme", tracker=tracker)["run"]["status"] == "ended"
 
@@ -2690,7 +2715,7 @@ def test_end_programme_refuses_an_ended_or_a_finished_run(
     """Ended with End programme, from today or a later day, or run to its last Sunday: there is
     nothing to end, and the refusal names the tools that carry a run on."""
     tracker = running(agent, writer)["tracker"]["id"]
-    data.end_run(conn, uid, tracker, NEXT_MONDAY, when=data.When(START, config.timezone))
+    run_changes.end_run(conn, uid, tracker, NEXT_MONDAY, when=store.When(START, config.timezone))
     finished = running(agent, writer, name="Finished")["tracker"]["id"]
     go_to(clock, "2026-12-14")  # the Monday after the run's last week
     for found, name in ((tracker, NAME), (finished, "Finished")):
@@ -2788,7 +2813,7 @@ def sealed_days(conn: sqlite3.Connection, tracker: str) -> list[tuple[Any, ...]]
 
 def past_weeks(conn: sqlite3.Connection, uid: int, config: Config, tracker: str) -> Any:
     """The run's grid weeks before this one, and their plans rows: its history."""
-    run = data.read_run(conn, uid, tracker, data.When(config.clock(), config.timezone))
+    run = run_store.read_run(conn, uid, tracker, store.When(config.clock(), config.timezone))
     assert run is not None
     this_week = insights_monday(config)
     grid = [w for w in run["grid"]["weeks"] if w["monday"] < this_week]
@@ -2800,7 +2825,7 @@ def past_weeks(conn: sqlite3.Connection, uid: int, config: Config, tracker: str)
 
 
 def insights_monday(config: Config) -> str:
-    today = data.When(config.clock(), config.timezone).today
+    today = store.When(config.clock(), config.timezone).today
     return date.fromordinal(today.toordinal() - today.weekday()).isoformat()
 
 
@@ -2815,7 +2840,7 @@ def test_restart_programme_previews_then_starts_week_1_and_ends_the_running_run(
     before = tool(agent, writer, "get_programme", tracker=old)["run"]
     days, history = sealed_days(conn, old), past_weeks(conn, uid, config, old)
     assert days[-1][0] == "2026-11-03"
-    trackers = data.load_trackers(conn, uid)
+    trackers = tracker_store.load_trackers(conn, uid)
 
     preview = restart(agent, writer, old, start="2026-11-09")
     assert (preview["preview"], preview["stale"]) == (True, False)
@@ -2841,7 +2866,7 @@ def test_restart_programme_previews_then_starts_week_1_and_ends_the_running_run(
         assert words in message, words
     # A preview changes nothing.
     assert tool(agent, writer, "get_programme", tracker=old)["run"] == before
-    assert data.load_trackers(conn, uid) == trackers
+    assert tracker_store.load_trackers(conn, uid) == trackers
 
     out = restart(agent, writer, old, start="2026-11-09", confirm=True, rev=preview["rev"])
     assert (out["preview"], out["stale"], out["message"]) == (
@@ -2910,7 +2935,7 @@ def test_restart_programme_of_a_run_that_has_ended_ends_nothing_more(
     in its log, from its end's own day, so it can't be re-opened (K167)."""
     old = running(agent, writer)["tracker"]["id"]
     if how == "ended":
-        data.end_run(conn, uid, old, when=data.When(START, config.timezone))
+        run_changes.end_run(conn, uid, old, when=store.When(START, config.timezone))
     today = "2026-11-04" if how == "ended" else "2026-12-16"
     go_to(clock, today)
     before = tool(agent, writer, "get_programme", tracker=old)["run"]
@@ -2957,7 +2982,7 @@ def test_restart_programme_starts_from_the_runs_own_copy_when_the_library_one_is
     """F5: the library programme may have been deleted since the run started."""
     started = running(agent, writer)
     programme_id = started["run"]["programmeId"]
-    assert data.delete_programme(conn, uid, programme_id)
+    assert programme_library.delete_programme(conn, uid, programme_id)
     assert tool(agent, writer, "list_programmes")["programmes"] == []
     out = restarted(agent, writer, started["tracker"]["id"], start=NEXT_MONDAY)
     run = out["run"]
@@ -2974,7 +2999,7 @@ def test_restart_programme_refuses_past_the_tracker_cap(
 ) -> None:
     old = running(agent, writer)["tracker"]["id"]
     preview = restart(agent, writer, old, start=NEXT_MONDAY)
-    monkeypatch.setattr(data, "MAX_TRACKERS", 4)
+    monkeypatch.setattr(run_changes, "MAX_TRACKERS", 4)
     arguments = {"tracker": old, "start": NEXT_MONDAY, "confirm": True, "rev": preview["rev"]}
     text = refused(agent, writer, "restart_programme", arguments)
     assert text == (
@@ -2991,18 +3016,27 @@ def test_a_full_account_restarts_nothing(
 ) -> None:
     """The quota refuses the restart, and the end it would write goes with it."""
     client, token = full
-    stored = data.add_programme(conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1")
-    when = data.When(START, config.timezone)
-    data.start_programme(conn, uid, stored["id"], when=when, quota=10**9, make_id=lambda _: "x1")
+    stored = programme_library.add_programme(
+        conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1"
+    )
+    when = store.When(START, config.timezone)
+    run_changes.start_programme(
+        conn, uid, stored["id"], when=when, quota=10**9, make_id=lambda _: "x1"
+    )
     preview = restart(client, token, "x1", start=NEXT_MONDAY)
     assert preview["restart"]["oldEndsFrom"] == NEXT_MONDAY
     arguments = {"tracker": "x1", "start": NEXT_MONDAY, "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "restart_programme", arguments)
     assert text == f"quota: {edits.account_full('restarted')}"
-    run = data.read_run(conn, uid, "x1", when)
+    run = run_store.read_run(conn, uid, "x1", when)
     assert run is not None
     assert (run["ended"], run["log"]) == (None, [])
-    assert [t["id"] for t in data.load_trackers(conn, uid)] == ["exercise", "cardio", "diet", "x1"]
+    assert [t["id"] for t in tracker_store.load_trackers(conn, uid)] == [
+        "exercise",
+        "cardio",
+        "diet",
+        "x1",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -3030,7 +3064,7 @@ def test_restart_programme_with_another_rev_start_or_name_previews_again(
     )
     run = tool(agent, writer, "get_programme", tracker=old)["run"]
     assert (run["ended"], run["log"]) == (None, [])
-    assert len(data.load_trackers(conn, uid)) == 4
+    assert len(tracker_store.load_trackers(conn, uid)) == 4
 
 
 def test_a_restart_confirmed_twice_or_after_a_change_previews_again(
@@ -3041,16 +3075,16 @@ def test_a_restart_confirmed_twice_or_after_a_change_previews_again(
     confirmed(agent, writer, old, LONGER_PLANK, from_date=NEXT_MONDAY)
     out = restart(agent, writer, old, start=NEXT_MONDAY, confirm=True, rev=first["rev"])
     assert (out["preview"], out["stale"]) == (True, True)
-    assert len(data.load_trackers(conn, uid)) == 4
+    assert len(tracker_store.load_trackers(conn, uid)) == 4
     # An ended run's log doesn't move with a restart; the new tracker still makes a second
     # confirm a fresh preview.
-    data.end_run(conn, uid, old, when=data.When(config.clock(), config.timezone))
+    run_changes.end_run(conn, uid, old, when=store.When(config.clock(), config.timezone))
     preview = restart(agent, writer, old)
     done = restart(agent, writer, old, confirm=True, rev=preview["rev"])
     assert done["preview"] is False
     again = restart(agent, writer, old, confirm=True, rev=preview["rev"])
     assert (again["preview"], again["stale"]) == (True, True)
-    assert len(data.load_trackers(conn, uid)) == 5
+    assert len(tracker_store.load_trackers(conn, uid)) == 5
 
 
 @pytest.mark.parametrize("confirm", [{}, {"confirm": True, "rev": "0123456789abcdef"}])
@@ -3086,7 +3120,7 @@ def test_a_refused_restart_lists_its_problems_and_restarts_nothing(
     )
     run = tool(agent, writer, "get_programme", tracker=old)["run"]
     assert (run["ended"], run["log"]) == (None, [])
-    assert len(data.load_trackers(conn, uid)) == 4
+    assert len(tracker_store.load_trackers(conn, uid)) == 4
 
 
 def test_restart_programme_on_a_run_that_cant_be_read_restarts_nothing(
@@ -3103,7 +3137,7 @@ def test_restart_programme_on_a_run_that_cant_be_read_restarts_nothing(
         assert text.startswith(
             "tracker: Autumn block's programme can't be read right now, so nothing was changed."
         )
-    assert len(data.load_trackers(conn, uid)) == 4
+    assert len(tracker_store.load_trackers(conn, uid)) == 4
 
 
 def test_the_instructions_name_restart_programme(agent: TestClient, token: str) -> None:
@@ -3134,7 +3168,7 @@ def test_restart_programme_brings_a_later_end_day_forward_to_the_new_start(
     """A run already set to end after the new start ends from the new start instead: a second
     end row, which the run now reads as its end."""
     old = running(agent, writer)["tracker"]["id"]
-    data.end_run(conn, uid, old, "2026-12-07", when=data.When(START, config.timezone))
+    run_changes.end_run(conn, uid, old, "2026-12-07", when=store.When(START, config.timezone))
     out = restarted(agent, writer, old, start="2026-11-02")
     assert out["old"]["endWeek"] == "2026-11-02"
     run = tool(agent, writer, "get_programme", tracker=old)["run"]
@@ -3164,7 +3198,7 @@ def plan_row(conn: sqlite3.Connection, tracker: str, week: str) -> tuple[Any, ..
 
 
 def full_run(conn: sqlite3.Connection, uid: int, config: Config, tracker: str) -> dict[str, Any]:
-    run = data.read_run(conn, uid, tracker, data.When(config.clock(), config.timezone))
+    run = run_store.read_run(conn, uid, tracker, store.When(config.clock(), config.timezone))
     assert run is not None
     return run
 
@@ -3188,7 +3222,7 @@ def test_reopen_programme_carries_a_run_on_at_the_week_it_stopped_in(
     days = sealed_days(conn, tracker)
     assert days[-1][0] == "2026-11-03"
     end_week = plan_row(conn, tracker, "2026-11-02")
-    stored = data.load_tracker(conn, uid, tracker)
+    stored = tracker_store.load_tracker(conn, uid, tracker)
     assert stored is not None
     assert stored["endWeek"] == "2026-11-09"
 
@@ -3216,7 +3250,7 @@ def test_reopen_programme_carries_a_run_on_at_the_week_it_stopped_in(
     # A preview changes nothing.
     assert tool(agent, writer, "get_programme", tracker=tracker)["run"] == before
     assert sealed_days(conn, tracker) == days
-    assert data.load_tracker(conn, uid, tracker) == stored
+    assert tracker_store.load_tracker(conn, uid, tracker) == stored
 
     out = reopen(agent, writer, tracker, reason="Knee is better", confirm=True, rev=preview["rev"])
     assert (out["preview"], out["stale"], out["message"]) == (
@@ -3241,7 +3275,9 @@ def test_reopen_programme_carries_a_run_on_at_the_week_it_stopped_in(
     )
     assert (entry["undoable"], end_entry["undoable"]) == (False, False)
     assert (
-        data.run_summaries(conn, uid, data.When(clock.now, config.timezone))[tracker]["status"]
+        run_store.run_summaries(conn, uid, store.When(clock.now, config.timezone))[tracker][
+            "status"
+        ]
         == "running"
     )
     # P1: the days before the end are as they were sealed.
@@ -3282,7 +3318,7 @@ def test_a_reopen_writes_the_weeks_the_end_hid_as_paused(
     this_week = grid_week(run, "2026-11-16")
     squat = item_of(json.loads(plan_row(conn, tracker, "2026-11-16")[0]), "squat")
     assert squat["target"] == this_week["cells"]["squat"]["target"] == 3  # 3 x 5 / 7, rounded up
-    assert data.shows_in(out["tracker"], "2026-11-09")
+    assert tracker_store.shows_in(out["tracker"], "2026-11-09")
 
 
 def item_of(items: list[dict[str, Any]], key: str) -> dict[str, Any]:
@@ -3358,14 +3394,14 @@ def test_reopen_programme_refuses_a_run_end_programme_didnt_stop_part_way(
     clock: Clock,
     how: str,
 ) -> None:
-    when = data.When(START, config.timezone)
+    when = store.When(START, config.timezone)
     if how == "ended before it started":
         tracker = running(agent, writer, start=NEXT_MONDAY)["tracker"]["id"]
-        data.end_run(conn, uid, tracker, when=when)
+        run_changes.end_run(conn, uid, tracker, when=when)
     else:
         tracker = running(agent, writer)["tracker"]["id"]
         if how == "ended after its last week":
-            data.end_run(conn, uid, tracker, "2026-12-14", when=when)
+            run_changes.end_run(conn, uid, tracker, "2026-12-14", when=when)
         go_to(clock, "2026-12-16")
     for confirm in ({}, {"confirm": True, "rev": "0123456789abcdef"}):
         text = refused(agent, writer, "reopen_programme", {"tracker": tracker, **confirm})
@@ -3451,7 +3487,7 @@ def test_a_refused_reopen_lists_its_problems_and_reopens_nothing(
     line: str,
 ) -> None:
     tracker = running(agent, writer)["tracker"]["id"]
-    data.end_run(conn, uid, tracker, when=data.When(START, config.timezone))
+    run_changes.end_run(conn, uid, tracker, when=store.When(START, config.timezone))
     text = refused(agent, writer, "reopen_programme", {"tracker": tracker, **arguments})
     assert text == (
         "tracker: the re-open has 1 problem, so nothing was re-opened. Fix each one and send it "
@@ -3500,15 +3536,19 @@ def test_a_full_account_reopens_nothing(
     full: tuple[TestClient, str], conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
     client, token = full
-    stored = data.add_programme(conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1")
-    when = data.When(START, config.timezone)
-    data.start_programme(conn, uid, stored["id"], when=when, quota=10**9, make_id=lambda _: "x1")
-    data.end_run(conn, uid, "x1", when=when)
+    stored = programme_library.add_programme(
+        conn, uid, EXAMPLE, START, quota=10**9, make_id=lambda _: "p1"
+    )
+    when = store.When(START, config.timezone)
+    run_changes.start_programme(
+        conn, uid, stored["id"], when=when, quota=10**9, make_id=lambda _: "x1"
+    )
+    run_changes.end_run(conn, uid, "x1", when=when)
     preview = reopen(client, token, "x1")
     arguments = {"tracker": "x1", "confirm": True, "rev": preview["rev"]}
     text = refused(client, token, "reopen_programme", arguments)
     assert text == f"quota: {edits.account_full('re-opened')}"
-    run = data.read_run(conn, uid, "x1", when)
+    run = run_store.read_run(conn, uid, "x1", when)
     assert run is not None
     assert (run["status"], len(run["log"])) == ("ended", 1)
 
@@ -3542,11 +3582,15 @@ def share(conn: sqlite3.Connection, config: Config, document: dict[str, Any]) ->
     row = conn.execute("SELECT id FROM users WHERE username = ?", (ADMIN,)).fetchone()
     admin = int(row["id"]) if row else auth.signup(conn, config, ADMIN, PASSWORD)
     auth.set_admin(conn, ADMIN, True)
-    record = data.add_programme(conn, admin, document, config.clock(), quota=10**9, make_id=new_id)
+    record = programme_library.add_programme(
+        conn, admin, document, config.clock(), quota=10**9, make_id=new_id
+    )
     args: dict[str, Any] = {"now": config.clock(), "make_id": new_id}
-    preview = data.publish_programme(conn, admin, record["id"], confirm=False, rev=None, **args)
+    preview = programme_library.publish_programme(
+        conn, admin, record["id"], confirm=False, rev=None, **args
+    )
     assert preview is not None
-    out = data.publish_programme(
+    out = programme_library.publish_programme(
         conn, admin, record["id"], confirm=True, rev=preview["rev"], **args
     )
     assert out is not None
@@ -3615,7 +3659,7 @@ def test_copy_programme_copies_into_the_library_to_start_like_any_other(
     started = write(agent, writer, "start_programme", {"programme": record["id"]})
     assert started["run"]["weeks"] == 10
     # The shared programme is as it was.
-    assert data.load_shared(conn, shared_id)["doc"] == EXAMPLE  # type: ignore[index]
+    assert programme_library.load_shared(conn, shared_id)["doc"] == EXAMPLE  # type: ignore[index]
     text = refused(agent, writer, "copy_programme", {"programme": "nope"})
     assert text == (
         "programme: no programme nope in the shared library; list_shared_programmes lists them"
@@ -3631,7 +3675,7 @@ def test_copy_programme_refuses_past_the_library_cap_and_the_quota(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     shared_id = share(conn, config, EXAMPLE)
-    monkeypatch.setattr(data, "MAX_PROGRAMMES", 1)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMMES", 1)
     save(agent, writer)
     text = refused(agent, writer, "copy_programme", {"programme": shared_id})
     assert text == (
@@ -3642,7 +3686,7 @@ def test_copy_programme_refuses_past_the_library_cap_and_the_quota(
     with TestClient(create_app(small, run_backups=False), base_url=ORIGIN) as tight:
         text = refused(tight, writer, "copy_programme", {"programme": shared_id})
     assert text == f"quota: {edits.account_full('copied')}"
-    assert len(data.list_programmes(conn, uid)) == 1
+    assert len(programme_library.list_programmes(conn, uid)) == 1
 
 
 def test_copy_programme_names_the_problems_of_a_document_the_format_no_longer_takes(
@@ -3655,7 +3699,7 @@ def test_copy_programme_names_the_problems_of_a_document_the_format_no_longer_ta
     )
     text = refused(agent, writer, "copy_programme", {"programme": "xs1"})
     assert text.startswith("programme: the programme has 1 problem, so nothing was copied.")
-    assert data.list_programmes(conn, uid) == []
+    assert programme_library.list_programmes(conn, uid) == []
 
 
 def test_the_instructions_name_the_shared_library(agent: TestClient, token: str) -> None:

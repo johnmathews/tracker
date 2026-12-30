@@ -13,10 +13,11 @@ from typing import Any
 
 import pytest
 
-from tracker_api import data, edits, insights
+from tracker_api import data, edits, insights, store, tracker_store, week_store
 from tracker_api.config import Config
-from tracker_api.data import PlanConflict, PlanSaved, load_settings, load_tracked, put_settings
+from tracker_api.data import load_settings, put_settings
 from tracker_api.validate import MAX_ITEM_ID, Item, PlanDays, Section, day_items
+from tracker_api.week_store import PlanConflict, PlanSaved, load_tracked
 
 from .conftest import START, Clock
 from .test_insights import add_user
@@ -41,7 +42,7 @@ def uid(conn: sqlite3.Connection) -> int:
 def plan(conn: sqlite3.Connection, uid: int, week: str, items: list[Item], **kw: Any) -> int:
     """Store a week's plan as a device would, at rev 0; its new rev."""
     section: Section = kw.get("section", "exercise")
-    saved = data.put_plan(conn, uid, section, week, items, 0, quota=10**9)
+    saved = week_store.put_plan(conn, uid, section, week, items, 0, quota=10**9)
     assert isinstance(saved, PlanSaved)
     return saved.rev
 
@@ -66,10 +67,10 @@ def set_notes(
     current = details_row(conn, uid, item_id, section)
     rev = 0 if current is None else current[1]
     doc = {} if current is None else current[0]
-    saved = data.put_details(
+    saved = week_store.put_details(
         conn, uid, section, item_id, {**doc, "notes": notes}, rev, quota=10**9, week=WEEK
     )
-    assert isinstance(saved, data.DetailsSaved)
+    assert isinstance(saved, week_store.DetailsSaved)
     return saved.rev
 
 
@@ -101,10 +102,10 @@ def detail_weeks(
 
 def note_at(conn: sqlite3.Connection, uid: int, item_id: str, week: str, text: str) -> None:
     """Give an item a note of `week`'s own, as the app's item page does on that week."""
-    saved = data.put_details(
+    saved = week_store.put_details(
         conn, uid, "exercise", item_id, {"notes": text}, 0, quota=10**9, week=week
     )
-    assert isinstance(saved, data.DetailsSaved)
+    assert isinstance(saved, week_store.DetailsSaved)
 
 
 def add(conn: sqlite3.Connection, config: Config, uid: int, **fields: object) -> edits.PlanEdit:
@@ -225,14 +226,14 @@ def test_own_week_adopts_a_copy_another_device_made_meanwhile(
 ) -> None:
     """The phone creates the week between the read and the write: its plan is the week's now."""
     plan(conn, uid, SOURCE, [SQUATS])
-    real = data.put_plan_locked
+    real = week_store.put_plan_locked
 
     def phone_first(*args: Any, **kw: Any) -> PlanSaved | PlanConflict:
         if not stored(conn, uid, WEEK):
             real(conn, uid, "exercise", WEEK, [SQUATS, PLANKS], 0, quota=10**9)
         return real(*args, **kw)
 
-    monkeypatch.setattr(data, "put_plan_locked", phone_first)
+    monkeypatch.setattr(week_store, "put_plan_locked", phone_first)
     owned = edits.own_week(conn, config, uid, "exercise", WEEK)
     assert owned == {"items": [SQUATS, PLANKS], "rev": 1, "copied_from": None}
 
@@ -401,7 +402,7 @@ def test_a_conflict_is_replayed_on_the_newer_plan(
     """The phone saves the week between the tool's read and its write: the tool re-reads and
     applies its change to the phone's plan, keeping both."""
     plan(conn, uid, WEEK, [SQUATS])
-    real = data.put_plan_locked
+    real = week_store.put_plan_locked
     calls: list[int] = []
 
     def phone_between(*args: Any, **kw: Any) -> PlanSaved | PlanConflict:
@@ -412,7 +413,7 @@ def test_a_conflict_is_replayed_on_the_newer_plan(
             )
         return real(*args, **kw)
 
-    monkeypatch.setattr(data, "put_plan_locked", phone_between)
+    monkeypatch.setattr(week_store, "put_plan_locked", phone_between)
     out = add(conn, config, uid, name="Dips")
     assert calls == [1, 2]
     assert out["before"] == [SQUATS_WORDS, PLANKS_WORDS]
@@ -431,7 +432,7 @@ def test_three_conflicts_in_a_row_fail_with_a_clear_error(
         calls.append(1)
         return PlanConflict([SQUATS], 99)
 
-    monkeypatch.setattr(data, "put_plan_locked", always_newer)
+    monkeypatch.setattr(week_store, "put_plan_locked", always_newer)
     with pytest.raises(edits.EditError) as e:
         add(conn, config, uid, name="Dips")
     assert len(calls) == edits.MAX_TRIES == 3
@@ -446,7 +447,7 @@ def test_a_change_over_the_quota_is_refused_and_changes_nothing(
 ) -> None:
     plan(conn, uid, WEEK, [SQUATS])
     row = stored(conn, uid, WEEK)
-    full = replace(config, user_quota_bytes=data.usage(conn, uid))
+    full = replace(config, user_quota_bytes=store.usage(conn, uid))
     with pytest.raises(edits.EditError) as e:
         edits.add_item(conn, full, uid, "exercise", WEEK, {"name": "Dips", "note": "x" * 400})
     field, text = error(e)
@@ -468,16 +469,16 @@ def test_a_refused_edit_to_a_carried_week_leaves_it_following_its_source(
     """The copy and the change are one write, so a refusal leaves no copy behind: a copy alone
     would stop the week following its source's later edits."""
     plan(conn, uid, SOURCE, [SQUATS])
-    room = data.usage(conn, uid) + len(b'{"id": "sq", "name": "Squats", "reps": 15, "target": 3}')
+    room = store.usage(conn, uid) + len(b'{"id": "sq", "name": "Squats", "reps": 15, "target": 3}')
     if cause == "conflicts":
-        real = data.put_plan_locked
+        real = week_store.put_plan_locked
 
         def lose_the_edit(*args: Any, **kw: Any) -> PlanSaved | PlanConflict:
             if len(args[4]) == 2:  # the copy with Dips added
                 return PlanConflict([SQUATS], 99)
             return real(*args, **kw)
 
-        monkeypatch.setattr(data, "put_plan_locked", lose_the_edit)
+        monkeypatch.setattr(week_store, "put_plan_locked", lose_the_edit)
     # Room for the copy, but not for the copy with a long note.
     tight = replace(config, user_quota_bytes=room + 100)
     with pytest.raises(edits.EditError):
@@ -491,7 +492,7 @@ def test_a_mark_refused_for_the_quota_keeps_the_weeks_copy(
     """The one refusal that leaves a write behind, as the app's does: the copy fits, the new
     tick row doesn't. The week shows the same items either way."""
     plan(conn, uid, SOURCE, [SQUATS])
-    just_the_copy = replace(config, user_quota_bytes=2 * data.usage(conn, uid))
+    just_the_copy = replace(config, user_quota_bytes=2 * store.usage(conn, uid))
     with pytest.raises(edits.EditError) as e:
         edits.mark_day(conn, just_the_copy, uid, "exercise", FRIDAY, "sq", "great")
     assert e.value.field == "quota"
@@ -516,7 +517,7 @@ def test_a_new_tick_row_over_the_quota_is_refused(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
     plan(conn, uid, WEEK, [SQUATS])
-    full = replace(config, user_quota_bytes=data.usage(conn, uid))
+    full = replace(config, user_quota_bytes=store.usage(conn, uid))
     with pytest.raises(edits.EditError) as e:
         edits.mark_day(conn, full, uid, "exercise", FRIDAY, "sq", "great")
     assert e.value.field == "quota"
@@ -599,7 +600,7 @@ def test_a_note_keeps_the_items_fields_and_clears_alone(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
     plan(conn, uid, WEEK, [SQUATS])
-    data.put_details(
+    week_store.put_details(
         conn,
         uid,
         "exercise",
@@ -633,7 +634,7 @@ def test_a_note_keeps_the_notes_hidden_from_the_week(
     from the app's week stays as the app left it, through a new note and a cleared one. The agent
     still reads the note: it is hidden from the week, not deleted."""
     plan(conn, uid, WEEK, [SQUATS])
-    data.put_details(
+    week_store.put_details(
         conn,
         uid,
         "exercise",
@@ -689,10 +690,10 @@ def test_a_device_holding_the_old_notes_conflicts(
     plan(conn, uid, WEEK, [SQUATS])
     seen = set_notes(conn, uid, "sq", "from the phone")
     edits.update_item(conn, config, uid, "exercise", WEEK, "sq", {"note": "from the agent"})
-    result = data.put_details(
+    result = week_store.put_details(
         conn, uid, "exercise", "sq", {"notes": "edited offline"}, seen, quota=10**9, week=WEEK
     )
-    assert result == data.DetailsConflict({"notes": "from the agent"}, seen + 1)
+    assert result == week_store.DetailsConflict({"notes": "from the agent"}, seen + 1)
 
 
 def test_add_with_a_note_gives_the_new_item_details(
@@ -710,7 +711,7 @@ def test_a_note_over_the_quota_changes_nothing(
     """The plan and the note are written in one transaction: a refused note leaves no item."""
     plan(conn, uid, WEEK, [SQUATS])
     row = stored(conn, uid, WEEK)
-    room = data.usage(conn, uid) + 200
+    room = store.usage(conn, uid) + 200
     tight = replace(config, user_quota_bytes=room)
     with pytest.raises(edits.EditError) as e:
         add(conn, tight, uid, name="Dips", note="x" * 400)
@@ -856,7 +857,7 @@ def test_an_unknown_tracker_is_refused(conn: sqlite3.Connection, config: Config,
     """A tracker id or name the user lacks, another user's included, is refused by name for
     every write, which lists the user's own."""
     other = add_user(conn, "bob")
-    data.create_tracker(conn, other, "xbobs1", "Sleep", "strength", WEEK)
+    tracker_store.create_tracker(conn, other, "xbobs1", "Sleep", "strength", WEEK)
     runs: list[Callable[[str], object]] = [
         lambda t: edits.add_item(conn, config, uid, t, WEEK, {"name": "Nap"}),
         lambda t: edits.update_item(conn, config, uid, t, WEEK, "sq", {"name": "Nap"}),
@@ -1101,7 +1102,7 @@ def test_set_rest_day_refuses_and_writes_nothing(
 ) -> None:
     """A week the tracker doesn't show, a rest that isn't true or false, and a new row over the
     quota are each refused by name, and nothing is stored."""
-    data.create_tracker(conn, uid, "xsleep1", "Sleep", "strength", LATER)
+    tracker_store.create_tracker(conn, uid, "xsleep1", "Sleep", "strength", LATER)
     with pytest.raises(edits.EditError) as e:
         edits.set_rest_day(conn, config, uid, "Sleep", FRIDAY, True)
     assert error(e) == (
@@ -1115,7 +1116,7 @@ def test_set_rest_day_refuses_and_writes_nothing(
         "rest",
         "rest: must be true to make the day a rest day, or false to clear it",
     )
-    full = replace(config, user_quota_bytes=data.usage(conn, uid))
+    full = replace(config, user_quota_bytes=store.usage(conn, uid))
     with pytest.raises(edits.EditError) as e:
         edits.set_rest_day(conn, full, uid, "exercise", FRIDAY, True)
     assert error(e) == (
@@ -1130,7 +1131,7 @@ def test_set_rest_day_refuses_and_writes_nothing(
 
 
 def targets(conn: sqlite3.Connection, uid: int) -> dict[str, int | None]:
-    return {t["id"]: t["dailyTarget"] for t in data.load_trackers(conn, uid)}
+    return {t["id"]: t["dailyTarget"] for t in tracker_store.load_trackers(conn, uid)}
 
 
 def test_set_daily_targets_keeps_the_accent_and_the_other_target(
@@ -1194,10 +1195,10 @@ def test_set_daily_targets_starts_from_the_defaults(conn: sqlite3.Connection, ui
     assert out["daily_goal"] is True
     assert targets(conn, uid) == {"exercise": 8, "cardio": None, "diet": 1}
     # The same numbers again change nothing.
-    revs = {t["id"]: t["rev"] for t in data.load_trackers(conn, uid)}
+    revs = {t["id"]: t["rev"] for t in tracker_store.load_trackers(conn, uid)}
     again = edits.set_daily_targets(conn, uid, exercises_a_day=8, foods_a_day=1)
     assert [(t["before"], t["after"]) for t in again["targets"]] == [(8, 8), (1, 1)]
-    assert {t["id"]: t["rev"] for t in data.load_trackers(conn, uid)} == revs
+    assert {t["id"]: t["rev"] for t in tracker_store.load_trackers(conn, uid)} == revs
 
 
 def test_set_daily_targets_on_any_strength_or_food_tracker(
@@ -1206,8 +1207,8 @@ def test_set_daily_targets_on_any_strength_or_food_tracker(
     """A tracker the person made keeps its own target: by its id or its name, and the settings
     don't change."""
     put_settings(conn, uid, {"dailyPick": 3, "foodPick": 2})
-    data.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
-    data.create_tracker(conn, uid, "xsnack1", "Snacks", "food", WEEK)
+    tracker_store.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
+    tracker_store.create_tracker(conn, uid, "xsnack1", "Snacks", "food", WEEK)
     out = edits.set_daily_targets(conn, uid, {"yoga": 6, "xsnack1": 4}, exercises_a_day=2)
     assert out["targets"] == [
         {"tracker": "xyoga1", "name": "Yoga", "before": 3, "after": 6},
@@ -1229,7 +1230,7 @@ def test_set_daily_targets_replays_a_conflict(
     conn: sqlite3.Connection, uid: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Another device's change since the read: the target is set again on the newer copy."""
-    real = data.patch_tracker
+    real = tracker_store.patch_tracker
     calls: list[int] = []
 
     def racing(*args: Any) -> Any:
@@ -1239,11 +1240,11 @@ def test_set_daily_targets_replays_a_conflict(
         calls.append(1)
         return real(*args)
 
-    monkeypatch.setattr(data, "patch_tracker", racing)
+    monkeypatch.setattr(tracker_store, "patch_tracker", racing)
     out = edits.set_daily_targets(conn, uid, {"exercise": 5})
     assert len(calls) == 2
     assert out["targets"] == [{"tracker": "exercise", "name": "Strength", "before": 3, "after": 5}]
-    stored = data.load_tracker(conn, uid, "exercise")
+    stored = tracker_store.load_tracker(conn, uid, "exercise")
     assert stored is not None
     assert (stored["name"], stored["dailyTarget"], stored["rev"]) == ("Lifts", 5, 3)
 
@@ -1251,9 +1252,11 @@ def test_set_daily_targets_replays_a_conflict(
 def test_set_daily_targets_gives_up_after_a_run_of_conflicts(
     conn: sqlite3.Connection, uid: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stored = data.load_tracker(conn, uid, "exercise")
+    stored = tracker_store.load_tracker(conn, uid, "exercise")
     assert stored is not None
-    monkeypatch.setattr(data, "patch_tracker", lambda *_: data.TrackerConflict(stored))
+    monkeypatch.setattr(
+        tracker_store, "patch_tracker", lambda *_: tracker_store.TrackerConflict(stored)
+    )
     with pytest.raises(edits.EditError) as e:
         edits.set_daily_targets(conn, uid, {"exercise": 5})
     assert error(e) == (
@@ -1289,13 +1292,13 @@ def test_set_daily_targets_refuses_and_writes_nothing(
     words: str,
 ) -> None:
     put_settings(conn, uid, {"accent": "#123456", "dailyPick": 3, "foodPick": 2})
-    before = data.load_trackers(conn, uid)
+    before = tracker_store.load_trackers(conn, uid)
     with pytest.raises(edits.EditError) as e:
         # The first of two is checked before the second writes anything.
         edits.set_daily_targets(conn, uid, {"diet": 5, **(args or {})} if args else args, **kw)
     assert e.value.field == field
     assert words in str(e.value)
-    assert data.load_trackers(conn, uid) == before
+    assert tracker_store.load_trackers(conn, uid) == before
     assert load_settings(conn, uid) == {
         "accent": "#123456",
         "dailyPick": 3,
@@ -1414,7 +1417,7 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
 ) -> None:
     """A tracker the person made starts empty, takes its kind's fields and marks, and is named
     by its id or by its name in any case. The result names it by id."""
-    data.create_tracker(conn, uid, "xsnack1", "Snacks", "food", SOURCE)
+    tracker_store.create_tracker(conn, uid, "xsnack1", "Snacks", "food", SOURCE)
     out = edits.add_item(conn, config, uid, "xsnack1", WEEK, {"name": "Nuts", "times_a_week": 4})
     assert (out["tracker"], out["before"], out["copied_from"]) == ("xsnack1", [], "defaults")
     nuts = out["item"]
@@ -1447,7 +1450,7 @@ def test_add_and_mark_on_a_new_tracker_by_id_and_by_name(
 def test_a_new_strength_tracker_has_no_defaults(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    data.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
+    tracker_store.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
     out = edits.add_item(conn, config, uid, "Yoga", WEEK, {"name": "Plank", "seconds": 60})
     assert out["before"] == []
     assert out["item"] == {**out["item"], "reps": 0, "seconds": 60}
@@ -1461,7 +1464,7 @@ def test_an_ended_tracker_takes_no_change_from_its_end_week_on(
 ) -> None:
     """Spec §2: deleted this week, a tracker shows in no week from this one on, so a change
     there is refused in plain words. Its earlier weeks still take changes."""
-    data.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", SOURCE)
+    tracker_store.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", SOURCE)
     plan(conn, uid, SOURCE, [SQUATS], section="xyoga1")
     data.end_tracker(conn, uid, "xyoga1", WEEK)
     message = (
@@ -1493,7 +1496,7 @@ def test_an_ended_tracker_takes_no_change_from_its_end_week_on(
 def test_a_week_before_a_tracker_starts_takes_no_change(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    data.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
+    tracker_store.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
     with pytest.raises(edits.EditError) as e:
         edits.add_item(conn, config, uid, "Yoga", SOURCE, {"name": "Dips"})
     assert error(e) == (
@@ -1507,8 +1510,8 @@ def test_a_week_before_a_tracker_starts_takes_no_change(
 def test_a_shared_name_is_refused_with_the_ids(
     conn: sqlite3.Connection, config: Config, uid: int
 ) -> None:
-    data.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
-    data.create_tracker(conn, uid, "xyoga2", "yoga", "food", WEEK)
+    tracker_store.create_tracker(conn, uid, "xyoga1", "Yoga", "strength", WEEK)
+    tracker_store.create_tracker(conn, uid, "xyoga2", "yoga", "food", WEEK)
     with pytest.raises(edits.EditError) as e:
         edits.add_item(conn, config, uid, "Yoga", WEEK, {"name": "Dips"})
     assert error(e) == (
@@ -1660,7 +1663,7 @@ def plan_with_days(
     conn: sqlite3.Connection, uid: int, week: str, items: list[Item], days: PlanDays
 ) -> int:
     """Store a week's plan and its day values as the app would, at rev 0; its new rev."""
-    saved = data.put_plan(conn, uid, "exercise", week, items, 0, quota=10**9, raw_days=days)
+    saved = week_store.put_plan(conn, uid, "exercise", week, items, 0, quota=10**9, raw_days=days)
     assert isinstance(saved, PlanSaved)
     return saved.rev
 
@@ -1676,7 +1679,7 @@ def stored_week(conn: sqlite3.Connection, uid: int, week: str) -> tuple[str, str
 
 
 def stored_days(conn: sqlite3.Connection, uid: int, week: str) -> PlanDays:
-    return data.load_week_days(conn, uid, "exercise", "strength", week)
+    return week_store.load_week_days(conn, uid, "exercise", "strength", week)
 
 
 def each_day(conn: sqlite3.Connection, uid: int, week: str, item_id: str) -> list[Item]:
@@ -1955,7 +1958,7 @@ def test_a_food_goal_counts_from_a_day_too(
     clock.now = WEDNESDAY
     out = edits.update_item(conn, config, uid, "diet", WEEK, "veg", {"times_a_week": 0})
     assert (out["from"], out["week_goal"], out["copied_from"]) == ("2026-10-21", 2, "defaults")
-    assert data.load_week_days(conn, uid, "diet", "food", WEEK) == {
+    assert week_store.load_week_days(conn, uid, "diet", "food", WEEK) == {
         "0": {"veg": {"target": 7}},
         "1": {"veg": {"target": 7}},
     }
@@ -2051,7 +2054,7 @@ def test_a_conflict_replays_a_from_day_change_on_the_newer_day_values(
     """The phone raises the weight from Wednesday between the tool's read and its write: the
     tool re-reads the week, day values included, and adds its change from Thursday to it."""
     plan(conn, uid, WEEK, [{**PU, "weight": 25}])
-    real = data.put_plan_locked
+    real = week_store.put_plan_locked
     calls: list[int] = []
 
     def phone_between(*args: Any, **kw: Any) -> PlanSaved | PlanConflict:
@@ -2070,7 +2073,7 @@ def test_a_conflict_replays_a_from_day_change_on_the_newer_day_values(
             assert phone == PlanSaved(2)
         return real(*args, **kw)
 
-    monkeypatch.setattr(data, "put_plan_locked", phone_between)
+    monkeypatch.setattr(week_store, "put_plan_locked", phone_between)
     out = update(conn, config, uid, {"sets": 4}, "2026-10-22")
     assert calls == [1, 2]
     assert out["rev"] == 3

@@ -50,7 +50,7 @@ from anthropic.types import (
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from . import data, insights
+from . import ask_history, insights, run_store, store, tracker_store
 from .config import Config
 from .db import connect, transaction
 from .validate import (
@@ -389,7 +389,7 @@ def claim(
             raise AskLimit(wait)
         conn.execute("INSERT INTO ask_log (user_id, asked_at) VALUES (?, ?)", (user_id, now))
         if start is not None:
-            data.create_conversation(conn, user_id, *start, now)
+            ask_history.create_conversation(conn, user_id, *start, now)
     return left - 1
 
 
@@ -519,7 +519,7 @@ def tools_for(db_path: Path, user_id: int, today: date) -> RunTool:
 
 def shown_trackers(conn: sqlite3.Connection, user_id: int, today: date) -> list[Tracker]:
     """The user's trackers that today's week shows, in the week's order, for `context`."""
-    return data.trackers_in(conn, user_id, insights.monday_of(today).isoformat())
+    return tracker_store.trackers_in(conn, user_id, insights.monday_of(today).isoformat())
 
 
 class RunContext(TypedDict):
@@ -533,7 +533,8 @@ class RunContext(TypedDict):
     log: list[dict[str, Any]]
 
 
-#: The keys of a programme's activity that its item's details take (`data._write_activity_details`).
+#: The keys of a programme's activity that its item's details take
+#: (`run_store.write_activity_details`).
 DETAIL_KEYS = ("notes", "link", "recommendedDays")
 
 
@@ -546,7 +547,7 @@ def _logged_change(body: dict[str, Any]) -> dict[str, Any]:
     return {**body, "activity": activity}
 
 
-def _run_context(tracker: Tracker, run: dict[str, Any], when: data.When) -> RunContext:
+def _run_context(tracker: Tracker, run: dict[str, Any], when: store.When) -> RunContext:
     return {
         "state": {
             "tracker": tracker["id"],
@@ -577,7 +578,7 @@ def _run_context(tracker: Tracker, run: dict[str, Any], when: data.When) -> RunC
 
 
 def programme_runs(
-    conn: sqlite3.Connection, user_id: int, today: date, when: data.When
+    conn: sqlite3.Connection, user_id: int, today: date, when: store.When
 ) -> list[RunContext]:
     """The run of each programme tracker the week of `today`, the asker's date, shows, for
     `context`: the same trackers it lists (`shown_trackers`). Reading a run seals its days up to
@@ -586,8 +587,8 @@ def programme_runs(
     out: list[RunContext] = []
     for tracker in shown_trackers(conn, user_id, today):
         try:
-            run = data.read_run(conn, user_id, tracker["id"], when)
-        except data.RunUnreadable:
+            run = run_store.read_run(conn, user_id, tracker["id"], when)
+        except store.RunUnreadable:
             log.exception("run %s can't be read, so Ask leaves it out", tracker["id"])
             continue
         if run is not None:
@@ -906,7 +907,7 @@ def save_turn(
     }
     conn = connect(config.db_path)
     try:
-        saved = data.save_turn(
+        saved = ask_history.save_turn(
             conn, user_id, conversation_id, turn, config.clock(), quota=config.user_quota_bytes
         )
     finally:

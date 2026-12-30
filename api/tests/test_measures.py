@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data, edits, insights, validate
+from tracker_api import edits, insights, tracker_store, validate, week_store
 from tracker_api.config import Config
 from tracker_api.types import TypeId
 from tracker_api.validate import Item, PlanDays
@@ -340,11 +340,11 @@ G, P, M = "great-solid", "partial-solid", "missed-solid"
 
 def fill(conn: sqlite3.Connection, user: int, tracker: str, items: list[Item]) -> None:
     """Three items over WEEK: a great, a yellow and a red day, then a great one."""
-    saved = data.put_plan(conn, user, tracker, WEEK, items, 0, quota=QUOTA)
-    assert isinstance(saved, data.PlanSaved)
+    saved = week_store.put_plan(conn, user, tracker, WEEK, items, 0, quota=QUOTA)
+    assert isinstance(saved, week_store.PlanSaved)
     for day, mark in enumerate((G, P, M, G)):
         for item in items:
-            data.set_tick(
+            week_store.set_tick(
                 conn,
                 user,
                 tracker,
@@ -361,7 +361,7 @@ def fill(conn: sqlite3.Connection, user: int, tracker: str, items: list[Item]) -
 def test_the_readers_count_only_great_days(conn: sqlite3.Connection, kind: TypeId) -> None:
     """K425: goals, met days and their runs follow the great days; the marks stay as they are."""
     user = add_user(conn)
-    data.create_tracker(conn, user, "xt", "Mine", kind, WEEK)
+    tracker_store.create_tracker(conn, user, "xt", "Mine", kind, WEEK)
     fill(conn, user, "xt", [WATER, VEG, FISH])
     week = insights.week_summary(conn, user, "xt", WEEK, FRIDAY)
     assert [d["count"] for d in week["days"]] == [3, 0, 0, 3, 0, 0, 0]
@@ -406,7 +406,7 @@ def test_the_readers_count_only_great_days(conn: sqlite3.Connection, kind: TypeI
 def test_an_exercises_numbers_are_unchanged(conn: sqlite3.Connection, kind: TypeId) -> None:
     """A yellow and a red day there were done, so every mark counts, as before K425."""
     user = add_user(conn)
-    data.create_tracker(conn, user, "xt", "Mine", kind, WEEK)
+    tracker_store.create_tracker(conn, user, "xt", "Mine", kind, WEEK)
     fill(conn, user, "xt", [{"id": i, "name": i, "target": 4} for i in ("a", "b", "c")])
     week = insights.week_summary(conn, user, "xt", WEEK, FRIDAY)
     assert [d["count"] for d in week["days"]] == [3, 3, 3, 3, 0, 0, 0]
@@ -431,14 +431,14 @@ def one(edit: dict[str, Any]) -> dict[str, Any]:
 
 
 def week_days(conn: sqlite3.Connection, user: int, tracker: str = "diet") -> PlanDays:
-    kind = data.tracker_kind(conn, user, tracker)
-    return data.load_week_days(conn, user, tracker, kind, WEEK)
+    kind = tracker_store.tracker_kind(conn, user, tracker)
+    return week_store.load_week_days(conn, user, tracker, kind, WEEK)
 
 
 def test_an_agent_adds_and_changes_each_measure(
     agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
 ) -> None:
-    data.create_tracker(conn, uid, "xh", "Habits", "habit", WEEK)
+    tracker_store.create_tracker(conn, uid, "xh", "Habits", "habit", WEEK)
     base = {"tracker": "xh", "week": WEEK}
     added = write(
         agent,
@@ -453,7 +453,7 @@ def test_an_agent_adds_and_changes_each_measure(
     def change(**fields: Any) -> dict[str, Any]:
         edit = write(agent, writer, "update_item", {**at, **fields})
         # What it says is what is stored.
-        (item,) = data.load_tracked(conn, uid, "xh", WEEK)["plans"][WEEK]
+        (item,) = week_store.load_tracked(conn, uid, "xh", WEEK)["plans"][WEEK]
         assert edits.in_words(item) == edit["item"]
         return one(edit)
 
@@ -474,7 +474,7 @@ def test_a_number_a_day_counts_from_a_day(
     agent: TestClient, conn: sqlite3.Connection, uid: int, writer: str
 ) -> None:
     """With the measure unchanged, `per_day` changes from the day, as sets do."""
-    data.put_plan(conn, uid, "diet", WEEK, [{**WATER, "perDay": 3}], 0, quota=QUOTA)
+    week_store.put_plan(conn, uid, "diet", WEEK, [{**WATER, "perDay": 3}], 0, quota=QUOTA)
     args = {"tracker": "diet", "item_id": "w", "per_day": 5, "from_date": "2026-10-21"}
     out = write(agent, writer, "update_item", args)
     assert (out["item"]["per_day"], out["before"][0]["per_day"]) == (5, 3)
@@ -494,7 +494,7 @@ def test_a_new_measures_number_a_day_is_the_whole_weeks(
 ) -> None:
     """A count of 5 from Wednesday is 5 on Monday too: Monday had no number, and a day value for
     none would read as 1. The goal, given in the same call, still counts from the day."""
-    data.put_plan(conn, uid, "diet", WEEK, [before], 0, quota=QUOTA)
+    week_store.put_plan(conn, uid, "diet", WEEK, [before], 0, quota=QUOTA)
     args = {"tracker": "diet", "item_id": "w", "from_date": "2026-10-21"}
     fields = {"measure": "count", "per_day": 5, "times_a_week": 2}
     write(agent, writer, "update_item", {**args, **fields})
@@ -531,14 +531,14 @@ def test_an_agents_wrong_measure_is_refused_by_name(
     fields: dict[str, Any],
     words: str,
 ) -> None:
-    data.put_plan(conn, uid, "diet", WEEK, [PLAIN], 0, quota=QUOTA)
+    week_store.put_plan(conn, uid, "diet", WEEK, [PLAIN], 0, quota=QUOTA)
     assert words in write_error(
         agent, writer, "add_item", {"tracker": "diet", "name": "Tea", **fields}
     )
     assert words in write_error(
         agent, writer, "update_item", {"tracker": "diet", "item_id": "w", **fields}
     )
-    assert data.load_tracked(conn, uid, "diet", WEEK)["plans"] == {WEEK: [PLAIN]}
+    assert week_store.load_tracked(conn, uid, "diet", WEEK)["plans"] == {WEEK: [PLAIN]}
 
 
 def test_an_exercise_takes_no_foods_measure(
@@ -581,7 +581,7 @@ def test_mark_day_takes_the_marks_the_measure_has(
     words: str | None,
 ) -> None:
     naps = {"id": "n", "name": "Naps", "target": 7, "measure": "count", "perDay": 2}
-    data.put_plan(conn, uid, "diet", WEEK, [WATER, VEG, FISH, naps], 0, quota=QUOTA)
+    week_store.put_plan(conn, uid, "diet", WEEK, [WATER, VEG, FISH, naps], 0, quota=QUOTA)
     args = {"tracker": "diet", "item_id": item_id, "mark": mark}
     if words is None:
         assert write(agent, writer, "mark_day", args)["after"] == mark
@@ -610,7 +610,7 @@ def test_mark_day_refuses_a_number_the_item_cannot_take(
     args: dict[str, Any],
     words: str,
 ) -> None:
-    data.put_plan(conn, uid, "diet", WEEK, [WATER, VEG, FISH], 0, quota=QUOTA)
+    week_store.put_plan(conn, uid, "diet", WEEK, [WATER, VEG, FISH], 0, quota=QUOTA)
     sent = {"tracker": "diet", "mark": None, **args}
     assert words in write_error(agent, writer, "mark_day", sent)
 

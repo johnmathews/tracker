@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data
+from tracker_api import data, tracker_store, transfer
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.validate import MAX_TRACKER_NAME, TRACKER_COLOURS, TrackerInfo
@@ -133,7 +133,7 @@ def test_a_name_of_60_characters_is_kept(client: TestClient, config: Config) -> 
 def test_an_account_holds_at_most_max_trackers(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(data, "MAX_TRACKERS", 5)
+    monkeypatch.setattr(tracker_store, "MAX_TRACKERS", 5)
     sign_up(client, config)
     assert create(client).status_code == 201
     end = create(client).json()["id"]
@@ -421,7 +421,7 @@ def info(start: str | None, end: str | None) -> TrackerInfo:
     ],
 )
 def test_shows_in(start: str | None, end: str | None, week: str, shows: bool) -> None:
-    assert data.shows_in(info(start, end), week) is shows
+    assert tracker_store.shows_in(info(start, end), week) is shows
 
 
 def test_a_deleted_tracker_leaves_its_week_on_and_keeps_its_history(
@@ -434,9 +434,9 @@ def test_a_deleted_tracker_leaves_its_week_on_and_keeps_its_history(
     client.post("/api/trackers/diet/end", json={"week": NEXT_WEEK})
     conn = connect(config.db_path)
     try:
-        before = [t["id"] for t in data.trackers_in(conn, 1, WEEK)]
-        after = [t["id"] for t in data.trackers_in(conn, 1, NEXT_WEEK)]
-        later = [t["id"] for t in data.trackers_in(conn, 1, "2026-11-02")]
+        before = [t["id"] for t in tracker_store.trackers_in(conn, 1, WEEK)]
+        after = [t["id"] for t in tracker_store.trackers_in(conn, 1, NEXT_WEEK)]
+        later = [t["id"] for t in tracker_store.trackers_in(conn, 1, "2026-11-02")]
     finally:
         conn.close()
     assert before == ["exercise", "cardio", "diet"]
@@ -668,7 +668,7 @@ def test_an_import_adds_trackers_after_the_accounts_own_up_to_the_cap(
     with other_client(config) as bob:
         sign_up(bob, config, "bob@example.com")
         own = create(bob, name="Bob's own").json()["id"]
-        monkeypatch.setattr(data, "MAX_TRACKERS", 5)
+        monkeypatch.setattr(transfer, "MAX_TRACKERS", 5)
         assert post_import(bob, file).json()["trackers"] == 1
         trackers = bob.get("/api/trackers").json()["trackers"]
         assert [(t["id"], t["position"]) for t in trackers[3:]] == [(own, 3), (made["upper"], 4)]
@@ -756,8 +756,8 @@ def test_the_data_layer_answers_none_for_a_tracker_the_user_lacks(config: Config
         from tracker_api.db import migrate
 
         migrate(conn)
-        assert data.patch_tracker(conn, 1, "nope", {"name": "x"}, 1) is None
+        assert tracker_store.patch_tracker(conn, 1, "nope", {"name": "x"}, 1) is None
         assert data.end_tracker(conn, 1, "nope", THIS_WEEK) is None
-        assert data.load_tracker(conn, 1, "nope") is None
+        assert tracker_store.load_tracker(conn, 1, "nope") is None
     finally:
         conn.close()

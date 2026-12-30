@@ -852,7 +852,7 @@ def check_details_body(
 ) -> tuple[dict[str, Any], int, bool, str | None]:
     """A details write's `details` (an object), `rev` (an int from 0 up, not a bool), `pin` (a
     bool; false when absent, as an older tab sends it): whether the server writes the edit's pins
-    (`data.put_details`), and `current`, the device's current week when the edit was made (a
+    (`week_store.put_details`), and `current`, the device's current week when the edit was made (a
     Monday), which decides the pins in place of the server's week (K195); None when absent."""
     details, rev, pin = body.get("details"), body.get("rev"), body.get("pin", False)
     if not isinstance(details, dict) or type(rev) is not int or rev < 0:

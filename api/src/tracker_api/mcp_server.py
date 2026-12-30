@@ -33,7 +33,17 @@ from pydantic import Field
 from starlette.applications import Starlette
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from . import auth, data, edits, insights, oauth
+from . import (
+    auth,
+    edits,
+    insights,
+    oauth,
+    programme_library,
+    run_changes,
+    run_store,
+    store,
+    tracker_store,
+)
 from .config import Config
 from .db import connect
 from .programme import FORMAT, ProgrammeError, ProgrammeInvalid, programme_schema
@@ -352,7 +362,7 @@ class RunListed(TypedDict):
 
 
 class ProgrammeList(TypedDict):
-    programmes: list[data.ProgrammeSummary]
+    programmes: list[programme_library.ProgrammeSummary]
     runs: list[RunListed]
     this_week: str
     today: str
@@ -361,22 +371,22 @@ class ProgrammeList(TypedDict):
 class ProgrammeRead(TypedDict):
     """One of the two, the other None."""
 
-    programme: data.ProgrammeRecord | None
+    programme: programme_library.ProgrammeRecord | None
     #: As `GET /api/runs/{tracker}` gives it, its grid from this week on; its `work` keeps
     #: every week.
     run: dict[str, Any] | None
 
 
 class ProgrammeSaved(TypedDict):
-    programme: data.ProgrammeRecord
+    programme: programme_library.ProgrammeRecord
 
 
 class SharedRead(TypedDict):
     """The shared library's summaries, or one shared programme with its document; the other
     None."""
 
-    programmes: list[data.SharedSummary] | None
-    programme: data.SharedRecord | None
+    programmes: list[programme_library.SharedSummary] | None
+    programme: programme_library.SharedRecord | None
 
 
 class ProgrammeStarted(TypedDict):
@@ -881,9 +891,9 @@ def _dates(today: date) -> Dates:
     return {"this_week": insights.monday_of(today).isoformat(), "today": today.isoformat()}
 
 
-def _when(config: Config) -> data.When:
+def _when(config: Config) -> store.When:
     """Now and the server's time zone: today, the lock and sealing follow them (spec §2)."""
-    return data.When(config.clock(), config.timezone)
+    return store.When(config.clock(), config.timezone)
 
 
 def _count(n: int, noun: str) -> str:
@@ -941,7 +951,7 @@ def _no_shared(shared_id: str) -> ToolError:
 
 
 def _library_full(field: str) -> ToolError:
-    held = _count(data.MAX_PROGRAMMES, "programme")
+    held = _count(programme_library.MAX_PROGRAMMES, "programme")
     return ToolError(
         f"{field}: the library holds {held}, the most it can; delete one in the app first"
     )
@@ -953,7 +963,7 @@ def _not_a_run(tracker: Tracker) -> ToolError:
     )
 
 
-def _unreadable(tracker: Tracker, e: data.RunUnreadable, *, changing: bool) -> ToolError:
+def _unreadable(tracker: Tracker, e: store.RunUnreadable, *, changing: bool) -> ToolError:
     """A stored run that fails to load or replay: logged with its cause, as REST's 500
     `run-unreadable` is, and told to the agent in a sentence it can pass on."""
     log.error("run %s can't be read", e.tracker_id, exc_info=e)
@@ -1178,14 +1188,14 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         when = _when(config)
 
         def read(c: sqlite3.Connection, uid: int, today: date) -> ProgrammeList:
-            summaries = data.run_summaries(c, uid, when)
+            summaries = run_store.run_summaries(c, uid, when)
             runs: list[RunListed] = [
                 {"tracker": t["id"], "trackerName": t["name"], **summaries[t["id"]]}  # type: ignore[typeddict-item]
-                for t in data.load_trackers(c, uid)
+                for t in tracker_store.load_trackers(c, uid)
                 if t["id"] in summaries
             ]
             return {
-                "programmes": data.list_programmes(c, uid),
+                "programmes": programme_library.list_programmes(c, uid),
                 "runs": runs,
                 **_dates(today),
             }
@@ -1224,15 +1234,15 @@ def _add_tools(server: MCPServer, config: Config) -> None:
 
         def read(c: sqlite3.Connection, uid: int, today: date) -> ProgrammeRead:
             if programme is not None:
-                record = data.load_programme(c, uid, programme)
+                record = programme_library.load_programme(c, uid, programme)
                 if record is None:
                     raise _no_programme(programme)
                 return {"programme": record, "run": None}
             found = insights.tracker_of(c, uid, tracker)
             when = _when(config)
             try:
-                run = data.read_run(c, uid, found["id"], when)
-            except data.RunUnreadable as e:
+                run = run_store.read_run(c, uid, found["id"], when)
+            except store.RunUnreadable as e:
                 raise _unreadable(found, e, changing=False) from None
             if run is None:
                 raise _not_a_run(found)
@@ -1258,8 +1268,8 @@ def _add_tools(server: MCPServer, config: Config) -> None:
     ) -> SharedRead:
         def read(c: sqlite3.Connection, uid: int, today: date) -> SharedRead:
             if programme is None:
-                return {"programmes": data.list_shared(c), "programme": None}
-            found = data.load_shared(c, programme)
+                return {"programmes": programme_library.list_shared(c), "programme": None}
+            found = programme_library.load_shared(c, programme)
             if found is None:
                 raise _no_shared(programme)
             return {"programmes": None, "programme": found}
@@ -1547,12 +1557,12 @@ def _add_tools(server: MCPServer, config: Config) -> None:
     ) -> ProgrammeSaved:
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeSaved:
             document = _json_object("doc", doc)
-            problems = data.programme_problems(document)
+            problems = programme_library.programme_problems(document)
             if problems:
                 raise _problems("doc", "programme", "saved", problems)
             try:
                 if programme is None:
-                    record = data.add_programme(
+                    record = programme_library.add_programme(
                         c,
                         uid,
                         document,
@@ -1566,16 +1576,16 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                         "rev: give the programme's rev, from list_programmes or get_programme, "
                         "to replace it"
                     )
-                result = data.replace_programme(
+                result = programme_library.replace_programme(
                     c, uid, programme, document, rev, config.clock(), quota=config.user_quota_bytes
                 )
-            except data.TooManyProgrammes:
+            except programme_library.TooManyProgrammes:
                 raise _library_full("doc") from None
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("saved") from None
             if result is None:
                 raise _no_programme(programme)
-            if isinstance(result, data.ProgrammeConflict):
+            if isinstance(result, programme_library.ProgrammeConflict):
                 raise ToolError(
                     f"rev: the programme changed since rev {rev}; it is at rev "
                     f"{result.programme['rev']} now. Read it with get_programme, then send the "
@@ -1601,7 +1611,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
     ) -> ProgrammeSaved:
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeSaved:
             try:
-                record = data.copy_shared(
+                record = programme_library.copy_shared(
                     c,
                     uid,
                     programme,
@@ -1611,9 +1621,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 )
             except ProgrammeInvalid as e:
                 raise _problems("programme", "programme", "copied", e.errors) from None
-            except data.TooManyProgrammes:
+            except programme_library.TooManyProgrammes:
                 raise _library_full("programme") from None
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("copied") from None
             if record is None:
                 raise _no_shared(programme)
@@ -1657,7 +1667,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeStarted:
             when = _when(config)
             try:
-                started = data.start_programme(
+                started = run_changes.start_programme(
                     c,
                     uid,
                     programme,
@@ -1670,9 +1680,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 )
             except ProgrammeInvalid as e:
                 raise _problems("programme", "start", "started", e.errors) from None
-            except data.TooManyTrackers:
+            except store.TooManyTrackers:
                 raise _too_many_trackers(c, uid) from None
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("started") from None
             if started is None:
                 raise _no_programme(programme)
@@ -1734,7 +1744,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             when = _when(config)
             on = from_date if from_date is not None else when.today.isoformat()
             try:
-                out = data.change_run(
+                out = run_changes.change_run(
                     c,
                     uid,
                     found["id"],
@@ -1751,13 +1761,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 raise _problems(
                     "change", "change", "changed", e.errors, {"from": "from_date"}
                 ) from None
-            except data.RunEnded:
+            except store.RunEnded:
                 raise ToolError(
                     f"tracker: {found['name']} has ended, so its programme takes no more "
                     "changes. restart_programme starts it again as a new run from week 1, and "
                     "reopen_programme carries it on where it stopped"
                 ) from None
-            except data.StaleRun as e:
+            except store.StaleRun as e:
                 return _previewed(
                     e.preview,
                     stale=True,
@@ -1766,9 +1776,9 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                     "Nothing was changed. This is the change sent, previewed on the programme as "
                     "it is now: show it, then confirm with this rev.",
                 )
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("changed") from None
-            except data.RunUnreadable as e:
+            except store.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
                 raise _not_a_run(found)
@@ -1834,13 +1844,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             name = found["name"]
             try:
                 if not confirm:
-                    preview = data.preview_end(
+                    preview = run_changes.preview_end(
                         c, uid, found["id"], from_date, reason=reason, when=when
                     )
                     if preview is None:
                         raise _not_a_run(found)
                     return _end_previewed(name, preview, stale=False)
-                out = data.end_run(
+                out = run_changes.end_run(
                     c,
                     uid,
                     found["id"],
@@ -1855,15 +1865,15 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 raise _problems(
                     "tracker", "end", "ended", e.errors, {"from": "from_date"}
                 ) from None
-            except data.RunEnded:
+            except store.RunEnded:
                 raise ToolError(
                     f"tracker: {name} has ended, or already has an end day, so there is nothing "
                     "to end. restart_programme starts it again as a new run from week 1. "
                     "reopen_programme carries on a run that End programme ended."
                 ) from None
-            except data.StaleRun as e:
+            except store.StaleRun as e:
                 return _end_previewed(name, e.preview, stale=True)
-            except data.RunUnreadable as e:
+            except store.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
                 raise _not_a_run(found)
@@ -1927,13 +1937,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             old = found["name"]
             try:
                 if not confirm:
-                    preview = data.preview_restart(
+                    preview = run_changes.preview_restart(
                         c, uid, found["id"], start=start, name=name, when=when
                     )
                     if preview is None:
                         raise _not_a_run(found)
                     return _restart_previewed(old, preview, stale=False)
-                out = data.restart_run(
+                out = run_changes.restart_run(
                     c,
                     uid,
                     found["id"],
@@ -1947,13 +1957,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 )
             except ProgrammeInvalid as e:
                 raise _problems("tracker", "restart", "restarted", e.errors) from None
-            except data.StaleRun as e:
+            except store.StaleRun as e:
                 return _restart_previewed(old, e.preview, stale=True)
-            except data.TooManyTrackers:
+            except store.TooManyTrackers:
                 raise _too_many_trackers(c, uid) from None
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("restarted") from None
-            except data.RunUnreadable as e:
+            except store.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
                 raise _not_a_run(found)
@@ -2017,13 +2027,13 @@ def _add_tools(server: MCPServer, config: Config) -> None:
             name = found["name"]
             try:
                 if not confirm:
-                    preview = data.preview_reopen(
+                    preview = run_changes.preview_reopen(
                         c, uid, found["id"], from_date, reason=reason, when=when
                     )
                     if preview is None:
                         raise _not_a_run(found)
                     return _reopen_previewed(name, preview, stale=False)
-                out = data.reopen_run(
+                out = run_changes.reopen_run(
                     c,
                     uid,
                     found["id"],
@@ -2038,7 +2048,7 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                 raise _problems(
                     "tracker", "re-open", "re-opened", e.errors, {"from": "from_date"}
                 ) from None
-            except data.CantReopen as e:
+            except store.CantReopen as e:
                 if e.restarted:
                     raise ToolError(
                         f"tracker: {name} was restarted from week 1 as a new tracker, which "
@@ -2050,11 +2060,11 @@ def _add_tools(server: MCPServer, config: Config) -> None:
                     if e.finished
                     else f"tracker: {name} hasn't been ended, so there is nothing to re-open"
                 ) from None
-            except data.StaleRun as e:
+            except store.StaleRun as e:
                 return _reopen_previewed(name, e.preview, stale=True)
-            except data.QuotaExceeded:
+            except store.QuotaExceeded:
                 raise _quota("re-opened") from None
-            except data.RunUnreadable as e:
+            except store.RunUnreadable as e:
                 raise _unreadable(found, e, changing=True) from None
             if out is None:
                 raise _not_a_run(found)
@@ -2109,7 +2119,7 @@ def _reopen_previewed(name: str, preview: dict[str, Any], *, stale: bool) -> Pro
 
 
 def _too_many_trackers(conn: sqlite3.Connection, user_id: int) -> ToolError:
-    held = len(data.load_trackers(conn, user_id))
+    held = len(tracker_store.load_trackers(conn, user_id))
     return ToolError(
         f"tracker: the account has {held} trackers, the most it can hold; delete one in the app "
         "first"

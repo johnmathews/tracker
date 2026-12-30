@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import data
+from tracker_api import programme_library, store
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -357,8 +357,8 @@ def test_draft_with_any_other_problem_has_no_plan(
         "errors": [{"path": "", "message": "a programme is a JSON object."}],
         "plan": None,
     }
-    size = len(data.encode_programme(doc()).encode())
-    monkeypatch.setattr(data, "MAX_PROGRAMME_BYTES", size - 1)
+    size = len(programme_library.encode_programme(doc()).encode())
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMME_BYTES", size - 1)
     assert draft(client, doc()) == {
         "errors": [{"path": "", "message": f"the programme is over {size - 1:,} bytes as stored."}],
         "plan": None,
@@ -504,7 +504,7 @@ def test_the_library_holds_at_most_max_programmes(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     sign_up(client, config)
-    monkeypatch.setattr(data, "MAX_PROGRAMMES", 2)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMMES", 2)
     first = add(client, doc("minimal")).json()
     add(client, doc("minimal"))
     r = add(client, doc("minimal"))
@@ -523,8 +523,8 @@ def test_a_document_over_the_size_cap_is_refused(
     """413 `too-large`, as an item's details over their cap; validate names it as a problem."""
     sign_up(client, config)
     small = add(client, doc("minimal")).json()
-    size = len(data.encode_programme(doc()).encode())
-    monkeypatch.setattr(data, "MAX_PROGRAMME_BYTES", size - 1)
+    size = len(programme_library.encode_programme(doc()).encode())
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMME_BYTES", size - 1)
     r = add(client, doc())
     assert (r.status_code, r.json()) == (413, {"error": "too-large"})
     url = f"/api/programmes/{small['id']}"
@@ -535,7 +535,7 @@ def test_a_document_over_the_size_cap_is_refused(
     assert r.json() == {
         "errors": [{"path": "", "message": f"the programme is over {size - 1:,} bytes as stored."}]
     }
-    monkeypatch.setattr(data, "MAX_PROGRAMME_BYTES", size)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMME_BYTES", size)
     assert add(client, doc()).status_code == 201
 
 
@@ -546,8 +546,8 @@ def test_programmes_count_towards_the_accounts_quota(client: TestClient, config:
     created = add(client, doc()).json()
     conn = connect(config.db_path)
     try:
-        size = len(data.encode_programme(doc()).encode())
-        assert data.usage(conn, 1) == size
+        size = len(programme_library.encode_programme(doc()).encode())
+        assert store.usage(conn, 1) == size
     finally:
         conn.close()
     # The same database and session, served under a quota the account already fills.

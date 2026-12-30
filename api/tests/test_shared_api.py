@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import auth, data
+from tracker_api import auth, programme_library, store
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
@@ -206,7 +206,7 @@ def test_publish_previews_then_confirms(admin: TestClient, config: Config, clock
     assert row == {
         "id": out["shared"]["id"],
         "name": document["name"],
-        "doc_json": data.encode_programme(document),
+        "doc_json": programme_library.encode_programme(document),
         "rev": 1,
         "published_by": user_ids(config)[ADMIN],
         "source_id": programme_id,
@@ -437,7 +437,7 @@ def test_copy_counts_against_the_library_cap(
     admin: TestClient, user: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _, shared_id = shared_programme(admin)
-    monkeypatch.setattr(data, "MAX_PROGRAMMES", 1)
+    monkeypatch.setattr(programme_library, "MAX_PROGRAMMES", 1)
     add(user, doc("minimal"))
     r = user.post(f"/api/shared-programmes/{shared_id}/copy", json={})
     assert (r.status_code, r.json()) == (409, {"error": "too-many"})
@@ -463,7 +463,7 @@ def test_the_shared_library_counts_against_nobodys_quota(admin: TestClient, conf
     delete(admin, f"/api/programmes/{programme_id}")
     conn = db(config)
     try:
-        assert data.usage(conn, user_ids(config)[ADMIN]) == 0
+        assert store.usage(conn, user_ids(config)[ADMIN]) == 0
     finally:
         conn.close()
 

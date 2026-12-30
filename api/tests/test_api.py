@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from httpx2 import ASGITransport, AsyncClient
 
 from tracker_api import app as app_module
-from tracker_api import auth, data, oauth_api
+from tracker_api import ask_history, auth, oauth_api, programme_library, store, week_store
 from tracker_api.app import (
     LARGE_BODY,
     MAX_BODY,
@@ -252,7 +252,7 @@ def test_large_bodies_are_handled_one_at_a_time(
         running -= 1
         return []
 
-    monkeypatch.setattr(data, "programme_problems", check)
+    monkeypatch.setattr(programme_library, "programme_problems", check)
 
     async def send(size: str, count: int) -> list[int]:
         pad = "x" * (LARGE_BODY if size == "large" else 0)
@@ -580,8 +580,8 @@ def test_the_generic_plan_write_refuses_a_programme_tracker(
     conn = connect(config.db_path)
     try:
         uid = conn.execute("SELECT id FROM users").fetchone()[0]
-        with pytest.raises(data.ProgrammeTracker):
-            data.put_plan(conn, uid, tracker, WEEK, items, 1, quota=QUOTA)
+        with pytest.raises(store.ProgrammeTracker):
+            week_store.put_plan(conn, uid, tracker, WEEK, items, 1, quota=QUOTA)
     finally:
         conn.close()
     # Its items' notes are not plans: they stay the person's to write.
@@ -950,7 +950,7 @@ def ticks_row(config: Config, item_id: str, uid: int = 1) -> tuple[int, int, int
 def usage(config: Config, uid: int = 1) -> int:
     conn = connect(config.db_path)
     try:
-        return data.usage(conn, uid)
+        return store.usage(conn, uid)
     finally:
         conn.close()
 
@@ -2937,9 +2937,9 @@ def test_rest_on_a_programme_tracker_follows_the_marks_lock(
         uid = conn.execute("SELECT id FROM users").fetchone()[0]
         # A caller that doesn't say what today is can't get past the lock; an ordinary tracker
         # needs no today.
-        with pytest.raises(data.LockedDay):
-            data.set_rest(conn, uid, tracker, WEEK, 6, False, quota=QUOTA)
-        assert data.set_rest(conn, uid, "exercise", WEEK, 0, True, quota=QUOTA) == 1
+        with pytest.raises(store.LockedDay):
+            week_store.set_rest(conn, uid, tracker, WEEK, 6, False, quota=QUOTA)
+        assert week_store.set_rest(conn, uid, "exercise", WEEK, 0, True, quota=QUOTA) == 1
     finally:
         conn.close()
 
@@ -2949,7 +2949,7 @@ def test_rest_past_the_quota_is_refused(client: TestClient, config: Config) -> N
     but still changes and clears the rows it has."""
     sign_up(client, config)
     client.put(f"/api/plans/exercise/{WEEK}", json={"items": [PUSHUPS], "rev": 0})
-    room = usage(config) + data.REST_BYTES  # room for exactly one rest row
+    room = usage(config) + store.REST_BYTES  # room for exactly one rest row
     with other_client(replace(config, user_quota_bytes=room)) as c:
         c.post("/api/auth/login", json={"username": "alice@example.com", "password": PASSWORD})
         assert rest(c, "exercise", WEEK, 0).status_code == 200
@@ -2961,7 +2961,7 @@ def test_rest_past_the_quota_is_refused(client: TestClient, config: Config) -> N
         assert rest(c, "exercise", WEEK, 5).status_code == 200
         assert rest(c, "exercise", WEEK, 0, False).status_code == 200
         assert rest(c, "exercise", WEEK, 5, False).status_code == 200
-        assert usage(config) == room - data.REST_BYTES
+        assert usage(config) == room - store.REST_BYTES
     assert rest_rows(config) == []
 
 
@@ -3011,7 +3011,7 @@ def test_an_import_of_rest_days_over_the_quota_adds_nothing(
         "trackers": [],
         "sections": {"exercise": {"plans": {}, "log": {}, "rest": dict.fromkeys(mondays, 1)}},
     }
-    with other_client(replace(config, user_quota_bytes=data.REST_BYTES)) as c:
+    with other_client(replace(config, user_quota_bytes=store.REST_BYTES)) as c:
         c.post("/api/auth/login", json={"username": "alice@example.com", "password": PASSWORD})
         r = post_import(c, file)
         assert (r.status_code, r.json()) == (413, {"error": "quota"})
@@ -3076,7 +3076,9 @@ def test_ticks_on_different_days_from_many_connections_all_land(
     def tick(day: int) -> None:
         barrier.wait()
         for _ in range(20):
-            data.set_tick(conns[day], uid, "exercise", WEEK, "pu", day, marks[day], quota=QUOTA)
+            week_store.set_tick(
+                conns[day], uid, "exercise", WEEK, "pu", day, marks[day], quota=QUOTA
+            )
 
     threads = [threading.Thread(target=tick, args=(d,)) for d in range(7)]
     for t in threads:
@@ -3147,9 +3149,13 @@ def add_conversation(config: Config, uid: int, conversation: dict[str, Any]) -> 
     conn = connect(config.db_path)
     try:
         cid = conversation["id"]
-        data.create_conversation(conn, uid, cid, conversation["title"], conversation["createdAt"])
+        ask_history.create_conversation(
+            conn, uid, cid, conversation["title"], conversation["createdAt"]
+        )
         for turn in conversation["turns"]:
-            saved = data.save_turn(conn, uid, cid, turn, conversation["updatedAt"], quota=QUOTA)
+            saved = ask_history.save_turn(
+                conn, uid, cid, turn, conversation["updatedAt"], quota=QUOTA
+            )
             assert saved == "saved"
     finally:
         conn.close()

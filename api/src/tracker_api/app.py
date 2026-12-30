@@ -23,7 +23,24 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.types import Message as AsgiMessage
 
-from . import ask, auth, data, oauth, oauth_api, outbox, seed, work
+from . import (
+    ask,
+    ask_history,
+    auth,
+    data,
+    oauth,
+    oauth_api,
+    outbox,
+    programme_library,
+    run_changes,
+    run_store,
+    seed,
+    store,
+    tracker_store,
+    transfer,
+    week_store,
+    work,
+)
 from .backup import BackupThread, migrate_with_copy
 from .config import Config
 from .db import connect, transaction
@@ -421,12 +438,12 @@ def create_app(
         wait = e.retry_after
         return error_response(status, code, {"Retry-After": str(wait)}, retryAfter=wait)
 
-    @app.exception_handler(data.QuotaExceeded)
-    async def on_quota(_: Request, __: data.QuotaExceeded) -> JSONResponse:
+    @app.exception_handler(store.QuotaExceeded)
+    async def on_quota(_: Request, __: store.QuotaExceeded) -> JSONResponse:
         return error_response(413, "quota")
 
-    @app.exception_handler(data.DetailsTooLarge)
-    async def on_details_too_large(_: Request, __: data.DetailsTooLarge) -> JSONResponse:
+    @app.exception_handler(store.DetailsTooLarge)
+    async def on_details_too_large(_: Request, __: store.DetailsTooLarge) -> JSONResponse:
         return error_response(413, "too-large")
 
     @app.exception_handler(ProgrammeInvalid)
@@ -439,44 +456,48 @@ def create_app(
         and its JSON path."""
         return error_response(400, "invalid", errors=problems_json(e.problems))
 
-    @app.exception_handler(data.ProgrammeTooLarge)
-    async def on_programme_too_large(_: Request, __: data.ProgrammeTooLarge) -> JSONResponse:
+    @app.exception_handler(programme_library.ProgrammeTooLarge)
+    async def on_programme_too_large(
+        _: Request, __: programme_library.ProgrammeTooLarge
+    ) -> JSONResponse:
         return error_response(413, "too-large")
 
-    @app.exception_handler(data.TooManyProgrammes)
-    async def on_too_many_programmes(_: Request, __: data.TooManyProgrammes) -> JSONResponse:
+    @app.exception_handler(programme_library.TooManyProgrammes)
+    async def on_too_many_programmes(
+        _: Request, __: programme_library.TooManyProgrammes
+    ) -> JSONResponse:
         return error_response(409, "too-many")
 
-    @app.exception_handler(data.ProgrammeTracker)
-    async def on_programme_tracker(_: Request, __: data.ProgrammeTracker) -> JSONResponse:
+    @app.exception_handler(store.ProgrammeTracker)
+    async def on_programme_tracker(_: Request, __: store.ProgrammeTracker) -> JSONResponse:
         """A generic plan write to a programme tracker, whose plans only its run writes."""
         return error_response(409, "programme-tracker")
 
-    @app.exception_handler(data.LockedDay)
-    async def on_locked_day(_: Request, e: data.LockedDay) -> JSONResponse:
+    @app.exception_handler(store.LockedDay)
+    async def on_locked_day(_: Request, e: store.LockedDay) -> JSONResponse:
         """A mark on a programme tracker's day before yesterday: `date` names it."""
         return error_response(409, "locked-day", date=e.day.isoformat())
 
-    @app.exception_handler(data.RunUnreadable)
-    async def on_run_unreadable(_: Request, e: data.RunUnreadable) -> JSONResponse:
+    @app.exception_handler(store.RunUnreadable)
+    async def on_run_unreadable(_: Request, e: store.RunUnreadable) -> JSONResponse:
         """A stored run that fails to load or replay: the server's fault, logged with its cause,
         and kept apart from the 400s a request's own problems get."""
         log.error("run %s can't be read", e.tracker_id, exc_info=e)
         return error_response(500, "run-unreadable")
 
-    @app.exception_handler(data.RunEnded)
-    async def on_run_ended(_: Request, __: data.RunEnded) -> JSONResponse:
+    @app.exception_handler(store.RunEnded)
+    async def on_run_ended(_: Request, __: store.RunEnded) -> JSONResponse:
         return error_response(409, "ended")
 
-    @app.exception_handler(data.CantReopen)
-    async def on_cant_reopen(_: Request, e: data.CantReopen) -> JSONResponse:
+    @app.exception_handler(store.CantReopen)
+    async def on_cant_reopen(_: Request, e: store.CantReopen) -> JSONResponse:
         """A re-open of a run End programme didn't stop part way: `finished` False for one not
         ended, True for one that ran to its end, was ended before it started or was restarted
         (`restarted`, K167)."""
         return error_response(409, "cant-reopen", finished=e.finished, restarted=e.restarted)
 
-    @app.exception_handler(data.TooManyTrackers)
-    async def on_too_many_trackers(_: Request, __: data.TooManyTrackers) -> JSONResponse:
+    @app.exception_handler(store.TooManyTrackers)
+    async def on_too_many_trackers(_: Request, __: store.TooManyTrackers) -> JSONResponse:
         return error_response(409, "too-many")
 
     @app.exception_handler(RequestValidationError)
@@ -493,9 +514,9 @@ def create_app(
             e.status_code, {404: "not-found", 405: "method"}.get(e.status_code, "error")
         )
 
-    def now() -> data.When:
+    def now() -> store.When:
         """Now and the server's time zone: today, the lock and sealing follow them."""
-        return data.When(config.clock(), config.timezone)
+        return store.When(config.clock(), config.timezone)
 
     def get_conn() -> Iterator[sqlite3.Connection]:
         conn = connect(config.db_path)
@@ -852,7 +873,7 @@ def create_app(
 
     @app.get("/api/trackers")
     def trackers(user: User, conn: Conn) -> dict[str, list[Tracker]]:
-        return {"trackers": data.load_trackers(conn, user.id)}
+        return {"trackers": tracker_store.load_trackers(conn, user.id)}
 
     @app.post("/api/trackers", status_code=201)
     def create_tracker(body: Body, user: User, response: Response, conn: Conn) -> Tracker:
@@ -863,15 +884,17 @@ def create_app(
         week = week_monday(body.get("week"), config.today())
         given = body.get("id")
         if given is None:
-            taken = {t["id"] for t in data.load_trackers(conn, user.id)}
+            taken = {t["id"] for t in tracker_store.load_trackers(conn, user.id)}
             tracker_id = new_id(taken)
         else:
             tracker_id = check_tracker_id(given)
         try:
-            tracker, added = data.create_tracker(conn, user.id, tracker_id, name, kind, week)
-        except data.TrackerExists:
+            tracker, added = tracker_store.create_tracker(
+                conn, user.id, tracker_id, name, kind, week
+            )
+        except store.TrackerExists:
             raise ApiError(409, "exists") from None
-        except data.TooManyTrackers:
+        except store.TooManyTrackers:
             raise ApiError(409, "too-many") from None
         if not added:
             response.status_code = 200
@@ -879,14 +902,14 @@ def create_app(
 
     @app.patch("/api/trackers/{tracker_id}")
     def patch_tracker(tracker_id: str, body: Body, user: User, conn: Conn) -> Tracker:
-        stored = data.load_tracker(conn, user.id, tracker_id)
+        stored = tracker_store.load_tracker(conn, user.id, tracker_id)
         if stored is None:
             raise ApiError(404, "not-found")
         changes, rev = check_tracker_patch(body, stored["kind"])
-        result = data.patch_tracker(conn, user.id, tracker_id, changes, rev)
+        result = tracker_store.patch_tracker(conn, user.id, tracker_id, changes, rev)
         if result is None:
             raise ApiError(404, "not-found")
-        if isinstance(result, data.TrackerConflict):
+        if isinstance(result, tracker_store.TrackerConflict):
             raise ApiError(409, "conflict", tracker=result.tracker, rev=result.tracker["rev"])
         return result.tracker
 
@@ -912,7 +935,7 @@ def create_app(
         """A plain tracker's work, `{total, activities}`, over its last `weeks` weeks up to this
         one (work-charts spec §7, K289). `weeks` outside 1 to 156 is 400 `invalid`; a programme
         tracker is 409 `programme-tracker`, its work being its run's."""
-        found = data.tracker_work(conn, user.id, tracker_id, weeks, now())
+        found = run_store.tracker_work(conn, user.id, tracker_id, weeks, now())
         if found is None:
             raise ApiError(404, "not-found")
         # Text once made: a large account's takes far more to make (K465).
@@ -924,7 +947,7 @@ def create_app(
         """A week's plan, `{items, rev, days?}`: `days`, the week's day values, left out keeps the
         saved ones (docs/api.md §3, Day values). A 409 carries the server's `days` too."""
         items, rev, days = check_plan_body(body)
-        result = data.put_plan(
+        result = week_store.put_plan(
             conn,
             user.id,
             section,
@@ -934,7 +957,7 @@ def create_app(
             quota=config.user_quota_bytes,
             raw_days=days,
         )
-        if isinstance(result, data.PlanConflict):
+        if isinstance(result, week_store.PlanConflict):
             raise ApiError(409, "conflict", items=result.items, rev=result.rev, days=result.days)
         return {"rev": result.rev}
 
@@ -947,12 +970,13 @@ def create_app(
         conn: sqlite3.Connection,
     ) -> dict[str, Any]:
         """Write one week's row. With `pin`, the server also writes the edit's pins from its own
-        rows (`data.put_details`), and the reply lists them under `pins`, `{}` for none; without
-        it, the reply is `{rev}` alone, as before (JOH-9). The pins go by `current`, the week the
-        edit was made in as the device showed it, or the server's week when it is absent (K195)."""
+        rows (`week_store.put_details`), and the reply lists them under `pins`, `{}` for none;
+        without it, the reply is `{rev}` alone, as before (JOH-9). The pins go by `current`, the
+        week the edit was made in as the device showed it, or the server's week when it is absent
+        (K195)."""
         details, rev, pin, current = check_details_body(body)
         item_id = check_details_id(item_id)
-        result = data.put_details(
+        result = week_store.put_details(
             conn,
             user_id,
             section,
@@ -964,7 +988,7 @@ def create_app(
             pin=pin,
             current_week=current or config.this_week(),
         )
-        if isinstance(result, data.DetailsConflict):
+        if isinstance(result, week_store.DetailsConflict):
             raise ApiError(409, "conflict", details=result.details, rev=result.rev)
         if not pin:
             return {"rev": result.rev}
@@ -997,7 +1021,7 @@ def create_app(
     ) -> dict[str, list[Any]]:
         """`{mark, done, sets?}` → the week's seven marks and seven counted sets (K198)."""
         mark = tick_mark(body)
-        tick = data.set_tick(
+        tick = week_store.set_tick(
             conn,
             user.id,
             section,
@@ -1021,7 +1045,7 @@ def create_app(
         the route; a programme tracker's locked day is 409 `locked-day`, as for ticks (K220)."""
         rest = check_rest_body(body)
         week, day = monday_key(week), check_day(day)
-        data.set_rest(
+        week_store.set_rest(
             conn, user.id, section, week, day, rest, quota=config.user_quota_bytes, when=now()
         )
         return {}
@@ -1038,8 +1062,8 @@ def create_app(
 
     @app.get("/api/export")
     def export(user: User, conn: Conn, response: Response, _: SumTurn) -> dict[str, Any]:
-        data.seal_runs(conn, user.id, now())
-        file = data.export_file(conn, user.id, config.clock())
+        run_store.seal_runs(conn, user.id, now())
+        file = transfer.export_file(conn, user.id, config.clock())
         day = file["exportedAt"][:10]
         response.headers["Content-Disposition"] = f'attachment; filename="tracker-{day}.json"'
         return file
@@ -1057,7 +1081,9 @@ def create_app(
             parsed = parse_export(text, week=config.this_week())
         except ExportError as e:
             raise ApiError(400, e.code) from None
-        result = data.import_data(conn, user.id, parsed, quota=config.user_quota_bytes, when=now())
+        result = transfer.import_data(
+            conn, user.id, parsed, quota=config.user_quota_bytes, when=now()
+        )
         return dict(result)
 
     # --- the programme library (docs/specs/2026-11-17-programmes.md §3.4, §11.2) ----------------
@@ -1075,19 +1101,19 @@ def create_app(
         """The library, the programme changed last first, without the documents. For an admin,
         each summary carries `shared`: the shared programme it was published as, `{id,
         updatedAt}`, or null. Nobody else's summaries carry the field."""
-        summaries = data.list_programmes(conn, user.id)
+        summaries = programme_library.list_programmes(conn, user.id)
         if not user.admin:
             return {"programmes": summaries}
-        refs = data.shared_refs(conn, user.id)
+        refs = programme_library.shared_refs(conn, user.id)
         return {"programmes": [{**s, "shared": refs.get(s["id"])} for s in summaries]}
 
     @app.post("/api/programmes", status_code=201)
-    def add_programme(body: Body, user: User, conn: Conn) -> data.ProgrammeRecord:
+    def add_programme(body: Body, user: User, conn: Conn) -> programme_library.ProgrammeRecord:
         """`{doc}` → the stored programme with a new id, at rev 1. A document with problems gets
         400 `invalid` with every one in `errors` and is not stored; one over the size cap 413
         `too-large`; past the library's cap 409 `too-many`; past the account's quota 413
         `quota`."""
-        return data.add_programme(
+        return programme_library.add_programme(
             conn,
             user.id,
             body.get("doc"),
@@ -1100,7 +1126,7 @@ def create_app(
     def validate_programme(body: Body, user: User) -> dict[str, list[dict[str, str]]]:
         """`{doc}` → `{errors}`, every problem an add would refuse it for ([] for none). Stores
         nothing."""
-        return {"errors": problems_json(data.programme_problems(body.get("doc")))}
+        return {"errors": problems_json(programme_library.programme_problems(body.get("doc")))}
 
     @app.post("/api/programmes/draft")
     def draft_programme(body: Body, user: User, _: SumTurn) -> dict[str, Any]:
@@ -1108,12 +1134,12 @@ def create_app(
         at the document's own values, as the shared preview's `plan`. A cell over a week limit
         carries `limits`; any other problem makes `plan` null. Stores nothing (builder spec S1,
         S2)."""
-        errors, plan = data.draft_programme(body.get("doc"), when=now())
+        errors, plan = run_changes.draft_programme(body.get("doc"), when=now())
         return {"errors": problems_json(errors), "plan": plan}
 
     @app.get("/api/programmes/{programme_id}")
-    def programme(programme_id: str, user: User, conn: Conn) -> data.ProgrammeRecord:
-        found = data.load_programme(conn, user.id, programme_id)
+    def programme(programme_id: str, user: User, conn: Conn) -> programme_library.ProgrammeRecord:
+        found = programme_library.load_programme(conn, user.id, programme_id)
         if found is None:
             raise ApiError(404, "not-found")
         return found
@@ -1121,14 +1147,14 @@ def create_app(
     @app.put("/api/programmes/{programme_id}")
     def replace_programme(
         programme_id: str, body: Body, user: User, conn: Conn
-    ) -> data.ProgrammeRecord:
+    ) -> programme_library.ProgrammeRecord:
         """`{doc, rev}` → the programme at its next rev. The document's problems come before
         the revision: a stale `rev` gets 409 `{"error": "conflict", "programme": p, "rev": n}`
         with the server's copy, unless that copy already holds the document sent."""
         rev = body.get("rev")
         if type(rev) is not int or rev < 0:
             raise ApiError(400, "invalid")
-        result = data.replace_programme(
+        result = programme_library.replace_programme(
             conn,
             user.id,
             programme_id,
@@ -1139,14 +1165,14 @@ def create_app(
         )
         if result is None:
             raise ApiError(404, "not-found")
-        if isinstance(result, data.ProgrammeConflict):
+        if isinstance(result, programme_library.ProgrammeConflict):
             raise ApiError(409, "conflict", programme=result.programme, rev=result.programme["rev"])
         return result.programme
 
     @app.delete("/api/programmes/{programme_id}", status_code=204)
     def delete_programme(programme_id: str, user: User, conn: Conn) -> None:
         """Runs started from it keep their own copy."""
-        if not data.delete_programme(conn, user.id, programme_id):
+        if not programme_library.delete_programme(conn, user.id, programme_id):
             raise ApiError(404, "not-found")
 
     # --- programme runs (docs/specs/2026-11-17-programmes.md §4 to §8, §11.2) --------------------
@@ -1163,7 +1189,7 @@ def create_app(
     ) -> dict[str, Any]:
         """`{params?, start?}` → what starting it would write, writing nothing: `{start, end,
         weeks, params, endsShort, grid}`. Problems as a start's."""
-        found = data.preview_programme(
+        found = run_changes.preview_programme(
             conn,
             user.id,
             programme_id,
@@ -1183,7 +1209,7 @@ def create_app(
         kind, its run and every week written. The start is today or later (today without it),
         the name the programme's without one. Problems get 400 `invalid` with every one in
         `errors`; past the tracker cap 409 `too-many`; past the quota 413 `quota`."""
-        started = data.start_programme(
+        started = run_changes.start_programme(
             conn,
             user.id,
             programme_id,
@@ -1202,7 +1228,7 @@ def create_app(
     def read_run(tracker_id: str, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """The run: its state, clocks, log, what ends short, and the grid. 404 for a tracker
         that isn't a programme tracker of the account."""
-        found = data.read_run(conn, user.id, tracker_id, now())
+        found = run_store.read_run(conn, user.id, tracker_id, now())
         if found is None:
             raise ApiError(404, "not-found")
         return found
@@ -1219,7 +1245,7 @@ def create_app(
         problems 400 `invalid` with `errors`, the change's own at `change.…`."""
         confirm = not preview_flag(body)
         try:
-            result = data.change_run(
+            result = run_changes.change_run(
                 conn,
                 user.id,
                 tracker_id,
@@ -1231,7 +1257,7 @@ def create_app(
                 when=now(),
                 quota=config.user_quota_bytes,
             )
-        except data.StaleRun as e:
+        except store.StaleRun as e:
             raise ApiError(409, "conflict", rev=e.preview["rev"], preview=e.preview) from None
         if result is None:
             raise ApiError(404, "not-found")
@@ -1241,7 +1267,7 @@ def create_app(
     def end_run(tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """End programme: `{from?, reason?}` → `{tracker, run}`. From today (the default) or a
         later day; the run's history stays. A second end gets 409 `ended`."""
-        ended = data.end_run(
+        ended = run_changes.end_run(
             conn, user.id, tracker_id, body.get("from"), reason=body.get("reason"), when=now()
         )
         if ended is None:
@@ -1263,13 +1289,13 @@ def create_app(
         start, name, when = body.get("start"), body.get("name"), now()
         try:
             if not confirm:
-                preview = data.preview_restart(
+                preview = run_changes.preview_restart(
                     conn, user.id, tracker_id, start=start, name=name, when=when
                 )
                 if preview is None:
                     raise ApiError(404, "not-found")
                 return preview
-            out = data.restart_run(
+            out = run_changes.restart_run(
                 conn,
                 user.id,
                 tracker_id,
@@ -1280,7 +1306,7 @@ def create_app(
                 quota=config.user_quota_bytes,
                 make_id=new_id,
             )
-        except data.StaleRun as e:
+        except store.StaleRun as e:
             raise ApiError(409, "conflict", rev=e.preview["rev"], preview=e.preview) from None
         if out is None:
             raise ApiError(404, "not-found")
@@ -1300,13 +1326,13 @@ def create_app(
         on, reason, when = body.get("from"), body.get("reason"), now()
         try:
             if not confirm:
-                preview = data.preview_reopen(
+                preview = run_changes.preview_reopen(
                     conn, user.id, tracker_id, on, reason=reason, when=when
                 )
                 if preview is None:
                     raise ApiError(404, "not-found")
                 return preview
-            out = data.reopen_run(
+            out = run_changes.reopen_run(
                 conn,
                 user.id,
                 tracker_id,
@@ -1316,7 +1342,7 @@ def create_app(
                 when=when,
                 quota=config.user_quota_bytes,
             )
-        except data.StaleRun as e:
+        except store.StaleRun as e:
             raise ApiError(409, "conflict", rev=e.preview["rev"], preview=e.preview) from None
         if out is None:
             raise ApiError(404, "not-found")
@@ -1331,13 +1357,17 @@ def create_app(
             raise ApiError(403, "not-admin")
 
     @app.get("/api/shared-programmes")
-    def shared_programmes(user: User, conn: Conn) -> dict[str, list[data.SharedSummary]]:
+    def shared_programmes(
+        user: User, conn: Conn
+    ) -> dict[str, list[programme_library.SharedSummary]]:
         """`{programmes}`, the newest publish first, without the documents. No owner (S2)."""
-        return {"programmes": data.list_shared(conn)}
+        return {"programmes": programme_library.list_shared(conn)}
 
     @app.get("/api/shared-programmes/{shared_id}")
-    def shared_programme(shared_id: str, user: User, conn: Conn) -> dict[str, data.SharedRecord]:
-        found = data.load_shared(conn, shared_id)
+    def shared_programme(
+        shared_id: str, user: User, conn: Conn
+    ) -> dict[str, programme_library.SharedRecord]:
+        found = programme_library.load_shared(conn, shared_id)
         if found is None:
             raise ApiError(404, "not-found")
         return {"programme": found}
@@ -1346,16 +1376,16 @@ def create_app(
     def shared_preview(shared_id: str, user: User, conn: Conn, _: SumTurn) -> dict[str, Any]:
         """`{programme, plan}`: the shared programme with its document, and its plan as a
         start's preview at its own values from today (K173). Writes nothing; no owner (S2)."""
-        found = data.preview_shared(conn, shared_id, when=now())
+        found = run_changes.preview_shared(conn, shared_id, when=now())
         if found is None:
             raise ApiError(404, "not-found")
         return found
 
     @app.post("/api/shared-programmes/{shared_id}/copy", status_code=201)
-    def copy_shared(shared_id: str, user: User, conn: Conn) -> data.ProgrammeRecord:
+    def copy_shared(shared_id: str, user: User, conn: Conn) -> programme_library.ProgrammeRecord:
         """201 with the new library programme, as `POST /api/programmes` answers: past the
         library's cap 409 `too-many`, past the account's quota 413 `quota`."""
-        copied = data.copy_shared(
+        copied = programme_library.copy_shared(
             conn,
             user.id,
             shared_id,
@@ -1376,7 +1406,7 @@ def create_app(
         need_admin(user)
         confirm = not preview_flag(body)
         try:
-            out = data.publish_programme(
+            out = programme_library.publish_programme(
                 conn,
                 user.id,
                 programme_id,
@@ -1385,7 +1415,7 @@ def create_app(
                 now=config.clock(),
                 make_id=new_id,
             )
-        except data.StalePublish as e:
+        except programme_library.StalePublish as e:
             raise ApiError(409, "conflict", rev=e.preview["rev"], preview=e.preview) from None
         if out is None:
             raise ApiError(404, "not-found")
@@ -1395,7 +1425,7 @@ def create_app(
     def unpublish(shared_id: str, user: User, conn: Conn) -> None:
         """Admin only. Copies already made stay."""
         need_admin(user)
-        if not data.unpublish(conn, shared_id):
+        if not programme_library.unpublish(conn, shared_id):
             raise ApiError(404, "not-found")
 
     def need_ask(user: auth.SessionUser) -> AsyncAnthropic:
@@ -1424,7 +1454,7 @@ def create_app(
         # A missing or another account's conversation is refused before the claim: it costs
         # no question.
         cid = question.conversation
-        if cid is not None and not data.has_conversation(conn, user.id, cid):
+        if cid is not None and not ask_history.has_conversation(conn, user.id, cid):
             raise ApiError(404, "not-found")
         start = None
         if cid is None:
@@ -1436,7 +1466,7 @@ def create_app(
             wait = e.retry_after
             raise ApiError(429, "too-many", {"Retry-After": str(wait)}, retryAfter=wait) from None
         asked_at = config.clock()
-        turns = [(t["question"], t["answer"]) for t in data.load_turns(conn, user.id, cid)]
+        turns = [(t["question"], t["answer"]) for t in ask_history.load_turns(conn, user.id, cid)]
         settings = data.load_settings(conn, user.id)
         goals = "" if settings is None else settings["goals"]
         limits = "" if settings is None else settings["limits"]
@@ -1465,23 +1495,23 @@ def create_app(
     def conversations(user: User, conn: Conn) -> dict[str, Any]:
         """Ask's history, newest first. It works with Ask off, so it stays the person's to read
         and to delete."""
-        return {"conversations": data.list_conversations(conn, user.id)}
+        return {"conversations": ask_history.list_conversations(conn, user.id)}
 
     @app.get("/api/ask/conversations/{conversation_id}")
     def conversation(conversation_id: str, user: User, conn: Conn) -> dict[str, Any]:
-        found = data.load_conversation(conn, user.id, conversation_id)
+        found = ask_history.load_conversation(conn, user.id, conversation_id)
         if found is None:
             raise ApiError(404, "not-found")
         return dict(found)
 
     @app.delete("/api/ask/conversations/{conversation_id}", status_code=204)
     def delete_conversation(conversation_id: str, user: User, conn: Conn) -> None:
-        if not data.delete_conversation(conn, user.id, conversation_id):
+        if not ask_history.delete_conversation(conn, user.id, conversation_id):
             raise ApiError(404, "not-found")
 
     @app.delete("/api/ask/conversations", status_code=204)
     def delete_conversations(user: User, conn: Conn) -> None:
-        data.delete_conversations(conn, user.id)
+        ask_history.delete_conversations(conn, user.id)
 
     oauth_api.register(
         app,

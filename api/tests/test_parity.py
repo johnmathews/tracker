@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from tracker_api import data, edits
+from tracker_api import edits, transfer, week_store
 from tracker_api.config import Config
 from tracker_api.edits import counted_mark
 from tracker_api.insights import details_source
@@ -171,16 +171,16 @@ def section_file(section: Any) -> ExportData:
 def stored_section(conn: sqlite3.Connection, uid: int) -> dict[str, Any]:
     """What the account's first tracker holds, as a fixture writes it: an empty `counts`, `rest`
     or `planDays` left out."""
-    plans = data._load_plans(conn, uid, "exercise")
+    plans = week_store.load_plans(conn, uid, "exercise")
     optional = {
-        "counts": data.load_counts(conn, uid, "exercise"),
-        "rest": data.load_rest(conn, uid, "exercise"),
-        "planDays": data.load_plan_days(conn, uid, "exercise", "strength", plans),
+        "counts": week_store.load_counts(conn, uid, "exercise"),
+        "rest": week_store.load_rest(conn, uid, "exercise"),
+        "planDays": week_store.load_plan_days(conn, uid, "exercise", "strength", plans),
     }
     return {
         "plans": plans,
-        "log": data.load_log(conn, uid, "exercise"),
-        "details": data.load_details(conn, uid, "exercise"),
+        "log": week_store.load_log(conn, uid, "exercise"),
+        "details": week_store.load_details(conn, uid, "exercise"),
         **{key: value for key, value in optional.items() if value},
     }
 
@@ -190,9 +190,9 @@ def test_merge(conn: sqlite3.Connection, name: str, case: dict[str, Any]) -> Non
     """The merge a real import runs: the file into an account that holds `existing`."""
     uid = add_user(conn)
     existing = case["existing"]
-    data.import_data(conn, uid, section_file(existing), quota=10**9)
+    transfer.import_data(conn, uid, section_file(existing), quota=10**9)
     assert stored_section(conn, uid) == existing, "the account as the case starts"
-    added = data.import_data(conn, uid, section_file(case["incoming"]), quota=10**9)
+    added = transfer.import_data(conn, uid, section_file(case["incoming"]), quota=10**9)
     assert stored_section(conn, uid) == case["expected"]
     assert {k: added[k] for k in case["summary"]} == case["summary"]  # type: ignore[literal-required]
     assert added.get("rest") == case["summary"].get("rest")
@@ -441,17 +441,17 @@ def test_plan_days_writes(
     and `mark_day` gives each kept count the case's mark."""
     uid = add_user(conn)
     section, week = SECTION_OF[case["kind"]], case["week"]
-    saved = data.put_plan(
+    saved = week_store.put_plan(
         conn, uid, section, week, case["items"], 0, quota=10**9, raw_days=case.get("days", {})
     )
-    assert isinstance(saved, data.PlanSaved)
+    assert isinstance(saved, week_store.PlanSaved)
     monday = date.fromisoformat(week)
     for item_id, want in case["expected"]["items"].items():
         counts = counts_of(case, item_id)
         stored = [0] * 7
         for day, n in enumerate(counts):
             if n:
-                tick = data.set_tick(
+                tick = week_store.set_tick(
                     conn, uid, section, week, item_id, day, "great", quota=10**9, sets=n
                 )
                 stored = list(tick.counts)
@@ -485,5 +485,5 @@ def test_plan_days_import(conn: sqlite3.Connection, name: str, case: dict[str, A
         },
         "settings": None,
     }
-    data.import_data(conn, uid, file, quota=10**9)
-    assert data.load_counts(conn, uid, section).get(week, {}) == kept_of(case)
+    transfer.import_data(conn, uid, file, quota=10**9)
+    assert week_store.load_counts(conn, uid, section).get(week, {}) == kept_of(case)

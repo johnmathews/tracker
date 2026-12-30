@@ -14,7 +14,7 @@ src/stores/diet.ts:
   carried from. The copy is a create at `rev` 0, which P7 makes safe to repeat.
 - **Items are checked strictly** (`validate.strict_kind_item`, plus the ranges the app's forms
   allow), and refused by name rather than clamped or dropped. A refusal changes nothing.
-- **Plan writes go through `data.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
+- **Plan writes go through `week_store.put_plan`'s rules** (`put_plan_locked`). A newer `rev` on the
   server means another device saved the week since it was read: the operation re-reads the week
   and runs again, up to `MAX_TRIES` times in all.
 - **A change to an item counts from a day** (`update_item`, docs/api.md §3.1): today by default
@@ -25,7 +25,7 @@ src/stores/diet.ts:
   an item stay weekly: they send no day values, so the week keeps its own (D4).
 - **A note is the item's notes for this week and the weeks after it**: its details, as its row
   and its page in the app read them. `recommended_days` (K415) are in the same details and follow
-  every rule of a note. Both go to `data.set_details_locked` at today's week
+  every rule of a note. Both go to `week_store.set_details_locked` at today's week
   (`config.this_week()`, the asker's), whatever week the call names, so the weeks after it without
   a row of their own follow it and earlier weeks keep theirs. It runs in the same transaction as
   the plan write, so a refused note leaves the plan as it was. A note alone changes no plan, so it
@@ -55,21 +55,9 @@ from collections.abc import Callable, Container, Mapping
 from datetime import date, timedelta
 from typing import Any, NamedTuple, NotRequired, TypedDict
 
-from . import data
+from . import tracker_store, week_store
 from .config import Config
-from .data import (
-    APP,
-    DetailsTooLarge,
-    LockedDay,
-    PlanSaved,
-    QuotaExceeded,
-    When,
-    has_run,
-    load_own_plan,
-    load_rest,
-    load_settings,
-    load_tracked,
-)
+from .data import load_settings
 from .db import transaction
 from .insights import (
     InsightsError,
@@ -84,6 +72,8 @@ from .insights import (
     week_items,
 )
 from .settings import MAX_DAILY_PICK, MIN_DAILY_PICK
+from .store import APP, DetailsTooLarge, LockedDay, QuotaExceeded, When
+from .tracker_store import has_run
 from .types import CARDIO, FOOD, HABIT, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     ANSWER_MEASURES,
@@ -140,6 +130,7 @@ from .validate import (
     week_goal_of,
 )
 from .values import BLANK, js_trim
+from .week_store import PlanSaved, load_own_plan, load_rest, load_tracked
 
 #: The tools' words for an item's fields, and the key each is stored under: in the week's plan,
 #: but `notes` and `recommendedDays` in the item's details.
@@ -221,7 +212,7 @@ class EditError(ValueError):
 
 
 def account_full(done: str) -> str:
-    """Why a write past the account's quota was refused, and what frees space (`data.usage`):
+    """Why a write past the account's quota was refused, and what frees space (`store.usage`):
     `done` is what it would have done, such as "changed"."""
     return (
         f"the account is full, so nothing was {done}. To free space, delete old Ask conversations "
@@ -371,7 +362,7 @@ def find(conn: sqlite3.Connection, user_id: int, ref: object) -> Tracker:
     """The user's tracker that `ref` names, by its id or its name; EditError naming `tracker`
     when there is none, or more than one by that name."""
     try:
-        return find_tracker(data.load_trackers(conn, user_id), ref)
+        return find_tracker(tracker_store.load_trackers(conn, user_id), ref)
     except InsightsError as e:
         raise EditError(e.field, str(e).removeprefix(f"{e.field}: ")) from None
 
@@ -589,11 +580,11 @@ def _put(
     items: list[Item],
     rev: int,
     days: PlanDays | None = None,
-) -> data.PlanSaved | data.PlanConflict:
+) -> week_store.PlanSaved | week_store.PlanConflict:
     """A plan write, inside the caller's `transaction`. `days` are the week's day values; None
     keeps the saved ones, read again against `items` (D4)."""
     try:
-        return data.put_plan_locked(
+        return week_store.put_plan_locked(
             conn,
             user_id,
             tracker_id,
@@ -658,7 +649,7 @@ type Change = Callable[[list[Item], PlanDays, Tracked], tuple[list[Item], PlanDa
 
 
 class _DetailChanges(TypedDict, total=False):
-    """The details a tool's fields change: `data.set_details_locked`'s arguments."""
+    """The details a tool's fields change: `week_store.set_details_locked`'s arguments."""
 
     notes: str
     recommended_days: list[Weekday]
@@ -728,7 +719,7 @@ def _edit_plan(
                 else:
                     copied_from = None
                 if detail_changes:
-                    details_after[item["id"]] = data.set_details_locked(
+                    details_after[item["id"]] = week_store.set_details_locked(
                         conn,
                         user_id,
                         tracker_id,
@@ -1040,7 +1031,7 @@ def mark_day(
     index = _find(items, item_id, week)
     # The item as it stands that day: Monday's sets for a change from Wednesday (D6).
     on_day = day_items(
-        items, data.load_week_days(conn, user_id, tracker_id, found["kind"], week), weekday
+        items, week_store.load_week_days(conn, user_id, tracker_id, found["kind"], week), weekday
     )[index]
     if found["kind"] in MEASURED_KINDS and sets is None and recovery is None:
         _answer_mark(on_day, mark)
@@ -1056,7 +1047,7 @@ def mark_day(
     before = tracked["log"].get(week, {}).get(item_id, [None] * 7)[weekday]
     when = When(config.clock(), config.timezone)
     try:
-        days, counts = data.set_tick(
+        days, counts = week_store.set_tick(
             conn,
             user_id,
             tracker_id,
@@ -1124,7 +1115,7 @@ def set_rest_day(
     weekday = day.weekday()
     before = rest_in(load_rest(conn, user_id, found["id"]).get(week, 0))[weekday]
     try:
-        days = data.set_rest(
+        days = week_store.set_rest(
             conn,
             user_id,
             found["id"],
@@ -1267,12 +1258,13 @@ def _daily(name: str, value: object) -> int:
 
 def _patch_target(conn: sqlite3.Connection, user_id: int, tracker: Tracker, target: int) -> Tracker:
     """Set one tracker's daily target at its stored rev, replaying it on a conflict. The
-    `exercise` and `diet` trackers' targets go to the settings too (`data.patch_tracker`)."""
+    `exercise` and `diet` trackers' targets go to the settings too
+    (`tracker_store.patch_tracker`)."""
     for _ in range(MAX_TRIES):
-        result = data.patch_tracker(
+        result = tracker_store.patch_tracker(
             conn, user_id, tracker["id"], {"dailyTarget": target}, tracker["rev"]
         )
-        if isinstance(result, data.TrackerSaved):
+        if isinstance(result, tracker_store.TrackerSaved):
             return result.tracker
         if result is None:  # pragma: no cover (trackers are never removed, only ended)
             break
@@ -1311,7 +1303,7 @@ def set_daily_targets(
         raise EditError(
             "daily_target", "give a tracker and its daily_target, or exercises_a_day or foods_a_day"
         )
-    trackers = data.load_trackers(conn, user_id)
+    trackers = tracker_store.load_trackers(conn, user_id)
     checked: list[tuple[Tracker, int]] = []
     for ref, name, value in given:
         try:

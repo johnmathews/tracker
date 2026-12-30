@@ -495,7 +495,7 @@ def test_marks_migration_reads_existing_ticks_as_great(
 ) -> None:
     """A database at schema 1 keeps its ticks through step 2, and every one of them is `great`."""
     from tracker_api import db
-    from tracker_api.data import load_tracked
+    from tracker_api.week_store import load_tracked
 
     c = connect(tmp_path / "f.db")
     monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[:1])
@@ -1278,7 +1278,8 @@ def test_programmes_migration_keeps_every_row_of_a_dirty_database(
     """Step 18 only adds the five programme tables, empty: every row and every table, index and
     trigger already there stays as it was, and the state still reads."""
     from tracker_api import db
-    from tracker_api.data import load_trackers, usage
+    from tracker_api.store import usage
+    from tracker_api.tracker_store import load_trackers
 
     c = before_programmes(tmp_path / "f.db", monkeypatch)
     before = all_rows(c)
@@ -1821,7 +1822,8 @@ def test_week_details_migration_shows_each_note_in_every_week(
     revision of the current week's own row, 0 without one."""
     from datetime import UTC, datetime
 
-    from tracker_api.data import When, state
+    from tracker_api.data import state
+    from tracker_api.store import When
 
     c = before_week_details(tmp_path / "f.db", monkeypatch)
     migrate(c)
@@ -1890,7 +1892,7 @@ def test_counts_migration_reads_every_row_as_uncounted(
     every stored event. Every other column, row, table and index stays, and the readers see the
     same marks with no counts."""
     from tracker_api import db
-    from tracker_api.data import load_counts, load_log
+    from tracker_api.week_store import load_counts, load_log
 
     c = connect(tmp_path / "f.db")
     monkeypatch.setattr(db, "MIGRATIONS", db.MIGRATIONS[: _step_of(COUNTS_STEP)])
@@ -2077,7 +2079,8 @@ def test_rest_days_migration_keeps_every_row_of_a_production_shaped_database(
     """Step 25 (K218) adds the empty `rest_days` table and two settings columns. Every row of every
     other table stays as it was, the saved settings read Band and Green, and a second run of the
     migration changes nothing."""
-    from tracker_api.data import load_log, load_rest, load_settings, load_tracked
+    from tracker_api.data import load_settings
+    from tracker_api.week_store import load_log, load_rest, load_tracked
 
     c = before_rest_days(tmp_path / "f.db", monkeypatch)
     names = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
@@ -2257,7 +2260,7 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     """Step 27 adds `plans.days_json`, nullable. A production-shaped database at schema 26 keeps
     every row of every table, each stored plan reads with no day values (NULL), so the same all
     week as before, and a second run changes nothing."""
-    from tracker_api.data import load_plan_days, load_tracked
+    from tracker_api.week_store import load_plan_days, load_tracked
 
     c = before_rest_days(tmp_path / "f.db", monkeypatch)
     migrate_through(c, WEEK_VIEW_STEP, monkeypatch)
@@ -2724,7 +2727,7 @@ def test_tracker_colour_migration_keeps_every_tracker_and_gives_none_a_colour(
     """Step 37 adds `trackers.colour` (K434), nullable and with no CHECK. A database at schema 36
     keeps every row of every table, each tracker reads with no `colour`, each colour reads back once
     set, a second run changes nothing, and one this version doesn't know reads as none."""
-    from tracker_api.data import load_tracker, load_trackers
+    from tracker_api.tracker_store import load_tracker, load_trackers
     from tracker_api.validate import TRACKER_COLOURS
 
     c = before_header_labs(tmp_path / "f.db", monkeypatch)

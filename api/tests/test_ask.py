@@ -25,7 +25,17 @@ import pytest
 from anthropic import AsyncAnthropic, DefaultAsyncHttpxClient
 from fastapi.testclient import TestClient
 
-from tracker_api import ask, auth, data, insights, seed
+from tracker_api import (
+    ask,
+    ask_history,
+    auth,
+    insights,
+    run_store,
+    seed,
+    store,
+    tracker_store,
+    week_store,
+)
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect, migrate
@@ -1709,7 +1719,7 @@ def test_eight_weeks_of_the_demo_account_fit_under_the_cap(
         assert failed is False, content
         return content
 
-    trackers = data.load_trackers(conn, uid)
+    trackers = tracker_store.load_trackers(conn, uid)
     assert len(trackers) == 4
     for t in trackers:
         assert len(weeks_of(t["id"]).encode()) < ask.MAX_RESULT, t["id"]
@@ -1721,7 +1731,7 @@ def test_eight_weeks_of_the_demo_account_fit_under_the_cap(
 
     week = end.isoformat()
     items = insights.week_items(
-        "exercise", data.load_tracked(conn, uid, "exercise", week)["plans"], week
+        "exercise", week_store.load_tracked(conn, uid, "exercise", week)["plans"], week
     )
     changed = {
         it["id"]: {
@@ -1734,8 +1744,8 @@ def test_eight_weeks_of_the_demo_account_fit_under_the_cap(
         "SELECT rev FROM plans WHERE user_id = ? AND section = 'exercise' AND week = ?", (uid, week)
     ).fetchone()
     days = {"0": changed, "1": changed}
-    saved = data.put_plan(conn, uid, "exercise", week, items, rev, quota=10**9, raw_days=days)
-    assert isinstance(saved, data.PlanSaved)
+    saved = week_store.put_plan(conn, uid, "exercise", week, items, rev, quota=10**9, raw_days=days)
+    assert isinstance(saved, week_store.PlanSaved)
     content = weeks_of("exercise")
     assert json.loads(content)["weeks"][-1]["items"][0]["changes"]
     assert len(content.encode()) < ask.MAX_RESULT
@@ -2096,7 +2106,7 @@ def test_history_can_be_read_and_deleted_with_ask_off(client: TestClient, config
     uid = sign_up(client, config)
     conn = connect(config.db_path)
     try:
-        data.create_conversation(conn, uid, "kept", "Kept", START)
+        ask_history.create_conversation(conn, uid, "kept", "Kept", START)
     finally:
         conn.close()
     listed = client.get("/api/ask/conversations").json()["conversations"]
@@ -2116,7 +2126,7 @@ def quota_app(config: Config, upstream: Upstream, quota: int) -> TestClient:
 def usage_of(config: Config, uid: int) -> int:
     conn = connect(config.db_path)
     try:
-        return data.usage(conn, uid)
+        return store.usage(conn, uid)
     finally:
         conn.close()
 
@@ -2162,7 +2172,7 @@ def test_the_quota_counts_the_history(ask_client: TestClient, ask_config: Config
     assert usage_of(ask_config, uid) == 0
     ask_events(ask_client, body(question="Café?"))
     title, question, answer_ = len("Café?".encode()), len("Café?".encode()), len(b"Fine.")
-    assert data.CONVERSATION_BYTES == data.TURN_BYTES == 64
+    assert store.CONVERSATION_BYTES == store.TURN_BYTES == 64
     assert usage_of(ask_config, uid) == 64 + title + 64 + question + answer_
 
 
@@ -2175,7 +2185,7 @@ def test_a_conversation_deleted_while_it_answers_keeps_nothing(
     def delete_then_answer(request: httpx2.Request) -> httpx2.Response:
         conn = connect(ask_config.db_path)
         try:
-            assert data.delete_conversation(conn, uid, conversation)
+            assert ask_history.delete_conversation(conn, uid, conversation)
         finally:
             conn.close()
         return answer("Too late.")
@@ -2195,7 +2205,7 @@ def abandoned(config: Config, upstream: Upstream) -> tuple[AsyncIterator[ask.Eve
     conn.execute(
         "INSERT INTO users (id, username, password_hash, created_at) VALUES (1, 'a', 'h', 0)"
     )
-    data.create_conversation(conn, 1, "c1", "Q", START)
+    ask_history.create_conversation(conn, 1, "c1", "Q", START)
     conn.close()
 
     async def stalled() -> AsyncIterator[bytes]:
@@ -2323,7 +2333,7 @@ def test_a_turn_that_cant_be_saved_still_ends_the_stream_and_is_logged(
     def locked(*_: object, **__: object) -> None:
         raise sqlite3.OperationalError("database is locked")
 
-    monkeypatch.setattr(data, "save_turn", locked)
+    monkeypatch.setattr(ask_history, "save_turn", locked)
     upstream.replies = [reply]
     events = ask_events(ask_client)
     assert events[-1] == last
@@ -2369,7 +2379,7 @@ LUNGE = {
 def runs_of(config: Config, uid: int) -> list[ask.RunContext]:
     conn = connect(config.db_path)
     try:
-        when = data.When(config.clock(), config.timezone)
+        when = store.When(config.clock(), config.timezone)
         return ask.programme_runs(conn, uid, when.today, when)
     finally:
         conn.close()
@@ -2508,7 +2518,7 @@ def test_a_run_that_cant_be_read_is_left_out_and_ask_still_answers(
     def broken(*_: object, **__: object) -> None:
         raise RuntimeError("engine broke")
 
-    monkeypatch.setattr(data, "replay", broken)
+    monkeypatch.setattr(run_store, "replay", broken)
     upstream.replies = [answer("Fine.")]
     events = ask_events(ask_client)
     assert text_of(events) == "Fine."

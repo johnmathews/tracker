@@ -13,7 +13,7 @@ It also gives the account a running programme (docs/programmes.md): the beginner
 `fixtures/programmes/valid/beginner-5x5.json` in the library, and a run of it that started three
 weeks before this week's Monday, so today falls in its week 4. A run starts today or later, and a
 change takes effect today or later, so the run's past is written as it would have been lived:
-each step goes through the same data functions as the API, with `data.When` set to the moment it
+each step goes through the same data functions as the API, with `store.When` set to the moment it
 happened. The start, a pause, a change and each mark happen on their own day; each change seals
 the days before it, and a last seal covers the days up to yesterday. Nothing writes a past day
 directly. The run is added whole, only while
@@ -36,22 +36,15 @@ from urllib.parse import urlsplit
 
 from . import auth
 from .config import Config
-from .data import (
-    When,
-    add_programme,
-    change_run,
-    encode_programme,
-    import_data,
-    load_programme,
-    load_tracker,
-    put_plan,
-    seal_runs,
-    set_tick,
-    start_programme,
-    stored_items,
-)
 from .db import transaction
+from .programme_library import add_programme, encode_programme, load_programme
+from .run_changes import change_run, start_programme
+from .run_store import seal_runs
+from .store import When
+from .tracker_store import load_tracker
+from .transfer import import_data
 from .validate import EXPORT_FORMAT, EXPORT_VERSION, Mark, parse_export
+from .week_store import put_plan, set_tick, stored_items
 
 DEMO_EMAIL = "demo@example.com"
 DEMO_PASSWORD = "demo-password"  # noqa: S105 (a local demo account's, printed on purpose)

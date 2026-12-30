@@ -677,7 +677,7 @@ Once the week before has its row, later edits of the same week pin nothing more,
 in pauses writes one pin. An edit that leaves the week's document as it was writes nothing.
 
 These pins are for the screen until the server answers. A device's rows can be stale, so the
-server writes an edit's pins itself, by the same rule, from its own rows (K195, `data.put_details`
+server writes an edit's pins itself, by the same rule, from its own rows (K195, `week_store.put_details`
 with `pin`). It decides them by the current week the device showed when the edit was made, which
 the write carries, so a write sent after the week changed still does what the screen said. Its
 pins replace the device's (§7). The store records each edit's week, the weeks it pinned here and
@@ -2456,8 +2456,9 @@ MCP's item tools refuse one.
   `preview_change` check and preview a change, `week_items` turns a calendar week into plan items,
   and `day_to_json` and `day_from_json` store a day for sealing. Its docstring is the reference for
   the change format.
-- `data.py` stores and loads runs, seals days, writes the weeks, holds the lock and builds the run
-  object and its grid. `app.py`, `mcp_server.py` and `ask.py` call it, each with a `data.When`: now
+- `run_store.py` loads runs, seals days, writes the weeks and builds the run object and its grid.
+  `run_changes.py` starts, changes, ends, restarts and re-opens them, and `week_store.py` holds the
+  lock on a day's mark. `app.py`, `mcp_server.py` and `ask.py` call them, each with a `store.When`: now
   in Unix seconds and the server's `TIMEZONE`, from which today and the lock follow.
 
 **The five principles** (spec §1) and what holds each:
@@ -2488,7 +2489,7 @@ leaves its change out of the replay. The same log gives the same weeks on every 
 engine works in decimals and never reads the clock.
 
 **Writing the weeks.** A start writes every week of the run. A change writes today's calendar week
-and every later one from the new replay (`_write_weeks`), never an earlier one. A week whose items
+and every later one from the new replay (`write_weeks`), never an earlier one. A week whose items
 read as stored keeps its revision, and a later week the run no longer has is deleted. A week's row
 holds one value per item, so the current week carries Sunday's values; its days before today keep
 their own in the sealed record, which the grid reads (`splits`). Its goal counts its days (K163):
@@ -2509,13 +2510,13 @@ engine fix can't move it. Days from End programme's day on are no longer the run
 sealed, unless a re-open follows: then they are sealed as paused, up to yesterday. A re-open also
 writes the weeks the end had hidden, as paused, and moves `endWeek` later (K165).
 
-**The lock.** A change's from day is today or later. `data.set_tick` on a programme tracker takes
+**The lock.** A change's from day is today or later. `week_store.set_tick` on a programme tracker takes
 today, any later day (K159) and yesterday, which it records as late; it raises `LockedDay` for an
 earlier day, and for any day when the caller gives no `When`, so a path that forgets today fails
 closed. `/api/state` carries `today`, so a client can lock past days by the server's date rather
 than its own clock.
 
-A rest day (K218) follows the same lock (K220). `data.set_rest` takes today, yesterday and any later
+A rest day (K218) follows the same lock (K220). `week_store.set_rest` takes today, yesterday and any later
 day, so a rest day can be planned ahead, and raises `LockedDay` for an earlier day, and for any day
 when the caller gives no `When`. Setting or clearing one writes no `mark_events` row, since a rest
 day belongs to a day and not an item, and it never gives the week a plan of its own, so a programme's
@@ -2524,7 +2525,7 @@ weeks go on showing what the engine wrote.
 **The evidence.** Every mark on a programme tracker, a cleared day included, also goes into
 `mark_events`: the day, the item, the mark, when it was entered, its source and whether it was
 late. The weekly bitmasks in `ticks` stay the fast path every reader uses. The run's tables count
-towards the quota (`data.usage`): its document and parameters, each log entry, each sealed day and
+towards the quota (`store.usage`): its document and parameters, each log entry, each sealed day and
 `RUN_ROW_BYTES` a row, mark events included. Only a start, a change and a library save check it,
 so a full account still seals and takes marks (P1).
 
@@ -2567,7 +2568,7 @@ one back into their own library. Three choices hold it together:
   no owner, user id or source. The admin's own library summaries alone carry `shared`, the link
   from a library programme to its shared copy.
 
-A copy goes through `data.add_programme`, so the library's cap and the account's quota apply, and
+A copy goes through `programme_library.add_programme`, so the library's cap and the account's quota apply, and
 the copy keeps no link back. The shared library is no account's data: no quota counts it, and
 export and import leave it out.
 

@@ -16,8 +16,8 @@ of `week_summary`, `weeks` and `consistency` reads its own, and `goals` and `ite
 the week `today` is in. Never the clock's week, which may not be the asker's.
 
 Each reader takes a tracker (`tracker_of`): its id, or its name without regard to case. A tracker
-shows in a week by `data.shows_in` (spec §2), and the readers follow it: a week it doesn't show in
-is refused, left out or read as empty, as each reader says.
+shows in a week by `tracker_store.shows_in` (spec §2), and the readers follow it: a week it doesn't
+show in is refused, left out or read as empty, as each reader says.
 
 A tracker keeps its own daily target (W4). While Daily goal is off (K85) the readers give no daily
 target and no met days: those fields are None, never False or 0, so nothing reads as a day missed.
@@ -47,19 +47,9 @@ from collections.abc import Mapping, Sequence
 from datetime import date, timedelta
 from typing import Any, NotRequired, TypedDict, cast
 
-from .data import (
-    details_in,
-    load_details,
-    load_plan_days,
-    load_settings,
-    load_tracked,
-    load_trackers,
-    load_week_days,
-    notes_of,
-    recommended_days_of,
-    shows_in,
-)
+from .data import load_settings
 from .settings import Portable
+from .tracker_store import load_trackers, shows_in
 from .types import CARDIO, MOBILITY, STRENGTH, TYPES, TypeId
 from .validate import (
     COUNTED_KINDS,
@@ -89,6 +79,15 @@ from .validate import default_items as default_items
 from .validate import details_source as details_source
 from .validate import plan_source as plan_source
 from .validate import week_items as week_items
+from .week_store import (
+    details_in,
+    load_details,
+    load_plan_days,
+    load_tracked,
+    load_week_days,
+    notes_of,
+    recommended_days_of,
+)
 
 #: An item's name in a reader's output, in characters. Names are stored uncapped.
 MAX_NAME = 100
