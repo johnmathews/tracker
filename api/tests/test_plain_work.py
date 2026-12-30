@@ -13,7 +13,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from tracker_api import app, edits, run_store, week_store, work
+from tracker_api import edits, queues, run_store, week_store, work
 from tracker_api.config import Config
 from tracker_api.db import connect
 from tracker_api.plan_items import normalise_exercise
@@ -532,8 +532,8 @@ def test_a_waiting_chart_holds_no_worker_thread(
         return {"total": None, "activities": []}
 
     monkeypatch.setattr(run_store, "tracker_work", stuck)
-    monkeypatch.setattr(app, "MAX_PLACES", 50)
-    monkeypatch.setattr(app, "MAX_SUMS", 50)
+    monkeypatch.setattr(queues, "MAX_PLACES", 50)
+    monkeypatch.setattr(queues, "MAX_SUMS", 50)
     with ThreadPoolExecutor(60) as pool:
         charts = [pool.submit(client.get, "/api/trackers/exercise/work") for _ in range(50)]
         try:

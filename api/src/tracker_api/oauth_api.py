@@ -201,7 +201,7 @@ def with_database(config: Config, work: Callable[[sqlite3.Connection], JSONRespo
 @dataclass(frozen=True)
 class Routing:
     """What `app.py` lends the routes here: its dependencies, and its error, so every refusal
-    has the API's one shape. An AuthError goes up to its handler (`app.on_auth_error`)."""
+    has the API's one shape. An AuthError goes up to its handler (`http_errors`)."""
 
     #: A database connection for the request.
     conn: Callable[..., Any]

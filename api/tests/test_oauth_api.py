@@ -18,11 +18,12 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from tracker_api import api_tokens, auth, identity, logins, oauth, oauth_api
-from tracker_api.app import MAX_BODY, create_app
+from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect as connect_db
 from tracker_api.mcp_server import build_mcp
 from tracker_api.mcp_tools import NEEDS_WRITE
+from tracker_api.request_bodies import MAX_BODY
 
 from .conftest import ORIGIN, Clock
 from .test_mcp import INITIALIZE, call, result, tool, write_error

@@ -25,9 +25,10 @@ from tracker_api import (
     passwords,
     sessions,
 )
-from tracker_api.app import AUTH_STATUS, create_app
+from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect, migrate
+from tracker_api.http_errors import AUTH_STATUS
 from tracker_api.identity import AuthError
 
 from .conftest import ORIGIN, Clock

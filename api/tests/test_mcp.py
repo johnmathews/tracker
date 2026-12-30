@@ -31,7 +31,7 @@ from tracker_api import (
     tracker_store,
     week_store,
 )
-from tracker_api.app import LARGE_BODY, MAX_BODY, create_app
+from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.data import end_tracker, put_settings
 from tracker_api.edits import new_id
@@ -39,6 +39,8 @@ from tracker_api.mcp_server import MCP_PATH
 from tracker_api.mcp_tools import OUT_OF_RANGE, caller
 from tracker_api.programme import FORMAT, ProgrammeError, check_programme, programme_schema
 from tracker_api.programme_replay import CHANGE_KEYS, CHANGE_TYPES
+from tracker_api.queues import LARGE_BODY
+from tracker_api.request_bodies import MAX_BODY
 from tracker_api.tracker_store import create_tracker
 
 from .conftest import ORIGIN, START, Clock
@@ -392,7 +394,7 @@ def test_calls_are_handled_one_at_a_time(
         taken += 1
         return 0
 
-    monkeypatch.setattr("tracker_api.app.gc.collect", collect)
+    monkeypatch.setattr("tracker_api.queues.gc.collect", collect)
     pad = json.dumps({"pad": "x" * LARGE_BODY})
     sent = {"Accept": ACCEPT, "Authorization": "Bearer trk_no", "Content-Type": "application/json"}
     assert agent.post(MCP_PATH, content=pad, headers=sent).status_code == 401

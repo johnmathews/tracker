@@ -27,16 +27,11 @@ from tracker_api import (
     week_store,
 )
 from tracker_api import app as app_module
-from tracker_api.app import (
-    LARGE_BODY,
-    MAX_BODY,
-    MAX_IMPORT_PARSED,
-    MAX_OPEN_BODY,
-    create_app,
-    parsed_size,
-)
+from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
+from tracker_api.queues import LARGE_BODY
+from tracker_api.request_bodies import MAX_BODY, MAX_IMPORT_PARSED, MAX_OPEN_BODY, parsed_size
 from tracker_api.shapes import MARKS, Mark, first_week
 
 from .conftest import ORIGIN, Clock

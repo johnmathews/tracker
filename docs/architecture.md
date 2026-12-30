@@ -2458,7 +2458,7 @@ MCP's item tools refuse one.
   the change format.
 - `run_store.py` loads runs, seals days, writes the weeks and builds the run object and its grid.
   `run_changes.py` starts, changes, ends, restarts and re-opens them, and `week_store.py` holds the
-  lock on a day's mark. `app.py`, `programme_tools.py` and `ask.py` call them, each with a `store.When`: now
+  lock on a day's mark. `programme_api.py`, `programme_tools.py` and `ask.py` call them, each with a `store.When`: now
   in Unix seconds and the server's `TIMEZONE`, from which today and the lock follow.
 
 **The five principles** (spec §1) and what holds each:

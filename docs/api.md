@@ -56,7 +56,15 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `insights.py`      | read-only views of a user's weeks, counted as the screen counts them (§1.1)                                           |
 | `ask.py`           | Ask (§3.2): the question's checks, the daily caps, the history sent, the prompt, the tools, the Claude loop, saving   |
 | `edits.py`         | the MCP write tools' rules: one item, one mark, one rest day, one item's notes or the daily targets at a time, as the app does |
-| `app.py`           | the HTTP layer: routes, the write checks, error mapping, and where `/api/mcp` is served (§3.1)                        |
+| `app.py`           | the HTTP layer: the write checks, the session, the turns' dependencies, and where `/api/mcp` is served (§3.1) |
+| `routing.py`       | what `app.py` lends each file of routes |
+| `account_api.py`   | the routes for signing in and up, guests, links, email and personal tokens |
+| `log_api.py`       | the routes for trackers, plans, details, marks, rest days, settings, export and import |
+| `programme_api.py` | the routes for programmes, their runs and the shared library |
+| `ask_api.py`       | the routes for Ask |
+| `http_errors.py`   | the one shape of a refusal, and which error becomes which answer |
+| `request_bodies.py` | how large a body may be, and about what it takes once parsed |
+| `queues.py`        | the turns large bodies and large answers take, and the busy answer |
 | `mcp_server.py`    | the MCP endpoint: the SDK server and its token check (§3.1) |
 | `mcp_tools.py`     | what the tools share: who is calling, and reading and writing as them |
 | `log_tools.py`     | the tools for trackers, plans, marks, rest days and goals |

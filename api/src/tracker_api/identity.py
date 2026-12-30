@@ -39,7 +39,7 @@ AuthCode = Literal[
 
 
 class AuthError(Exception):
-    """A refused auth step. The API answers it as `{"error": code}` (`app.on_auth_error`)."""
+    """A refused auth step. The API answers it as `{"error": code}` (`http_errors`)."""
 
     def __init__(self, code: AuthCode, retry_after: int | None = None) -> None:
         super().__init__(code)

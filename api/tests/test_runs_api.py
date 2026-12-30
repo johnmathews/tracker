@@ -26,11 +26,11 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from tracker_api import (
-    app,
     data,
     export_format,
     insights,
     programme_replay,
+    queues,
     run_changes,
     run_store,
     store,
@@ -2840,7 +2840,7 @@ def test_programmes_are_worked_out_one_request_at_a_time(
     }
     for name in routes:
         monkeypatch.setattr(f"tracker_api.{name}", slow(name))
-    monkeypatch.setattr(app, "MAX_PLACES", 15)
+    monkeypatch.setattr(queues, "MAX_PLACES", 15)
     with ThreadPoolExecutor(15) as pool:
         sent = [
             pool.submit(client.request, method, path, json=body)
@@ -2898,7 +2898,7 @@ def test_an_account_waits_for_at_most_12_large_answers(
 
     monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(insights, "goals", stuck)
-    assert app.MAX_PLACES == 12
+    assert queues.MAX_PLACES == 12
     with ThreadPoolExecutor(15) as pool:
         sent = [pool.submit(ask) for _ in range(15)]
         try:
@@ -2914,7 +2914,7 @@ def test_an_account_waits_for_at_most_12_large_answers(
     else:
         assert {r.status_code for r in answers} == {200}
         assert [r.json() for r in refused] == [
-            {"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": app.AGENT_BUSY}}
+            {"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": queues.AGENT_BUSY}}
         ] * 3
         assert sum("result" in r.json() for r in answers) == 12
     assert ask().status_code == 200
@@ -2963,7 +2963,7 @@ def test_an_agents_turn_is_over_before_its_answer_is_sent() -> None:
             await send({"type": "http.response.start"})
 
         access = TrackerAccess.model_construct(user=SimpleNamespace(user_id=1))
-        calls = app.AgentCalls(answers, lambda _: large, lambda _: mine, one_sum)
+        calls = queues.AgentCalls(answers, lambda _: large, lambda _: mine, one_sum)
         scope = {"user": SimpleNamespace(access_token=access)}
         await calls(scope, receive, send)
         assert not (large.locked() or one_sum.locked() or mine.locked())
@@ -3069,7 +3069,7 @@ def test_waiting_answers_leave_room_for_other_requests(
 ) -> None:
     """All accounts together wait for at most MAX_SUMS large answers and MAX_READS page loads,
     fewer than the server takes, and neither uses up the other's places."""
-    assert app.MAX_SUMS + app.MAX_READS < 40  # api/Dockerfile's --limit-concurrency
+    assert queues.MAX_SUMS + queues.MAX_READS < 40  # api/Dockerfile's --limit-concurrency
     accounts = []
     for name in ("alice", "bob", "carol"):
         client.cookies.clear()
@@ -3085,8 +3085,8 @@ def test_waiting_answers_leave_room_for_other_requests(
 
     monkeypatch.setattr(run_store, "read_run", stuck)
     monkeypatch.setattr(data, "state", stuck)
-    monkeypatch.setattr(app, "MAX_SUMS", 3)
-    monkeypatch.setattr(app, "MAX_READS", 2)
+    monkeypatch.setattr(queues, "MAX_SUMS", 3)
+    monkeypatch.setattr(queues, "MAX_READS", 2)
 
     def refused(sent: list[Future[Any]], n: int) -> None:
         got = [f.result() for f in islice(as_completed(sent, timeout=10), n)]
@@ -3112,12 +3112,12 @@ def test_waiting_answers_leave_room_for_other_requests(
         (b'{"jsonrpc": "2.0", "method": "notifications/initialized"}', 503),
         (b"[1]", 503),
         (b"{not json", 503),
-        (b'{"id": 1, "x": "' + b"y" * app.LARGE_BODY + b'"}', 503),
+        (b'{"id": 1, "x": "' + b"y" * queues.LARGE_BODY + b'"}', 503),
     ],
     ids=["a call", "a notification", "a list", "not JSON", "too large to parse"],
 )
 def test_a_busy_server_answers_an_agents_call_in_words(body: bytes, status: int) -> None:
-    answer = app.agent_busy(body)
+    answer = queues.agent_busy(body)
     assert answer.status_code == status
     if status == 200:
         assert json.loads(bytes(answer.body))["id"] == "a-1"
