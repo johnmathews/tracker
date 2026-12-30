@@ -510,7 +510,7 @@ and an agent's calls are worked out one at a time, and page loads (`GET /state`)
 line of their own. An account waits for at most 12 of these answers, page loads included, and gets
 its next one once the last is sent. All accounts together wait for at most 20, and for 15 page
 loads. One more gets a 503 with `Retry-After` and no error code, which the app reads as offline: it
-tries the state and the queued writes again. An agent's call gets a JSON-RPC error (`-32000`) that
+tries the state, a programme's run and the queued writes again. An agent's call gets a JSON-RPC error (`-32000`) that
 says to send it again.
 
 | Method and path                            | Auth    | Does                                                                                                                                                |
