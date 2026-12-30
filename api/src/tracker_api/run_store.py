@@ -830,8 +830,8 @@ def _summary_json(loaded: Loaded, rp: Replay, today: date) -> dict[str, Any]:
     }
 
 
-#: The form of a kept summary. Raise it when `_summary_json` changes: the ones kept before are then
-#: made again.
+#: The form of a kept summary. Raise it when what a summary says changes, in `_summary_json` or in
+#: the replay it reads (a run's status or last day): the ones kept before are then made again.
 _SUMMARY_FORMAT = 1
 
 

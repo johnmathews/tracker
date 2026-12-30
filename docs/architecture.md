@@ -2345,7 +2345,8 @@ an edit that has not reached the server.
 
 Most reads bring the answer already on show. `shown` holds that answer as text until anything here
 changes: an edit, a reply to a write, or another tab's copy. A read with the same text changes
-nothing, so the page isn't redrawn.
+nothing, so the page isn't redrawn. `reads` still counts it: a programme's run or a Work chart that
+couldn't be read is asked for again after each good read.
 
 `stateFromApi` reads each tracker's day values from its section's `days`, each week against its
 own plan; an API from before day values sends none, which reads as none. It reads each tracker's

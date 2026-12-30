@@ -25,7 +25,8 @@ Measured on an account of 52 weeks with 7 programme runs, production build, on a
 With 104 weeks, a press takes 10.1 ms, a refresh 6.8 ms and the server 9.4 ms.
 
 1. **An answer equal to the last one changes nothing.** The app compares the text first. Before, each
-   refresh redrew the page.
+   refresh redrew the page. A programme's run or a Work chart that couldn't be read is still asked for
+   again after each good refresh.
 2. **A finished run's summary is stored** in `programme_runs.summary_json` (migration step 40), with
    the run's `rev`. Before, every read replayed the run.
 3. **A press compares only the tracker it changed.**
