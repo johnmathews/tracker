@@ -2198,7 +2198,8 @@ it as `stopped`. Either way the reader is cancelled, so the request closes and t
 answer and keeps the question. Before asking, the store awaits `sync.flush()`: marks still in the
 outbox aren't on the server, so the page says how many the answer won't include (F11).
 
-**Writes.** The stores change state at once. A deep watcher in the sync store diffs their state
+**Writes.** The stores change state at once. A watcher in the sync store (`contents`: one text per
+tracker, so a mark reads again only the tracker it is on) then diffs their state
 against `base`, the state the server is known to hold, and turns each difference into an operation
 in the outbox:
 

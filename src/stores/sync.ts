@@ -1,4 +1,4 @@
-import { computed, ref, watch, type WatchStopHandle } from 'vue'
+import { computed, ref, toRaw, watch, type ComputedRef, type WatchStopHandle } from 'vue'
 import { defineStore } from 'pinia'
 import { request, type ApiError } from '@/lib/api'
 import {
@@ -336,35 +336,62 @@ export const useSyncStore = defineStore('sync', () => {
     return settings && { ...settings, ...picks() }
   }
 
-  function local(): Snapshot {
-    const ids = new Set([
-      ...trackers.list.map((t) => t.id),
-      ...Object.keys(trackers.data),
-      ...Object.keys(details.docs),
-    ])
+  /**
+   * What the stores hold, as their own objects: to compare or write at once, never to keep or
+   * change. Read past Vue's proxies, which make reading a whole account several times slower.
+   */
+  function current(): Snapshot {
+    const list = toRaw(trackers.list).map((t) => toRaw(t))
+    const data = toRaw(trackers.data)
+    const docs = toRaw(details.docs)
     const sections: Record<string, Tracked> = {}
-    for (const id of ids) {
+    for (const id of new Set([
+      ...list.map((t) => t.id),
+      ...Object.keys(data),
+      ...Object.keys(docs),
+    ])) {
+      const { plans, log, counts, rest, days } = toRaw(data[id]) ?? { plans: {}, log: {} }
       sections[id] = {
-        plans: trackers.plansOf(id),
-        log: trackers.logOf(id),
-        ...withCounts(trackers.countsOf(id)),
-        ...withRest(trackers.restOf(id)),
-        ...withDays(trackers.planDaysOf(id)),
-        details: Object.hasOwn(details.docs, id) ? details.docs[id]! : {},
+        plans,
+        log,
+        ...withCounts(counts),
+        ...withRest(rest),
+        ...withDays(days),
+        details: Object.hasOwn(docs, id) ? docs[id]! : {},
       }
     }
-    return clone({
-      trackers: Object.fromEntries(trackers.list.map((t) => [t.id, t])),
+    return {
+      trackers: Object.fromEntries(list.map((t) => [t.id, t])),
       sections,
       settings: planner.portableSettings(),
-    })
+    }
+  }
+
+  /**
+   * What the stores hold, as texts to watch. Each tracker has one of its own, so a mark reads
+   * again the one tracker it is on, not years of all the others.
+   */
+  function contents(): () => string[] {
+    const texts = new Map<string, ComputedRef<string>>()
+    const rest = computed(() => JSON.stringify([trackers.list, planner.portableSettings()]))
+    return () => {
+      const ids = new Set([...Object.keys(trackers.data), ...Object.keys(details.docs)])
+      for (const id of ids) {
+        if (texts.has(id)) continue
+        texts.set(
+          id,
+          computed(() => JSON.stringify([trackers.data[id], details.docs[id]])),
+        )
+      }
+      return [rest.value, ...[...ids].map((id) => texts.get(id)!.value)]
+    }
   }
 
   function persistCache(): void {
     shown = null
-    const snapshot = local()
+    const now = current()
     const sections: Record<string, SectionState> = {}
-    for (const [id, section] of Object.entries(snapshot.sections)) {
+    for (const [id, section] of Object.entries(now.sections)) {
       sections[id] = {
         ...(section as SectionState),
         revs: revs[id] ?? {},
@@ -372,7 +399,7 @@ export const useSyncStore = defineStore('sync', () => {
       }
     }
     const cache: SyncState = {
-      trackers: trackers.list.map((t) => ({ ...clone(t), rev: trackerRevs[t.id] ?? 0 })),
+      trackers: Object.values(now.trackers).map((t) => ({ ...t, rev: trackerRevs[t.id] ?? 0 })),
       sections,
       settings: savedSettings(),
     }
@@ -411,7 +438,7 @@ export const useSyncStore = defineStore('sync', () => {
     } finally {
       adopting = false
     }
-    base = local()
+    base = clone(current())
     loaded.value = true
     if (persist) persistCache()
   }
@@ -424,11 +451,23 @@ export const useSyncStore = defineStore('sync', () => {
    */
   function capture(): void {
     if (!base || adopting) return
-    const now = local()
+    const now = current()
     const ops = withPins(diff(base, now), details.takeEdits())
     if (!ops.length) return
     changes++
-    base = now
+    const touched = new Set(ops.map((op) => (op.kind === 'settings' ? '' : op.section)))
+    base = {
+      trackers: clone(now.trackers),
+      sections: Object.fromEntries(
+        Object.entries(now.sections).map(([id, section]) => [
+          id,
+          touched.has(id) || !Object.hasOwn(base!.sections, id)
+            ? clone(section)
+            : base!.sections[id]!,
+        ]),
+      ),
+      settings: clone(now.settings),
+    }
     persistCache()
     outbox.enqueue(ops)
     if (ops.some((op) => op.kind === 'details')) holdDetails()
@@ -1037,11 +1076,7 @@ export const useSyncStore = defineStore('sync', () => {
     if (cached) adopt(cached)
     adoptRuns(runsFromState(parseJson(readKey(runsKey()))), false)
     outbox.count()
-    stopWatch = watch(
-      () => [trackers.list, trackers.data, details.docs, planner.portableSettings()],
-      capture,
-      { deep: true },
-    )
+    stopWatch = watch(contents(), capture)
     void refresh()
   }
 
@@ -1159,7 +1194,7 @@ export const useSyncStore = defineStore('sync', () => {
    * too, with its data, and the settings with the daily picks (Settings › Export).
    */
   function exportFile(now = new Date()): ExportFile {
-    const { sections, settings } = local()
+    const { sections, settings } = clone(current())
     // Version 7 holds every row the details store has, by week, cleared ones too.
     const data: Record<string, SectionData> = {}
     for (const [id, { plans, log, counts, rest, days, details: rows }] of Object.entries(

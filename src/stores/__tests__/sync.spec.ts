@@ -31,6 +31,7 @@ import {
   SETTINGS_KEY,
   defaultExercises,
 } from '@/lib/storage'
+import { addDays, dateKey } from '@/lib/dates'
 import type { Arrangement, ItemSections } from '@/lib/itemSections'
 import type { DetailsMap, Log } from '@/lib/storage'
 import type { PortableSettings } from '@/lib/accountSettings'
@@ -701,6 +702,36 @@ describe('sync', () => {
     api.accounts.get(USER)!.ticks.exercise[WEEK] = { sq: 0b10 }
     await sync.refresh()
     expect(trackers.isDone('exercise', 'sq', 1)).toBe(true)
+  })
+
+  it('puts another tracker’s history into words only to cache it, when a mark is made', async () => {
+    const weeks = Array.from({ length: 30 }, (_, i) =>
+      dateKey(addDays(new Date(2026, 2, 30), 7 * i)),
+    )
+    const plans = api.accounts.get(USER)!.plans.diet
+    for (const week of weeks)
+      plans[week] = { items: [{ id: 'oats', name: 'Oats', target: 1 }], rev: 1 }
+    const { trackers } = await start(emptyState())
+    const words = vi.spyOn(JSON, 'stringify')
+    trackers.toggle('exercise', 'sq', 0)
+    await nextTick()
+    const whole = words.mock.results.filter(
+      ({ value }) => typeof value === 'string' && weeks.every((week) => value.includes(week)),
+    )
+    words.mockRestore()
+    expect(whole).toHaveLength(1)
+    await settle()
+    expect(api.accounts.get(USER)!.ticks.exercise[WEEK]).toHaveProperty('sq')
+  })
+
+  it('sends a change to a tracker made since it started watching', async () => {
+    const { trackers } = await start(emptyState())
+    const made = trackers.createTracker({ name: 'Yoga', kind: 'food' })!
+    await settle()
+    expect(api.accounts.get(USER)!.trackers.map((t) => t.name)).toContain('Yoga')
+    const item = trackers.addItem(made, { name: 'Breathe', target: 1 })!
+    await settle()
+    expect(api.accounts.get(USER)!.plans[made]![WEEK]!.items).toMatchObject([{ id: item }])
   })
 
   describe('a read with the same answer as the last', () => {
