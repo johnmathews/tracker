@@ -1180,7 +1180,9 @@ the endpoint's rules. The tools are listed below.
   port's address does not serve MCP. Use the public HTTPS URL, where the token travels encrypted.
 - **Stateless JSON.** Each POST carries one JSON-RPC message and gets one JSON response. There is
   no `Mcp-Session-Id` and no SSE stream, so a deploy drops no session and nginx's 60-second idle
-  cut never applies. Any other method gets 405 `method`: there is no GET stream to open and no
+  cut never applies. `subscriptions/listen`, a stream a client may ask to keep open, answers
+  "Method not found": it would hold the account's place in the queue (§3), and the tools never
+  change. Any other method gets 405 `method`: there is no GET stream to open and no
   session to end with `DELETE`. Both kinds of client work: one that starts with `initialize`
   (revisions 2024-11-05 to 2025-11-25), and one on the 2026-07-28 revision, which sends its
   protocol version with every request.

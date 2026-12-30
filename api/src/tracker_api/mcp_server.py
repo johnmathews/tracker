@@ -175,6 +175,10 @@ def build_mcp(config: Config, max_body: int) -> McpEndpoint:
                 "validate_token_resource": True,
             }
         ),
+        # `subscriptions/listen` is a stream the client keeps open for minutes, whatever
+        # `json_response` says, and it would hold the account's place in the queue
+        # (`queues.AgentCalls`) all that time. The tools never change, so it has nothing to say.
+        subscriptions=False,
         # The SDK calls logging.basicConfig at this level. WARNING is Python's own default, so the
         # API logs what it did before, and no per-request INFO line from the SDK.
         log_level="WARNING",

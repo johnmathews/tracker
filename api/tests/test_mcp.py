@@ -2,6 +2,7 @@
 every refusal. Each refusal that differs from REST is checked against a REST route as well, so a
 guard exemption that widened past /api/mcp fails here (docs/api.md §3.1)."""
 
+import asyncio
 import copy
 import json
 import sqlite3
@@ -14,7 +15,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Response
+from httpx2 import ASGITransport, AsyncClient, Response
 
 from tracker_api import (
     api_tokens,
@@ -128,6 +129,38 @@ def result(r: Response) -> dict[str, Any]:
 
 
 # --- a working connection -----------------------------------------------------------------------
+
+
+def test_no_stream_stays_open_to_hold_the_accounts_place(config: Config, token: str) -> None:
+    """Claude's connector asks for `subscriptions/listen`, a stream it keeps open for minutes. One
+    would hold the account's place in the queue, and its other calls and page loads would wait."""
+    version = "2026-07-28"
+    meta = {
+        "io.modelcontextprotocol/protocolVersion": version,
+        "io.modelcontextprotocol/clientInfo": INITIALIZE["clientInfo"],
+        "io.modelcontextprotocol/clientCapabilities": {},
+    }
+    method = "subscriptions/listen"
+    params = {"notifications": {"toolsListChanged": True}, "_meta": meta}
+    headers = {
+        "Accept": ACCEPT,
+        "Authorization": f"Bearer {token}",
+        "MCP-Protocol-Version": version,
+        "Mcp-Method": method,
+    }
+
+    async def listen() -> Response:
+        app = create_app(config, run_backups=False)
+        async with (
+            app.router.lifespan_context(app),
+            AsyncClient(transport=ASGITransport(app), base_url=ORIGIN) as client,
+        ):
+            sent = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
+            return await asyncio.wait_for(client.post(MCP_PATH, json=sent, headers=headers), 5)
+
+    r = asyncio.run(listen())
+    assert r.headers["content-type"] == "application/json"
+    assert r.json()["error"]["message"] == "Method not found"
 
 
 def test_initialize_list_and_whoami_with_a_token_and_no_origin(
