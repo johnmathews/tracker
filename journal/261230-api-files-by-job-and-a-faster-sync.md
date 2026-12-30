@@ -29,13 +29,15 @@ With 104 weeks, a press takes 10.1 ms, a refresh 6.8 ms and the server 9.4 ms.
    again after each good refresh.
 2. **A finished run's summary is stored** in `programme_runs.summary_json` (migration step 40), with
    the run's `rev`. Before, every read replayed the run.
-3. **A press compares only the tracker it changed.**
+3. **A press writes out and copies only the tracker it changed.** It still compares every tracker,
+   without copying them first.
 
 A fourth step was planned: answering 304 when nothing changed. It isn't needed at these numbers.
 
 ## 3. The API's files
 
-Five files held several jobs each. The code moved as it was, one file per commit:
+Five files held several jobs each. The code moved as it was, one file per commit. `values.py` and
+`settings.py` had already moved out of `validate.py`:
 
 | File | Lines before | Its parts now |
 | ---- | ------------ | ------------- |

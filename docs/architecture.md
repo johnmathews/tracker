@@ -154,9 +154,10 @@ The large files that held several jobs are split by job (moving code only); each
 - **The account's settings** are in one table, `PICKS` in `src/lib/accountSettings.ts`: which values
   each takes, and what shows until the account's is known. `src/stores/accountPicks.ts` makes the
   planner store's state and setters from it, and reading, sending, comparing and signing out follow
-  it too. A new setting is a key in `PortableSettings`, a line in `PICKS`, a line in the API's table
-  (`api/src/tracker_api/settings.py`), a column, and a line in `fixtures/settings.json`, which holds
-  the two tables to each other.
+  it too. A new setting is a key in `PortableSettings` and a line in `PICKS`. In the API it is a key
+  in `Portable` and a line in `SETTINGS` (`api/src/tracker_api/settings.py`), and a column added by a
+  migration step. It also needs a line in `fixtures/settings.json`, which holds the two tables to
+  each other.
 
 What several screens share has one home:
 
@@ -2366,7 +2367,8 @@ file of version 6 or older was given its weeks when it was read, so the server s
 they come.
 
 **The cache** holds the last state the stores showed, with each plan's revision and day values and
-each row of an item's details' revision, so a reload or a cold start offline shows data at once. It is written on every change and every read. Another tab's
+each row of an item's details' revision, so a reload or a cold start offline shows data at once. It
+is written on every change, and on every read that brings a different answer. Another tab's
 write to it arrives as a `storage` event, and this tab adopts it as both its state and its `base`:
 that tab's own writes are already in the shared outbox. Adopting it also counts as a local change,
 so a read this tab already had in flight cannot overwrite it. Adopting never writes the cache back:

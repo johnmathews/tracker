@@ -36,7 +36,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `identity.py`      | what the account files share: the refusals, the signed-in user, and the hash a secret is kept as |
 | `clients.py`       | who a request comes from, as the lockout and the hasher queue count it |
 | `passwords.py`     | hashing one password at a time, and the queue in front of it |
-| `logins.py`        | checking a password at sign-in, and the lockout |
+| `logins.py`        | checking a password at sign-in, the lockout, and deleting ended guests |
 | `sessions.py`      | sign-in sessions |
 | `guests.py`        | guest accounts: making one, and keeping it as a member's |
 | `links.py`         | invite, reset and confirmation links |
@@ -2482,7 +2482,8 @@ Reviewed and kept on purpose, for a small service with open sign-up (D9 in
 ## 9. Validation parity
 
 `plan_items.py`, `mark_values.py`, `day_values.py`, `item_details.py` and `export_format.py` mirror the
-TypeScript normalisers rule for rule, including the places where Python differs by default:
+TypeScript normalisers rule for rule, including the places where Python differs by default.
+`settings.py` does too, and `fixtures/settings.json` holds it to the app's table.
 
 - Numbers round half up like `Math.round`, not to even.
 - `true` is not a number.
@@ -2707,7 +2708,8 @@ Tests sit in `api/tests/`:
   the grid, change previews and applies with `rev` (only the change, from day and reason
   previewed, never with the run's own `rev`), what a change rewrites in the plans, pauses, skips
   and undo, the run's tables in the quota (a full account refusing a change but taking marks and
-  sealing), the lock on past days and sealing, a stored run loading after an engine change
+  sealing), the lock on past days and sealing, a finished run's stored summary and when it is made
+  again, a stored run loading after an engine change
   and an unreadable one leaving the rest answering, End programme, the tracker's colour through end,
   re-open and restart (K434), and export and import of the
   library and the runs: a file's run held to what the app can make, at the limits and past them,

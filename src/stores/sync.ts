@@ -84,9 +84,9 @@ import { moveOldKeys } from '@/lib/syncUpgrade'
 /**
  * Keeps the stores and the API in step (docs/architecture.md §7).
  *
- * The stores change state optimistically; a deep watch diffs that state against `base`, the last
- * state the server is known to hold, and turns each difference into an operation in a persisted
- * outbox. Operations go out one at a time, in order. Reads replace local state only when nothing
+ * The stores change state optimistically. A watcher sees each change, and `capture` compares the
+ * stores with `base`, the last state the server is known to hold, and turns each difference into an
+ * operation in a persisted outbox. Operations go out one at a time, in order. Reads replace local state only when nothing
  * is waiting to go out, so a refresh can never undo an edit that hasn't reached the server yet.
  */
 

@@ -1025,8 +1025,9 @@ listed in [api.md](api.md) §10):
   fresh preview), ending, and each tracker's run read once.
 - `src/stores/__tests__/syncProgrammes.spec.ts`: the sync store's `today` and `runs`: kept for the
   next start, a damaged copy read as none, days before yesterday locked by the server's today,
-  refused late marks and programme plan writes dropped with a notice (§8), and an import passing
-  the library and runs through.
+  refused late marks and programme plan writes dropped with a notice (§8), an import passing the
+  library and runs through, and a run or a Work chart that couldn't be read asked for again after
+  the next good read.
 - `src/components/__tests__/ProgrammesPage.spec.ts`, `ProgrammeOverview.spec.ts`,
   `ProgrammeWeek.spec.ts` and `ItemProgramme.spec.ts`: the Programmes page (its tabs, the start
   opened in place, the library's actions, adding, offline, the sidebar's way in, back to Menu), a
@@ -1190,6 +1191,8 @@ listed in [api.md](api.md) §10):
     notice for identical creates), and refused writes being dropped (with the account-full notice
     for `quota`);
   - reads that must not undo local edits, including one the watcher has not seen;
+  - a read with the same answer as the last redrawing nothing, and a press writing out only its own
+    tracker;
   - other tabs' cache and outbox writes (a cache adopted, never written back, even from older
     code), stop and forget, the old keys never written, `diff` and
     `normaliseState`;

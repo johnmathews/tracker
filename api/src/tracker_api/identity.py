@@ -8,7 +8,7 @@ from typing import Literal
 
 DAY = 86_400
 HOUR = 3600
-#: Every refusal an auth step can raise. `app.AUTH_STATUS` gives each its HTTP status.
+#: Every refusal an auth step can raise. `http_errors.AUTH_STATUS` gives each its HTTP status.
 AuthCode = Literal[
     "auth",
     "busy",
