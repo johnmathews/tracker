@@ -1,5 +1,5 @@
 // The Work chart on a plain tracker (K289, K291; mockup 261216-plan-changes-from-a-day, option 4C),
-// at phone width: Push Ups' page ends its plan with its chart, each week labelled by its Monday's
+// at phone width: Push Ups' page ends with its chart, each week labelled by its Monday's
 // date, this week's planned and done as the server counts them (spec §7: 3 × 12 on Monday and
 // Tuesday, 3 × 15 from Wednesday, three times a week, plans 127 reps); and the sidebar's Progress,
 // the up-trend icon (K372, once Work at the week band's right end, W2), opens the tracker's Work
@@ -17,9 +17,7 @@ import {
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-test('Push Ups’ page ends its plan with its Work chart, labelled by date (K289)', async ({
-  page,
-}) => {
+test('Push Ups’ page ends with its Work chart, labelled by date (K289, K507)', async ({ page }) => {
   await openApp(page, { exercises: [PUSH_UPS] })
   const asked = await serveWork(page)
   await page
@@ -27,7 +25,7 @@ test('Push Ups’ page ends its plan with its Work chart, labelled by date (K289
     .getByRole('link', { name: 'Push Ups', exact: true })
     .click()
   await expect(page).toHaveURL(/#\/item\/exercise\/pux$/)
-  const work = page.getByTestId('item-plan').getByTestId('activity-work')
+  const work = page.getByTestId('item-charts').getByTestId('activity-work')
   await expect(work.getByRole('heading', { level: 3 })).toHaveText('Work')
   await expect(work.getByTestId('activity-work-line')).toHaveText(
     'This week: 105 reps of 127 reps planned.',

@@ -1,283 +1,245 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useId, useTemplateRef, watch } from 'vue'
-import { ChevronLeft, CircleStop, Pause, Pencil, Play, TrendingUp } from '@lucide/vue'
-import { itemHref } from '@/lib/routes'
-import {
-  FIELD_WORDS,
-  activityOptions,
-  type ChangeKind,
-  type ChangePreview,
-  type Field,
-  type SheetStart,
-} from '@/lib/programmes'
-import { useProgrammesStore } from '@/stores/programmes'
-import { useSyncStore } from '@/stores/sync'
-import { Button } from '@/components/ui/button'
-import { ChangeSheet } from '@/components/ui/change-sheet'
-import { InlineMessage } from '@/components/ui/inline-message'
-import { ProgrammeChart, ProgrammeLede, activityChart } from '@/components/ui/programme-chart'
-import { ProgrammeGrid } from '@/components/ui/programme-grid'
-import { WorkChart, WorkLegend } from '@/components/ui/work-chart'
+import { computed, nextTick } from 'vue'
+import { Undo2 } from '@lucide/vue'
+import { useAfterPress } from '@/composables/afterPress'
+import { wholeOnly } from '@/composables/exerciseForm'
+import type { BoxKey, ItemProgramme } from '@/composables/itemProgramme'
 import { LEDE } from '@/lib/itemPage'
-import { chartLabel, currentMonday, workFrame, workLine } from '@/lib/work'
+import { inMinutes, oftenText, unitAfter, boxValue, type Rise } from '@/lib/programmeEdit'
+import { weekName, type Field } from '@/lib/programmes'
+import PlanBox, { BOX_WIDTHS, type PlanBoxField } from '@/components/PlanBox.vue'
+import PlanNumbers from '@/components/PlanNumbers.vue'
+import { Button } from '@/components/ui/button'
+import { FromDay } from '@/components/ui/from-day'
+import { InlineMessage } from '@/components/ui/inline-message'
+import { ProgrammeLede, type ActivityChart } from '@/components/ui/programme-chart'
 
-const props = defineProps<{
-  /** The programme tracker's id. */
-  tracker: string
-  /** The activity's key, which is its item's id (§8.6). */
-  activity: string
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** The activity's numbers and how they save (`useItemProgramme`). */
+    programme: ItemProgramme
+    /** The activity's line while it isn't running as planned (paused, ended, still to start). */
+    lede: ActivityChart['lede'] | null
+    /** An exercise's Weight; false for a mobility item, which has none (W8). */
+    weighted?: boolean
+    /** Prefix for the fields' ids, unique on the page. */
+    idBase: string
+    /** The page's content is under 440px wide (K348). */
+    narrow?: boolean
+  }>(),
+  { weighted: true, narrow: false },
+)
 
 const OFFLINE =
   'Can’t reach the server, so the programme can’t change now. Try again when you’re online.'
 
-const store = useProgrammesStore()
-const sync = useSyncStore()
-const barId = useId()
+const p = props.programme
+const afterPress = useAfterPress()
 
-const loadError = ref<string | null>(null)
-// The run's grid is the chart's (P4): read it, and again whenever the state lists a newer one.
-watch(
-  () => sync.runs[props.tracker]?.rev,
-  async () => {
-    const res = await store.ensureRun(props.tracker)
-    loadError.value = res && !res.ok ? res.message : null
-  },
-  { immediate: true },
-)
+/** The fields typed as whole numbers, as an ordinary activity's are (K269). */
+const WHOLE: Field[] = ['sets', 'reps', 'duration', 'target']
 
-const run = computed(() => store.byTracker[props.tracker] ?? null)
-const chart = computed(() => (run.value ? activityChart(run.value, props.activity) : null))
-const ended = computed(() => run.value!.status === 'ended')
-/** The activity's work chart (K180), found by its key in the run's work; none from an older
- * server, or for an activity the work leaves out. */
-const work = computed(() => {
-  const series = run.value!.work?.activities.find((a) => a.key === props.activity)
-  if (!series) return null
-  const current = currentMonday(run.value!)
+function box(key: BoxKey, field: Field, more: Omit<Partial<PlanBoxField>, 'key'>): PlanBoxField {
+  const whole = WHOLE.includes(field) && !inMinutes(field, p.style.value)
+  const label = p.label(field)
   return {
-    series,
-    frame: workFrame(run.value!),
-    current,
-    line: workLine(series, current, series.measure === 'work'),
-    label: chartLabel(series.name, series.measure),
+    key,
+    label,
+    value: p.text(key),
+    inputmode: whole ? 'numeric' : 'decimal',
+    maxlength: '7',
+    error: p.errors[key],
+    width: BOX_WIDTHS.NUM,
+    onInput: (ev) => {
+      const input = ev.target as HTMLInputElement
+      if (whole) input.value = wholeOnly(input.value)
+      p.type(key, input.value)
+    },
+    onChange: () => afterPress(() => p.commit(key)),
+    ...more,
   }
-})
-const paused = computed(() =>
-  activityOptions(run.value!, props.activity).some((o) => o.kind === 'resume-activity'),
+}
+
+const numbers = computed(() =>
+  p.fields.value.map((field) => {
+    if (inMinutes(field, p.style.value))
+      return box(field, field, { rowLabel: 'Time', unit: 'min', unitWords: 'in minutes' })
+    if (field === 'distance')
+      return box(field, field, {
+        label: 'Distance in km',
+        width: BOX_WIDTHS.TIMES,
+        rowLabel: 'Distance',
+        unit: 'km',
+        unitWords: 'in km',
+      })
+    return box(field, field, field === 'target' ? { width: BOX_WIDTHS.TIMES } : {})
+  }),
 )
-
-// -- the change sheet, and Show it in the plan (K148) --
-
-const sheet = ref<SheetStart | null>(null)
-const sheetKey = ref(0)
-const sheetOpen = ref(false)
-const sheetRef = useTemplateRef<InstanceType<typeof ChangeSheet>>('sheetRef')
-const shownChange = ref<{ preview: ChangePreview; sentence: string } | null>(null)
-const previewing = computed(() => shownChange.value !== null && !sheetOpen.value)
-const confirming = ref(false)
-
-/** A control opens the ChangeSheet with its change chosen, from today (ProgrammeChart card). */
-function open(kind: ChangeKind): void {
-  shownChange.value = null
-  sheet.value = {
-    title: `Change ${chart.value!.name}`,
-    options: activityOptions(run.value!, props.activity),
-    kind,
-    field: kind === 'set-value' ? chart.value!.field : null,
-    activity: props.activity,
-    from: run.value!.today,
-    scope: 'on',
-    undo: null,
-  }
-  sheetKey.value++
-  sheetOpen.value = true
+const kg = computed(() =>
+  p.has('weight') ? box('weight', 'weight', { label: 'Weight in kg', unit: 'kg' }) : null,
+)
+const rises = computed(() =>
+  p.rises.value.map((rise) => ({
+    rise,
+    label: p.label(rise.field),
+    box: box(`up-${rise.field}`, rise.field, {
+      label: `${p.label(rise.field)} increase`,
+      inputmode: 'decimal',
+      width: BOX_WIDTHS.DIGITS,
+      onInput: (ev) => p.type(`up-${rise.field}`, (ev.target as HTMLInputElement).value),
+    }),
+    after: riseAfter(rise),
+  })),
+)
+/** The words after an increase's box: "a week, up to 20", "kg a week", "% every 2 weeks". */
+function riseAfter(rise: Rise): string {
+  const unit = rise.how === 'rate' ? '% ' : unitAfter(rise.field).trimStart()
+  const most =
+    rise.max === null
+      ? ''
+      : `, up to ${boxValue(rise.field, rise.max, p.style.value)}${unitAfter(rise.field)}`
+  return `${unit.trim()} ${oftenText(rise.every)}${most}`.trim()
 }
 
-function onSheetOpen(next: boolean): void {
-  sheetOpen.value = next
-  if (next) shownChange.value = null
-  else if (!shownChange.value) sheet.value = null
-}
+/** "This week is a deload.": a week whose numbers aren't the plan's usual ones says so. */
+const weekLabel = computed(() => {
+  const week = p.week.value
+  if (!week?.label) return null
+  return `${week.current ? 'This week' : weekName(week)} is a ${week.label.toLowerCase()}.`
+})
+const LINE = 'flex min-h-(--set-control) items-center gap-x-(--label-gap)'
+const LABEL = 'label flex-none basis-(--label-col) text-(length:--set-label) leading-[1.3] text-ink'
+const WORDS = 'text-(length:--set-text) leading-normal text-ink'
 
-/**
- * Resolves once the closing sheet has left the page, after its closing animation, and a task
- * later: its focus scope hands focus back then, and the bar must take it after that.
- */
-function sheetGone(): Promise<void> {
-  return new Promise((resolve) => {
-    const check = () =>
-      document.querySelector('[data-testid="change-sheet"]')
-        ? requestAnimationFrame(check)
-        : setTimeout(resolve)
-    check()
-  })
-}
-
-async function onShowInPlan(preview: ChangePreview, sentence: string): Promise<void> {
-  shownChange.value = { preview, sentence }
+/** Undo goes with its line, so focus goes on to Change day, which comes in its place. */
+async function undo(): Promise<void> {
+  p.undo()
+  await p.settled()
   await nextTick()
-  await sheetGone()
-  document.getElementById(barId)?.focus()
+  if (!p.saved.value) document.getElementById('item-from-day-change')?.focus()
 }
-
-function onDone(): void {
-  shownChange.value = null
-  sheet.value = null
-}
-
-async function confirmFromBar(): Promise<void> {
-  confirming.value = true
-  await sheetRef.value!.confirmChange()
-  confirming.value = false
-}
-
-/** Set weight, or Set reps or Set time: named for the field the chart shows (spec §9.4). */
-const setLabel = computed(() => FIELD_WORDS[chart.value!.field as Field].set)
-
-const CONTROL =
-  'folded:h-auto folded:min-h-12 folded:gap-2 folded:px-2 folded:py-1 folded:leading-5 folded:whitespace-normal'
 </script>
 
 <!--
-  An activity's Programme row's content (ProgrammeChart card, K145, spec §9.4): the lede, the
-  step chart from the run's grid, the line when it ends short, the activity's work under a "Work"
-  heading (WorkChart card, K180), then its controls, each opening the
-  ChangeSheet from today with its change chosen. Offline, the controls are disabled with one line
-  saying why (spec §11.2). Show it in the plan (K148) puts the sheet away and shows the run's plan
-  with the change in its cells here, with the overview's bar at the foot.
+  A programme activity's plan (ItemPage card, K505, K506; mockup 261230-today-and-activity-modal):
+  This week's plan as an ordinary activity's page has it. Its numbers are in the same boxes, then
+  its weight and sides, then Increase, a row for each number that goes up, then the days it is best
+  done on (the slot) and the day changes count from. A number saves as its box is left; a line then
+  says the weeks it made, with Undo, in the from line's place. Measure and Sides are the
+  programme's own, so they are words. Where nothing can change (offline, a past week, an ended
+  run), the plan is words, in the `words` slot.
 -->
 <template>
-  <InlineMessage v-if="loadError && !run" tone="error" data-testid="programme-error">{{
-    loadError
-  }}</InlineMessage>
-  <template v-if="run && chart">
-    <ProgrammeLede :lede="chart.lede" data-testid="programme-lede" />
-    <!-- The page's foot keeps clear of the bar, as the overview's does. -->
-    <ProgrammeGrid
-      v-if="previewing"
-      class="mb-56"
-      :grid="shownChange!.preview.grid"
-      :kind="run.kind"
-      mode="preview"
-      :changes="shownChange!.preview.cells"
-      label="The plan with the change, week by week"
-      :item-href="(key) => itemHref(tracker, key)"
-    />
-    <template v-else>
-      <ProgrammeChart :chart="chart" />
-      <InlineMessage v-if="chart.endsShort" tone="info" data-testid="activity-ends-short">{{
-        chart.endsShort
-      }}</InlineMessage>
-      <!-- The activity's work, as the overview's Work tab draws it (WorkChart card, K180). -->
-      <div v-if="work" class="flex flex-col gap-3" data-testid="activity-work">
-        <h3 class="label text-(length:--set-label) leading-[1.3] font-semibold text-ink">Work</h3>
-        <p :class="LEDE" data-testid="activity-work-line">
-          {{ work.line.before }}<b class="font-semibold text-ink">{{ work.line.value }}</b
-          >{{ work.line.after }}
-        </p>
-        <WorkLegend />
-        <WorkChart
-          :series="work.series"
-          :frame="work.frame"
-          :current="work.current"
-          :height="200"
-          :label="work.label"
-        />
+  <InlineMessage
+    v-if="p.loadError.value && !p.run.value"
+    tone="error"
+    data-testid="programme-error"
+    >{{ p.loadError.value }}</InlineMessage
+  >
+  <ProgrammeLede v-if="lede" :lede="lede" data-testid="programme-lede" />
+  <p v-if="weekLabel" :class="LEDE" data-testid="programme-week-label">{{ weekLabel }}</p>
+  <div
+    v-if="p.editable.value"
+    class="flex flex-col gap-(--item-line-gap,8px)"
+    data-slot="plan-fields"
+    data-testid="programme-plan"
+  >
+    <PlanNumbers :fields="numbers" :id-base="idBase" :narrow="narrow" />
+    <!-- A run has no sets, amount or sides (K239): its measure says so. -->
+    <div v-if="p.style.value.measure === 'run'" :class="LINE">
+      <span :class="LABEL">Measure</span><span :class="WORDS">Run</span>
+    </div>
+    <div v-if="kg" class="flex flex-col gap-1">
+      <div :class="LINE">
+        <label :for="`${idBase}-weight`" :class="LABEL"
+          >Weight<span class="sr-only"> in kg</span></label
+        >
+        <PlanBox :field="kg" :id-base="idBase" />
       </div>
-      <template v-if="!ended">
-        <InlineMessage v-if="store.offline" tone="info" data-testid="activity-offline">{{
-          OFFLINE
-        }}</InlineMessage>
-        <div
-          class="flex flex-wrap gap-3 folded:grid folded:grid-cols-2"
-          data-testid="activity-controls"
-        >
-          <Button
-            :class="CONTROL"
-            :disabled="store.offline"
-            data-testid="activity-set-value"
-            @click="open('set-value')"
-            ><Pencil :stroke-width="1.5" />{{ setLabel }}</Button
-          >
-          <Button
-            :class="CONTROL"
-            :disabled="store.offline"
-            data-testid="activity-set-increase"
-            @click="open('set-increase')"
-            ><TrendingUp :stroke-width="1.5" />Set increase</Button
-          >
-          <Button
-            v-if="paused"
-            :class="CONTROL"
-            :disabled="store.offline"
-            data-testid="activity-resume"
-            @click="open('resume-activity')"
-            ><Play :stroke-width="1.5" />Resume activity</Button
-          >
-          <Button
-            v-else
-            :class="CONTROL"
-            :disabled="store.offline"
-            data-testid="activity-pause"
-            @click="open('pause-activity')"
-            ><Pause :stroke-width="1.5" />Pause activity</Button
-          >
-          <Button
-            :class="CONTROL"
-            :disabled="store.offline"
-            data-testid="activity-end"
-            @click="open('end-activity')"
-            ><CircleStop :stroke-width="1.5" />End activity</Button
-          >
-        </div>
-      </template>
-    </template>
-
+      <InlineMessage v-if="kg.error" :id="`${idBase}-weight-error`" tone="error">{{
+        kg.error
+      }}</InlineMessage>
+    </div>
+    <div v-else-if="weighted" :class="LINE">
+      <span :class="LABEL">Weight</span><span :class="WORDS">Bodyweight</span>
+    </div>
+    <div v-if="p.perSide.value" :class="LINE">
+      <span :class="LABEL">Sides</span><span :class="WORDS">Each side</span>
+    </div>
     <div
-      v-if="previewing"
-      :id="barId"
-      role="region"
-      :aria-labelledby="`${barId}-words`"
-      tabindex="-1"
-      class="fixed inset-x-0 bottom-0 z-30 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-line bg-panel px-(--screen-pad-x) py-3.5 shadow-overlay focus:outline-none print:hidden"
-      data-testid="change-preview-bar"
+      v-if="rises.length"
+      role="group"
+      :aria-labelledby="`${idBase}-increase-label`"
+      class="flex gap-x-(--label-gap)"
+      :class="narrow ? 'flex-col gap-y-1' : 'items-start'"
+      data-testid="plan-increase"
     >
-      <p
-        :id="`${barId}-words`"
-        class="min-w-0 flex-[1_1_320px] text-(length:--set-text) leading-[1.45] text-ink"
+      <span
+        :id="`${idBase}-increase-label`"
+        :class="[
+          LABEL,
+          !narrow && 'flex min-h-(--set-control) items-center',
+          narrow && 'basis-auto',
+        ]"
+        >Increase</span
       >
-        <b class="font-semibold">Previewing a change.</b> {{ shownChange!.sentence }} Not saved yet.
-      </p>
-      <div
-        class="flex flex-wrap gap-3 folded:grid folded:basis-full folded:grid-cols-2 folded:gap-2"
-      >
-        <Button :class="CONTROL" data-testid="change-preview-back" @click="onSheetOpen(true)"
-          ><ChevronLeft :stroke-width="1.5" />Back to the change</Button
-        >
-        <Button
-          variant="primary"
-          :class="CONTROL"
-          :busy="confirming"
-          data-testid="change-preview-confirm"
-          @click="confirmFromBar"
-          >Confirm change</Button
-        >
+      <div class="flex min-w-0 flex-col gap-2">
+        <template v-for="{ rise, label, box: up, after } in rises" :key="rise.field">
+          <div
+            class="flex min-h-(--set-control) flex-wrap items-center gap-x-1.5"
+            :class="WORDS"
+            :data-testid="`plan-increase-${rise.field}`"
+          >
+            <span>{{ label }}</span>
+            <span aria-hidden="true">{{ rise.by < 0 ? '' : '+' }}</span>
+            <PlanBox :field="up" :id-base="idBase" named />
+            <span>{{ after }}</span>
+          </div>
+          <InlineMessage v-if="up.error" :id="`${idBase}-${up.key}-error`" tone="error">{{
+            up.error
+          }}</InlineMessage>
+        </template>
       </div>
     </div>
-
-    <ChangeSheet
-      v-if="sheet"
-      ref="sheetRef"
-      :key="sheetKey"
-      :open="sheetOpen"
-      :run="run"
-      :start="sheet"
-      :preview="(request) => store.previewChange(tracker, request)"
-      :confirm="(request, rev) => store.confirmChange(tracker, request, rev)"
-      @update:open="onSheetOpen"
-      @show-in-plan="onShowInPlan"
-      @done="onDone"
-    />
-  </template>
+  </div>
+  <slot v-else name="words" />
+  <InlineMessage
+    v-if="p.run.value && p.live.value && p.offline.value"
+    tone="info"
+    data-testid="activity-offline"
+    >{{ OFFLINE }}</InlineMessage
+  >
+  <slot />
+  <!-- What the last number did, said to a screen reader as it comes. -->
+  <div role="status" class="empty:hidden" data-testid="plan-saved-status">
+    <div
+      v-if="p.saved.value"
+      class="flex items-center justify-between gap-3 rounded-sm border border-line bg-panel py-2 pr-1 pl-3"
+      data-testid="plan-saved"
+    >
+      <p class="min-w-0 text-(length:--set-text) leading-[1.45] text-ink">
+        <b class="font-semibold">{{ p.saved.value.lead }}</b> {{ p.saved.value.rest }}
+      </p>
+      <Button
+        variant="quiet"
+        size="sm"
+        class="flex-none"
+        :disabled="p.offline.value || p.saving.value > 0"
+        data-testid="plan-undo"
+        @click="undo"
+        ><Undo2 :stroke-width="1.5" />Undo</Button
+      >
+    </div>
+  </div>
+  <InlineMessage v-if="p.undoError.value" tone="error" data-testid="plan-undo-error">{{
+    p.undoError.value
+  }}</InlineMessage>
+  <FromDay
+    v-if="p.editable.value && !p.saved.value && p.fromDay.value !== null"
+    id="item-from-day"
+    :words="p.fromLine.value"
+    :options="p.fromOptions.value"
+    :model-value="p.fromDay.value"
+    @update:model-value="p.pickDay"
+  />
 </template>

@@ -796,11 +796,7 @@ export function increaseOf(
   log: LogEntry[],
   key: string,
 ): { field: Field; how: 'add' | 'rate' } | null {
-  const added = log.find(
-    (e) => e.change.type === 'add-activity' && (e.change.activity as DocActivity).key === key,
-  )
-  const activity =
-    doc.activities.find((a) => a.key === key) ?? (added?.change.activity as DocActivity | undefined)
+  const activity = docActivity({ doc, log }, key)
   if (!activity) return null
   for (const field of ['weight', 'reps', 'duration', 'distance', 'sets', 'target'] as Field[]) {
     const rule = activity[field]
@@ -815,6 +811,22 @@ export function increaseOf(
 export function increaseLabel(increase: { field: Field; how: 'add' | 'rate' }): string {
   const unit = increase.how === 'rate' ? '%' : INCREASE_UNIT[increase.field]
   return `Increase in ${unit} a week`
+}
+
+/** The activity as the run's document writes it, or as the change that added it does. */
+export function docActivity(run: Pick<Run, 'doc' | 'log'>, key: string): DocActivity | undefined {
+  const added = run.log.find(
+    (e) => e.change.type === 'add-activity' && (e.change.activity as DocActivity).key === key,
+  )
+  return (
+    run.doc.activities.find((a) => a.key === key) ??
+    (added?.change.activity as DocActivity | undefined)
+  )
+}
+
+/** A number in a run's document, or the value the run gave the parameter it names. */
+export function resolved(run: Pick<Run, 'params'>, v: unknown): number {
+  return typeof v === 'string' && v.startsWith('$') ? run.params[v.slice(1)]! : Number(v)
 }
 
 /** A number as typed, with a comma for a decimal point too; left as typed for the server to refuse. */

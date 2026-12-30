@@ -2,7 +2,7 @@ A programme's or a plain tracker's work, week by week: a column per week outline
 
 ## Use
 
-- **Where:** on a programme, two places, one chart (K180, work-charts spec §4). The **Work tab** of a programme's overview (`#/programme/<tracker>`), between Plan and Changes: the whole programme's work, then each activity's. And an activity's **item page**, in its Programme row under the step chart (ProgrammeChart card).
+- **Where:** on a programme, two places, one chart (K180, work-charts spec §4). The **Work tab** of a programme's overview (`#/programme/<tracker>`), between Plan and Changes: the whole programme's work, then each activity's. And an activity's **item page**, in its Charts, beside the step chart (K507; ProgrammeChart and ItemPage cards).
 - **What it counts** (K179): work is weight × reps × sets, in kg. An activity without weight counts total reps, or seconds held for a hold; cardio counts distance in km, or time in minutes without one. A chart counts one measure: the total adds the weighted activities only. Every amount is the server's (P4).
 - **The column** (K180, option 1A), as an SVG drawn at the chart's own width, so its text stays 16px at every size:
   - **Planned** is the column's outline: 1.5px `ink-secondary` for this week and the weeks before it; dashed `control-border` (5 on, 4 off; 4 on, 3 off when the columns are narrow) for the weeks to come. A week that plans nothing (paused, ended, before the activity starts) has no outline.
@@ -39,9 +39,9 @@ At `#/work/<tracker>`, reached from the Sidebar's **Progress** (`trending-up`, "
 
 ## The item page
 
-**A plain activity** (K289): inside This week's plan, under the fields and the FromDay line: "Work" (`label` at 600), its line in `body` `ink-secondary` ("This week: **105 reps** of 127 reps planned."), the legend without "Still to come" beside "Work" (K330), and its chart (158px), labelled by date. None for a run or a food. Offline with nothing read yet, one line in its place: "Can’t reach the server, so the work chart couldn’t load. Try again when you’re online."
+**A plain activity** (K289): in Charts, the section that ends the page (K507): "Work" (`label` at 600), its line in `body` `ink-secondary` ("This week: **105 reps** of 127 reps planned."), the legend without "Still to come" beside "Work" (K330), and its chart (158px), labelled by date. None for a run or a food. Offline with nothing read yet, one line in its place: "Can’t reach the server, so the work chart couldn’t load. Try again when you’re online."
 
-**A programme's activity:** in the activity's Programme row, under the step chart and its ends-short line, before the activity's controls: "Work" (`label` at 600), the activity's line in `body` `ink-secondary`, the legend and its chart (200px). It is left out while a change is previewed in the plan, and when the server sends no work.
+**A programme's activity:** in Charts, beside its step chart, or under it folded (K507): "Work" (`label` at 600), the activity's line in `body` `ink-secondary`, the legend and its chart (200px). It is left out while a change is previewed in the plan, and when the server sends no work.
 
 ## States
 
@@ -66,7 +66,7 @@ At `#/work/<tracker>`, reached from the Sidebar's **Progress** (`trending-up`, "
 
 ## For the app
 
-`src/components/ui/work-chart/`: `WorkChart` (`dated` labels a plain tracker's weeks by date) and `WorkLegend` (`to-come` false leaves out "Still to come"). The words are `src/lib/work.ts`'s; the Work tab is `ProgrammeWork`; a programme item page's section is `ItemProgramme`'s. A plain tracker's work comes from `src/stores/work.ts` (`GET /api/trackers/<id>/work`): its page is `TrackerWorkPage`, its activity's section `ItemWork`. Test ids, as in the preview:
+`src/components/ui/work-chart/`: `WorkChart` (`dated` labels a plain tracker's weeks by date) and `WorkLegend` (`to-come` false leaves out "Still to come"). The words are `src/lib/work.ts`'s; the Work tab is `ProgrammeWork`; an activity's page draws it in `ItemCharts`, a programme's or a plain one's. A plain tracker's work comes from `src/stores/work.ts` (`GET /api/trackers/<id>/work`): its page is `TrackerWorkPage`. Test ids, as in the preview:
 
 | Element                                     | Test id                                                      |
 | ------------------------------------------- | ------------------------------------------------------------ |

@@ -150,19 +150,15 @@ for (const [width, height] of [
       }
     })
 
-    test('two columns: the plan and its Work at the left; Notes, Details and Recent weeks at the right; Remove in the foot', async ({
+    test('two columns: the plan at the left; Notes, Details and Recent weeks at the right; Charts under both; Remove in the foot', async ({
       page,
     }) => {
       await openApp(page)
       await openPushUps(page)
       const m = await box(modal(page))
       const plan = modal(page).getByTestId('item-plan')
-      const table = await box(plan.locator('[data-slot="plan-boxes"]'))
-      const work = await box(plan.getByTestId('activity-work'))
-      // Work under the plan's fields, in its column (K327).
-      expect(Math.abs(work.x - table.x)).toBeLessThan(2)
-      expect(work.y).toBeGreaterThan(table.y + table.height)
       const p = await box(plan)
+      const work = await box(modal(page).getByTestId('activity-work'))
       // Remove then Save at the foot's right end, under the body (K332, K377).
       const remove = await box(modal(page).getByTestId('item-remove-button'))
       const body = await box(modal(page).locator('[data-slot="page-dialog-body"]'))
@@ -180,6 +176,11 @@ for (const [width, height] of [
       }
       expect(details.y).toBeGreaterThan(notes.y + notes.height - 1)
       expect(weeks.y).toBeGreaterThan(details.y + details.height - 1)
+      // The charts end the page, across both columns (K507).
+      const charts = await box(modal(page).getByTestId('item-charts'))
+      expect(Math.abs(charts.x - p.x)).toBeLessThan(1)
+      expect(Math.abs(charts.x + charts.width - (notes.x + notes.width))).toBeLessThan(1)
+      expect(charts.y).toBeGreaterThan(Math.max(p.y + p.height, weeks.y + weeks.height) - 1)
       // Nothing sticks out of the modal's sides.
       for (const b of [notes, details, weeks, remove, work])
         expect(b.x + b.width).toBeLessThanOrEqual(m.x + m.width)

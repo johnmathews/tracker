@@ -342,6 +342,9 @@ The overview grid is one component used for the start preview (§9.1), the runni
 
 ### 9.4 The activity page
 
+Since 2026-12-30 a programme's activity has an ordinary activity's page instead: its numbers in
+boxes in This week's plan, and its charts at the end (K505 to K507). This was the first version.
+
 The item page gains a **Programme** section:
 
 - a lede over the chart: this week's plan, or a pause, which leads in `paused-ink` at 600 as the

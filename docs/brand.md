@@ -334,6 +334,9 @@ The same day (K434, K435, mockup `261229-today-and-colours`) each tracker could 
 under its name, picked from the ColourSwatches on Customise trackers.
 The same day (K441, K442, mockup `261229-sidebar-steady`) the sidebar's Manage trackers got one height on
 every screen, and Arrange trackers became Customise trackers.
+On 2026-12-30 (K502, K503, K505 to K507, mockup `261230-today-and-activity-modal`) a row on Today got its plan
+in words under the name, "2 sets of 15", and each of its lists is centred by itself. A programme's activity got
+the page every other activity has, its numbers saved as they are typed, with Undo. Charts end that page.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 
@@ -379,7 +382,7 @@ before editing here.
 
 PlannerScreen is a layout, not a primitive, so it has no Vue primitive or style guide section.
 Its class lists are `src/lib/screens.ts`, its preview draws the layout live, and the app is where
-it is checked. TodayScreen is a layout too: it is built from DayMark, Chip, SectionHeader and
+it is checked. TodayScreen is a layout too: it is built from DayMark, SectionHeader and
 IconButton in `src/components/TodayScreen.vue` and `TodayGroup.vue`.
 
 Step 3 is checked: `src/styleguide/__tests__/complete.spec.ts` fails while a folder in

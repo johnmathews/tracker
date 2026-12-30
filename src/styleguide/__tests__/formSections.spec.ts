@@ -52,4 +52,25 @@ describe('ItemPageSection', () => {
       'true',
     )
   })
+
+  it('shows a programme’s activity, whose number saves with a line and Undo (K505, K506)', async () => {
+    wrapper = mount(ItemPageSection, { attachTo: document.body })
+    await show('Programme')
+    await flushPromises()
+    const page = wrapper.get('#sg-item-page-programme')
+    expect(page.get('[data-testid="item-plan"]').text()).toContain('This week is a deload.')
+    expect(page.find('[data-testid="item-charts"] [data-testid="programme-chart"]').exists()).toBe(
+      true,
+    )
+    const weight = page.get<HTMLInputElement>('input[data-field="weight"]')
+    const was = weight.element.value
+    await weight.setValue('50')
+    await weight.trigger('change')
+    await flushPromises()
+    expect(page.get('[data-testid="plan-saved"]').text()).toContain(`Weight ${was} kg → 50 kg`)
+    await page.get('[data-testid="plan-undo"]').trigger('click')
+    await flushPromises()
+    expect(weight.element.value).toBe(was)
+    expect(page.find('[data-testid="plan-saved"]').exists()).toBe(false)
+  })
 })

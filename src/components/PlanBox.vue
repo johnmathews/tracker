@@ -1,7 +1,17 @@
 <script lang="ts">
 /** One of a plan's boxes: its value, how it is typed, and what it says when something is wrong. */
 export type PlanBoxField = {
-  key: 'sets' | 'reps' | 'minutes' | 'distance' | 'perDay' | 'unit' | 'target'
+  key:
+    | 'sets'
+    | 'reps'
+    | 'duration'
+    | 'minutes'
+    | 'distance'
+    | 'weight'
+    | 'perDay'
+    | 'unit'
+    | 'target'
+    | `up-${string}`
   /** Its label over the box, or its name where the words around it are its label (the goal). */
   label: string
   value: string
@@ -23,6 +33,20 @@ export type PlanBoxField = {
   onInput: (ev: Event) => void
   onChange: () => void
 }
+
+/** The boxes' widths, at the page's scale. */
+export const BOX_WIDTHS = {
+  /** Sets and an amount: 92u, as In kg's box. */
+  NUM: 'w-[max(92px,calc(var(--u)*92))]',
+  /** Minutes and Distance in km, whose words in an empty box are longer, and a unit sits inside. */
+  WIDE: 'w-[max(164px,calc(var(--u)*164))]',
+  /** Times a week: 120u. */
+  TIMES: 'w-[max(120px,calc(var(--u)*120))]',
+  /** The goal's numbers, one or two digits, and what a programme's go up by (K505): 52u. */
+  DIGITS: 'w-[max(52px,calc(var(--u)*52))]',
+  /** What a count counts: 112u. */
+  UNIT: 'w-[max(112px,calc(var(--u)*112))]',
+} as const
 
 /** A press on a box outside its number (its edge, its unit, its touch strip, K349) puts the cursor
  * in the number: a plan's box, and In kg's. */

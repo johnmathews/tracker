@@ -2,7 +2,7 @@ A change to a running programme in two steps on the Dialog: the change first, th
 
 ## Use
 
-- **Where:** every change to a programme from the app (spec §7). A later week's cell in the ProgrammeGrid opens it with **Change from here** (from that week's Monday) or **Edit this week** (That week only). The activity's controls on its item page open it too (ProgrammeChart: Set weight, Set increase, Pause activity, End activity), from today, as do the overview's Pause programme, Go to week and Add activity.
+- **Where:** every change to a programme from the app (spec §7). A later week's cell in the ProgrammeGrid opens it with **Change from here** (from that week's Monday) or **Edit this week** (That week only). Pause, Resume and End in the foot of an activity's page open it too (ItemPage card), from today; its weight, sets and increase are typed on the page itself (K506), as do the overview's Pause programme, Go to week and Add activity.
 - **The Dialog card, nothing new** (K144): its scrim, panel, head with Close, sizes and focus rules, at the page's size, and 16px from each edge on a phone. One sheet at a time.
 - **Two steps** (K144), and the plan too (K148). The first line of each, above the title, says which: "Step 1 of 2", "Step 2 of 2", in `caption` weight 600, `ink-secondary`.
 - **The title** names the activity or the programme: "Change Barbell row", "Change Beginner 5×5".

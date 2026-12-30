@@ -7,6 +7,8 @@ import type { ActivityChart, ChartWeek } from './chart'
 const props = defineProps<{
   /** The activity's weeks, as the run's grid has them (`activityChart`). */
   chart: ActivityChart
+  /** The chart's height: 290, or 240 folded, when not given. An activity's page gives 200 (K507). */
+  height?: number
 }>()
 
 /** The plot's margins: the value axis at the left, change labels above, week numbers below. */
@@ -20,7 +22,7 @@ const { width } = useElementSize(host)
 const folded = useMediaQuery(FOLDED)
 /** Drawn at the chart's own width, so its text stays 16px at every size (K145). */
 const W = computed(() => Math.max(280, Math.round(width.value)))
-const H = computed(() => (folded.value ? 240 : 290))
+const H = computed(() => props.height ?? (folded.value ? 240 : 290))
 const n = computed(() => props.chart.weeks.length)
 const cw = computed(() => (W.value - L - R) / n.value)
 const bottom = computed(() => H.value - B)

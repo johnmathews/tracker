@@ -137,13 +137,17 @@ async function openNew(page: Page): Promise<void> {
  */
 function measure(
   page: Page,
-): Promise<{ need: number; avail: number; scrolls: boolean; foot: number }> {
+): Promise<{ need: number; avail: number; scrolls: boolean; foot: number; charts: number }> {
   return page.evaluate(() => {
     const dlg = document.querySelector<HTMLElement>('[data-slot="page-dialog"]')!
     const body = dlg.querySelector<HTMLElement>('[data-slot="page-dialog-body"]')!
     const foot = dlg.querySelector<HTMLElement>('[data-slot="page-dialog-foot"]')
     const u = Math.min(Math.max(Math.min(innerWidth / 1280, innerHeight / 800), 0.75), 1.6)
+    // Charts and the gap over it (K507): what ends the page, under the rest.
+    const charts = dlg.querySelector<HTMLElement>('[data-testid="item-charts"]')
+    const above = charts?.previousElementSibling?.getBoundingClientRect().bottom ?? 0
     return {
+      charts: charts ? Math.round(charts.getBoundingClientRect().bottom - above) : 0,
       need: Math.round(dlg.offsetHeight - body.clientHeight + body.scrollHeight),
       avail: Math.round(innerHeight - 2 * 48 * u),
       scrolls: body.scrollHeight > body.clientHeight,
@@ -186,7 +190,7 @@ function style(page: Page, selector: string, prop: string, pseudo?: string): Pro
 test.describe('on a laptop, 1280 × 800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('a new exercise fits with no scrolling, and Squats with its Work and eight weeks but for the foot, in tiles (K330, K332)', async ({
+  test('a new exercise fits with no scrolling, and Squats with its eight weeks but for the foot and its Charts, in tiles (K330, K332, K507)', async ({
     page,
   }, info) => {
     await open(page, 'tiles')
@@ -207,9 +211,10 @@ test.describe('on a laptop, 1280 × 800', () => {
     )
     expect(item.avail).toBe(704)
     // The foot (K332) costs its height, as the mockup 261218-activity-modal measured: Squats' head
-    // and sections still fit, and its body scrolls by no more than the foot.
+    // and sections still fit. Its Charts are under them, a scroll away (K507).
+    expect(item.charts).toBeGreaterThan(0)
     expect(item.foot).toBeGreaterThan(0)
-    expect(item.need - item.foot).toBeLessThanOrEqual(item.avail)
+    expect(item.need - item.foot - item.charts).toBeLessThanOrEqual(item.avail)
     // A new exercise has Save alone in its foot (K377), and no Recent weeks: it fits.
     expect(fresh.foot).toBeGreaterThan(0)
     expect(fresh.need).toBeLessThanOrEqual(fresh.avail)
@@ -233,8 +238,8 @@ test.describe('on a laptop, 1280 × 800', () => {
       console.log(`fit ${look}: new ${fresh.need} Squats ${item.need} of ${item.avail}`)
       // Dividers and bands take less height than tiles (the mockup's Fit table). With the foot
       // (K332) Squats comes within a few pixels of the window on a Mac, and Linux's fonts differ,
-      // so the foot's height is left out here as in tiles.
-      expect(item.need - item.foot).toBeLessThanOrEqual(item.avail)
+      // so the foot's height is left out here as in tiles, and Charts, a scroll away (K507).
+      expect(item.need - item.foot - item.charts).toBeLessThanOrEqual(item.avail)
       expect(fresh.need).toBeLessThanOrEqual(fresh.avail)
     })
   }

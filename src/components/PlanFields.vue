@@ -6,7 +6,8 @@ import { wholeNumberError, wholeOnly, type useExerciseForm } from '@/composables
 import type { useCardioForm } from '@/composables/cardioForm'
 import type { useMeasureForm } from '@/composables/measureForm'
 import { LOG_OPTIONS, MEASURE_OPTIONS, type PlanKind } from '@/lib/trackerTypes'
-import PlanBox, { focusBox, type PlanBoxField } from '@/components/PlanBox.vue'
+import PlanBox, { BOX_WIDTHS, focusBox, type PlanBoxField } from '@/components/PlanBox.vue'
+import PlanNumbers from '@/components/PlanNumbers.vue'
 import PerSideToggle from '@/components/PerSideToggle.vue'
 import { InlineMessage } from '@/components/ui/inline-message'
 import { SegmentedControl } from '@/components/ui/segmented-control'
@@ -65,16 +66,7 @@ const emit = defineEmits<{
  * column, the box with `unit` inside, `unitWords` finishing the label for a screen reader, and
  * `rowPlaceholder` in an empty one. A food's or a habit's are its goal (`goal`, below).
  */
-/** Sets and an amount: 92u, as In kg's box. */
-const NUM = 'w-[max(92px,calc(var(--u)*92))]'
-/** Minutes and Distance in km, whose words in an empty box are longer, and a unit sits inside. */
-const WIDE = 'w-[max(164px,calc(var(--u)*164))]'
-/** Times a week: 120u. */
-const TIMES = 'w-[max(120px,calc(var(--u)*120))]'
-/** The goal's numbers, one or two digits: 52u. */
-const DIGITS = 'w-[max(52px,calc(var(--u)*52))]'
-/** What a count counts: 112u. */
-const UNIT = 'w-[max(112px,calc(var(--u)*112))]'
+const { NUM, WIDE, TIMES, DIGITS, UNIT } = BOX_WIDTHS
 /** A box left by a press waits for it to land: saving can move the page (K430). */
 const afterPress = useAfterPress()
 const change = () => afterPress(() => emit('change'))
@@ -203,9 +195,9 @@ const goal = computed(() => {
     daysWord: days.value.trim() === '1' ? 'day a week' : 'days a week',
   }
 })
-/** Every box on show, for the messages under them. */
-const fields = computed(() =>
-  goal.value ? [...(goal.value.count ?? []), goal.value.days] : columns.value,
+/** The goal's boxes, for the messages under them. */
+const goalFields = computed(() =>
+  goal.value ? [...(goal.value.count ?? []), goal.value.days] : [],
 )
 /** A line of the label column: a control's height. */
 const LINE = 'min-h-(--set-control)'
@@ -304,60 +296,7 @@ function onKgBlur(): void {
     data-slot="plan-fields"
     :data-narrow="narrow ? '' : undefined"
   >
-    <!-- A narrow page (K348): a row to each number, its label in the label column, a 96px box
-         beside it with its unit inside, 8px apart so the boxes' touch areas meet (K349). -->
-    <div
-      v-if="columns.length && narrow"
-      :id="`${idBase}-plan-rows`"
-      class="flex flex-col gap-2"
-      data-slot="plan-rows"
-      data-testid="plan-rows"
-    >
-      <div
-        v-for="col in columns"
-        :key="col.key"
-        class="grid grid-cols-[var(--label-col)_max(96px,calc(var(--u)*96))] items-center gap-x-(--label-gap)"
-        :class="col.disabled && 'opacity-40'"
-        data-slot="plan-row"
-        :data-testid="`plan-row-${col.key}`"
-      >
-        <label
-          :id="`${idBase}-${col.key}-label`"
-          :for="`${idBase}-${col.key}`"
-          class="label text-(length:--set-label) leading-[1.3] text-ink"
-          data-slot="plan-row-label"
-          >{{ col.rowLabel ?? col.label
-          }}<span v-if="col.unitWords" class="sr-only">{{ ` ${col.unitWords}` }}</span></label
-        >
-        <PlanBox :field="col" :id-base="idBase" row />
-      </div>
-    </div>
-    <!-- A wide page (K406, mockup 261223-calm-activity-modal, Q2 B): each number its own box with
-         its label over it, drawn as In kg's box is. -->
-    <div
-      v-else-if="columns.length"
-      class="flex flex-wrap items-start gap-x-[max(16px,calc(var(--u)*16))] gap-y-2"
-      data-slot="plan-boxes"
-      data-testid="plan-boxes"
-    >
-      <div
-        v-for="col in columns"
-        :key="col.key"
-        class="flex flex-col gap-1"
-        :class="col.disabled && 'opacity-40'"
-        data-slot="plan-box-field"
-        :data-testid="`plan-box-${col.key}`"
-      >
-        <label
-          :id="`${idBase}-${col.key}-label`"
-          :for="`${idBase}-${col.key}`"
-          class="label text-(length:--set-label) leading-[1.3] font-semibold whitespace-nowrap text-ink"
-          data-slot="plan-box-label"
-          >{{ col.label }}</label
-        >
-        <PlanBox :field="col" :id-base="idBase" />
-      </div>
-    </div>
+    <PlanNumbers v-if="columns.length" :fields="columns" :id-base="idBase" :narrow="narrow" />
     <template v-if="goal">
       <SegmentedControl
         :model-value="measureForm.measure.value"
@@ -410,7 +349,7 @@ function onKgBlur(): void {
         </div>
       </div>
     </template>
-    <template v-for="field in fields" :key="field.key">
+    <template v-for="field in goalFields" :key="field.key">
       <InlineMessage v-if="field.error" :id="`${idBase}-${field.key}-error`" tone="error">{{
         field.error
       }}</InlineMessage>

@@ -28,9 +28,9 @@ const OPEN_LEDE = activityChart(OPEN_ENDED, 'deadlift')!.lede
 </script>
 
 <!-- The card's charts, drawn by the app's own ProgrammeChart from the example run
-     (programmeExamples.ts): today Wed 16 Dec, in week 4. Each has the lede over it, as the item
-     page's Programme row (ItemProgramme) shows it; the ends-short line and the activity's controls
-     are ItemProgramme's, not the chart's. -->
+     (programmeExamples.ts): today Wed 16 Dec, in week 4. Each has the lede over it, as Charts on
+     an activity's page (ItemCharts, K507) shows it; the ends-short line is ItemCharts's, not the
+     chart's. -->
 <template>
   <ExampleGroup>
     <StateExample v-for="c in CHARTS" :key="c.id" :state="c.state" class="w-full">

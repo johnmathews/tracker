@@ -2,9 +2,11 @@ import type { ExerciseMeasure } from '@/lib/storage'
 import {
   activityMeasure,
   dayText,
+  docActivity,
   increaseOf,
   madeOnText,
   reasonText,
+  resolved,
   runMeta,
   setsLine,
   valueText,
@@ -15,7 +17,6 @@ import {
   weekdayText,
   type ActivityState,
   type Cell,
-  type DocActivity,
   type Field,
   type LogEntry,
   type Run,
@@ -113,25 +114,12 @@ function dayIndex(monday: string, day: string): number {
   return Math.round((at(day) - at(monday)) / 86_400_000)
 }
 
-/** The activity as the run's document writes it, or as the change that added it does. */
-function docActivity(run: Run, key: string): DocActivity | undefined {
-  const added = run.log.find(
-    (e) => e.change.type === 'add-activity' && (e.change.activity as DocActivity).key === key,
-  )
-  return run.doc.activities.find((a) => a.key === key) ?? (added?.change.activity as DocActivity)
-}
-
 /**
  * The progression a field follows, from the run's document or the change that added the activity.
  * Asked only of a field `increaseOf` says progresses, so there is one.
  */
 function ruleOf(run: Run, key: string, field: Field): Record<string, unknown> {
   return docActivity(run, key)![field] as Record<string, unknown>
-}
-
-/** A number, or a parameter's value in the run. */
-function numberOf(run: Run, v: unknown): number {
-  return typeof v === 'string' && v.startsWith('$') ? run.params[v.slice(1)]! : Number(v)
 }
 
 /** "7.5% a week", "2.5 kg a week", "5 s every 2 weeks", "2 steps a week". */
@@ -175,7 +163,7 @@ function increaseNow(
     .filter((e) => e.from <= run.today)
     .at(-1)
   if (latest) return increaseWords(latest.change, field, every, measure)
-  const how = 'rate' in rule ? { rate: numberOf(run, rule.rate) } : { add: numberOf(run, rule.add) }
+  const how = 'rate' in rule ? { rate: resolved(run, rule.rate) } : { add: resolved(run, rule.add) }
   return increaseWords(how, field, every, measure)
 }
 

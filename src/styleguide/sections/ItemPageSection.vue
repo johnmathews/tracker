@@ -2,6 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
+import { useProgrammesStore } from '@/stores/programmes'
 import { useTrackersStore } from '@/stores/trackers'
 import { firstTrackers } from '@/lib/trackers'
 import type { Mark } from '@/lib/storage'
@@ -23,6 +24,7 @@ import { PageDialog } from '@/components/ui/dialog'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import ExampleGroup from '../parts/ExampleGroup.vue'
 import StateExample from '../parts/StateExample.vue'
+import { earlierRun, onPage } from './itemProgrammeExample'
 
 // The style guide has no store of its own: these pages read a store set up here, with the card's
 // items (components/ItemPage/preview.html). Today is Wednesday 28 October; nothing is saved.
@@ -82,11 +84,43 @@ const dietLog = {
   '2026-10-26': { nuts: [G, G, _, _, _, _, _] },
   '2026-10-19': { nuts: [G, G, G, G, G, _, _] },
 }
-trackers.adopt(firstTrackers(null), {
+// A programme's activity (K505): the example run, its plan kept here, so a number typed saves and
+// Undo takes it back (K506), as on the page.
+const RUN = earlierRun()
+const programmeTracker = {
+  id: RUN.tracker,
+  name: RUN.name,
+  kind: 'strength' as const,
+  position: 3,
+  dailyTarget: null,
+  startWeek: null,
+  endWeek: null,
+}
+const programmes = useProgrammesStore()
+programmes.byTracker = { [RUN.tracker]: RUN }
+Object.assign(
+  programmes,
+  onPage(
+    () => JSON.parse(JSON.stringify(programmes.byTracker[RUN.tracker])),
+    (run) => (programmes.byTracker = { [run.tracker]: run }),
+  ),
+)
+const rowPlans = Object.fromEntries(
+  RUN.grid.weeks.flatMap((w) => {
+    const values = w.cells.row?.values
+    if (!values) return []
+    const { sets, reps = 0, weight, target = 0 } = values
+    const row = { id: 'row', name: 'Barbell row', perSide: false, sets, reps, weight, target }
+    return [[w.monday, [row]]]
+  }),
+)
+trackers.adopt([...firstTrackers(null), programmeTracker], {
   exercise: { plans: exercisePlans, log: exerciseLog },
   cardio: { plans: cardioPlans, log: cardioLog },
   diet: { plans: dietPlans, log: dietLog },
+  [RUN.tracker]: { plans: rowPlans, log: {} },
 })
+trackers.setProgrammes([RUN.tracker])
 // Each item's details from its tracker's first week, so every week shows them (D3).
 details.adopt({
   exercise: {
@@ -151,6 +185,14 @@ const PAGES = [
       'A run (K239): Sets, Reps and Sides greyed out in place, empty, at 40%; Weight and Times a week stay',
     section: 'exercise',
     item: 'pr',
+  },
+  {
+    id: 'sg-item-page-programme',
+    label: 'Programme',
+    state:
+      'A programme’s activity (K505): the same page. A number saves as its box is left, with a line saying the weeks it made and Undo (K506); this week is a deload, so its sets and reps change this week only. Charts end the page (K507), and Pause and End are in the foot',
+    section: RUN.tracker,
+    item: 'row',
   },
   {
     id: 'sg-item-page-new',
@@ -226,7 +268,12 @@ const narrowPlan = computed(() => {
 })
 // The page in the compact modal (K330), as the week opens it on a laptop: the kind its title.
 const modalOpen = ref(false)
-const KINDS: Record<string, string> = { exercise: 'Exercise', cardio: 'Cardio', diet: 'Food' }
+const KINDS: Record<string, string> = {
+  exercise: 'Exercise',
+  cardio: 'Cardio',
+  diet: 'Food',
+  [RUN.tracker]: 'Exercise',
+}
 const modalTitle = computed(() => {
   const kind = KINDS[page.value.section]!
   return page.value.item ? kind : `New ${kind.toLowerCase()}`

@@ -1034,8 +1034,7 @@ listed in [api.md](api.md) §10):
   run's overview (the plan, Work, Changes, the controls, Show it in the plan), a programme
   tracker's week (the sidebar's Programme named for the programme's week and opening the overview,
   no Add or Progress, Delete tracker for it, locked days, a paused activity's sentence, no Add in
-  Edit plan; K372) and an activity's
-  Programme row (the step chart, its work chart and its controls), all against `programmesApi.ts`,
+  Edit plan; K372) and a programme activity's page (its boxes, saving and Undo, the foot, its charts), all against `programmesApi.ts`,
   a helper.
 - `src/lib/__tests__/programmeDraft.spec.ts`: the builder's draft model (spec
   2026-11-20-programme-builder §6): every valid fixture loads and saves back equal, keys in order;

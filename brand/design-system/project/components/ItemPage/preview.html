@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=8300 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, no × on a laptop (K404), the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers a box each (K406), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type by dragging the tiles by their grips (K334), and the foot with Add another and Delete (K332, K333); the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
+<!-- @dsCard group="Screens" height=9000 subtitle="An item's own page, in the Dialog card's Page size over the dimmed week (K319), compact (K330): the type, the name and Group in its head, no × on a laptop (K404), the sections in two columns in the account's look, tiles, dividers or header bands (K326, K327), the plan's numbers a box each (K406), each field beside its label (K321), the name as its own field, the week line, this week's plan and the day a change counts from (K286, K288), a programme's activity on the same page (K505), charts at the end (K507), notes, details and recent weeks stacked, every typed field plain words saved as it is left, shown and ordered per type by dragging the tiles by their grips (K334), and the foot with Add another and Delete (K332, K333); the same in Edit plan (K120, K121), and a new item as the same page (K259, K260)" -->
 <!doctype html>
 <html lang="en">
 <head>
@@ -338,6 +338,22 @@
   .cm .wk { padding: 3px 0; font-size: 16px; line-height: 1.3; }
   .cm .wk-marks { gap: 4px; }
   .cm .mk { width: 18px; height: 18px; }
+  /* Charts (K507): a section of its own under both columns, a programme's Plan beside its Work. */
+  .cm-charts { margin-top: 10px; }
+  .cm[data-section-look="dividers"] .cm-charts, .cm[data-section-look="bands"] .cm-charts { margin-top: 18px; }
+  .cm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 28px; }
+  .cm-pair .cm-bars, .cm-pair .cm-step { height: 130px; margin-top: auto; }
+  .cm-step { display: block; width: 100%; border-bottom: 1px solid var(--line); }
+  .cm-step path { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+  .cm-step .a { stroke: var(--ink-secondary); stroke-dasharray: 6 5; }
+  .cm-bars .ahead { border-style: dashed; border-color: var(--control-border); }
+  /* A programme's activity (K505, K506): what its numbers go up by, and the saved line. */
+  .cm-up { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 16px; }
+  .cm .cm-up input { width: 52px; height: 36px; padding: 0 10px; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--panel); }
+  .cm .cm-kg.only { margin-left: 0; }
+  .cm-saved { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 4px 8px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); }
+  .cm-saved p { margin: 0; font-size: 16px; line-height: 1.45; }
+  .cm-saved b { font-weight: 600; }
   .cm-work { display: flex; flex-direction: column; gap: 10px; }
   .cm-work-head { display: flex; justify-content: space-between; align-items: center; }
   .cm-work-head h3 { margin: 0; font: 600 16px / 1.3 var(--font-sans); }
@@ -403,7 +419,7 @@
     .cm-id { display: none; }
     .cm-body { padding: 4px 16px 24px; }
     .cm-phone-id { display: block !important; margin-bottom: 12px; }
-    .cm-cols { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
+    .cm-cols, .cm-pair { grid-template-columns: minmax(0, 1fr); row-gap: 10px; }
     .cm[data-section-look="dividers"] .cm-col + .cm-col { margin-left: 0; padding-left: 0; border-left: 0; }
     .cm .btn, .cm .seg button { height: 44px; }
     .cm .ib, .cm .ib.close { width: 44px; height: 44px; }
@@ -440,7 +456,7 @@
 </style>
 </head>
 <body>
-<p class="variant label">The compact modal (K330): Kettlebell swings at 1280 × 800, its kind, name and Group in the head; the plan and its Work at the left; Notes, with Show in the week on its heading's line (K335), Details and Recent weeks at the right (K327); Options at the left end of the foot, Remove and Save at the right (K332, K333, K377). Pick a look, as Settings › Labs does (K326)</p>
+<p class="variant label">The compact modal (K330): Kettlebell swings at 1280 × 800, its kind, name and Group in the head; the plan at the left; Notes, with Show in the week on its heading's line (K335), Details and Recent weeks at the right (K327); Charts under both (K507); Options at the left end of the foot, Remove and Save at the right (K332, K333, K377). Pick a look, as Settings › Labs does (K326)</p>
 <div class="look-pick seg" role="group" aria-label="Sections look"><button type="button" aria-pressed="true" data-look="tiles">Tiles</button><button type="button" aria-pressed="false" data-look="dividers">Dividers</button><button type="button" aria-pressed="false" data-look="bands">Header bands</button></div>
 <div class="stage cm" data-section-look="tiles"><div class="week" aria-hidden="true"><div class="band"><h1>26 Oct – 1 Nov</h1></div><div class="rows"><div class="wrow2"><span class="name">Kettlebell swings</span><span class="box done"></span><span class="box"></span></div><div class="wrow2"><span class="name">Push-ups</span><span class="box"></span><span class="box"></span></div></div></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cm-kind">
@@ -460,9 +476,6 @@
             <div class="kv"><span class="label" id="cm-weight">Weight</span><div><div class="seg" role="group" aria-labelledby="cm-weight"><button type="button" aria-pressed="false">Bodyweight</button><button type="button" aria-pressed="true">In kg</button></div><span class="cm-kg"><input inputmode="decimal" placeholder="0" value="16" aria-label="Weight in kg"><span aria-hidden="true">kg</span></span></div></div>
             <div class="kv"><span class="label" id="cm-days">Recommended</span><div class="dfield" role="group" aria-labelledby="cm-days" aria-describedby="cm-days-hint"><button type="button" tabindex="0" aria-pressed="true"><span aria-hidden="true">Mon</span><span class="dvh">Monday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Tue</span><span class="dvh">Tuesday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Wed</span><span class="dvh">Wednesday</span></button><button type="button" tabindex="-1" aria-pressed="true"><span aria-hidden="true">Thu</span><span class="dvh">Thursday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Fri</span><span class="dvh">Friday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sat</span><span class="dvh">Saturday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sun</span><span class="dvh">Sunday</span></button></div><p class="caption dhint" id="cm-days-hint">These 2 days, and any 1 other.</p></div>
             <p class="fromline">Changes count from today, <strong>Wed 28 Oct</strong>. <button type="button" class="change">Change day</button></p>
-            <div class="cm-work"><div class="cm-work-head"><h3>Work</h3><span class="cm-legend"><span><i></i>Planned</span><span><i class="d"></i>Done</span></span></div>
-              <p class="lede">This week: <strong>90 reps</strong> of 135 reps planned.</p>
-              <div class="cm-bars" aria-hidden="true"><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:92%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:75%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:83%"></b></span><span style="height:90%"><b style="height:75%"></b></span></div></div>
           </div></section>
         </div>
         <div class="cm-col">
@@ -475,6 +488,11 @@
           <section class="cm-sec" aria-labelledby="cm-s-weeks"><h2 id="cm-s-weeks">Recent weeks</h2><div class="cm-in" id="cm-weeks"></div></section>
         </div>
       </div>
+      <section class="cm-sec cm-charts" aria-labelledby="cm-s-charts"><h2 id="cm-s-charts">Charts</h2><div class="cm-in">
+        <div class="cm-work"><div class="cm-work-head"><h3>Work</h3><span class="cm-legend"><span><i></i>Planned</span><span><i class="d"></i>Done</span></span></div>
+          <p class="lede">This week: <strong>90 reps</strong> of 135 reps planned.</p>
+          <div class="cm-bars" aria-hidden="true"><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:92%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:75%"></b></span><span style="height:90%"><b style="height:100%"></b></span><span style="height:90%"><b style="height:83%"></b></span><span style="height:90%"><b style="height:75%"></b></span></div></div>
+      </div></section>
     </div>
     <div class="cm-foot"><button type="button" class="btn quiet foot-start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg>Options</button><button type="button" class="btn danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button><button type="button" class="btn save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
   </div>
@@ -501,7 +519,28 @@
   </div>
 </div></div></div>
 <div class="gap"></div>
-<p class="variant label">Just added (K332): Enter in the new activity's name added it, and focus went to Add another, so a second Enter starts the next one in an empty modal. Remove's tooltip, on hover or keyboard focus, sits over it on two lines (K333). Recent weeks and the Work chart stay hidden while they have no marks</p>
+<p class="variant label">A programme's activity (K505): the same page. Its numbers save as each box is left, from today, and the saved line says the weeks they made, with Undo (K506). Its charts end the page (K507); Pause and End are in the foot</p>
+<div class="stage solo cm" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise">
+  <div class="cm-head"><div class="cm-id"><div><p class="cm-kind">Exercise</p><p class="title-1" style="margin:0;font-size:28px">Barbell row</p></div></div></div>
+  <div class="cm-body"><div class="cm-cols">
+    <div class="cm-col"><section class="cm-sec" aria-labelledby="pg-plan"><h2 id="pg-plan">This week’s plan</h2><div class="cm-in">
+      <div class="cm-boxes"><label>Sets<input inputmode="numeric" value="5"></label><label>Reps<input inputmode="numeric" value="5"></label><label class="wide">Times a week<input inputmode="numeric" value="3"></label></div>
+      <div class="kv"><span class="label" id="pg-weight">Weight</span><div><span class="cm-kg only"><input inputmode="decimal" value="45" aria-label="Weight in kg"><span aria-hidden="true">kg</span></span></div></div>
+      <div class="kv" role="group" aria-labelledby="pg-up"><span class="label" id="pg-up">Increase</span><div class="cm-up"><span>Weight</span><span aria-hidden="true">+</span><input inputmode="decimal" value="2.5" aria-label="Weight increase"><span>kg a week</span></div></div>
+      <div class="kv"><span class="label" id="pg-days">Recommended</span><div class="dfield" role="group" aria-labelledby="pg-days"><button type="button" tabindex="0" aria-pressed="true"><span aria-hidden="true">Mon</span><span class="dvh">Monday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Tue</span><span class="dvh">Tuesday</span></button><button type="button" tabindex="-1" aria-pressed="true"><span aria-hidden="true">Wed</span><span class="dvh">Wednesday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Thu</span><span class="dvh">Thursday</span></button><button type="button" tabindex="-1" aria-pressed="true"><span aria-hidden="true">Fri</span><span class="dvh">Friday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sat</span><span class="dvh">Saturday</span></button><button type="button" tabindex="-1" aria-pressed="false"><span aria-hidden="true">Sun</span><span class="dvh">Sunday</span></button></div></div>
+      <div class="cm-saved" role="status"><p><b>Weight 40 kg → 45 kg from today.</b> Weeks 4 to 8: 45, 47.5, 50, 52.5, 55 kg.</p><button type="button" class="btn quiet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>Undo</button></div>
+    </div></section></div>
+    <div class="cm-col"><section class="cm-sec" aria-labelledby="pg-notes"><h2 id="pg-notes">Notes</h2><div class="cm-in"><div class="note-body"><p>Pull to the lower ribs. Keep the back flat.</p></div></div></section>
+      <section class="cm-sec" aria-labelledby="pg-details"><h2 id="pg-details">Details</h2><div class="cm-in"><div class="kv"><label class="label" for="pg-eq">Equipment</label><input id="pg-eq" placeholder="Add equipment" value="Barbell"></div></div></section></div>
+  </div>
+  <section class="cm-sec cm-charts" aria-labelledby="pg-charts"><h2 id="pg-charts">Charts</h2><div class="cm-in"><div class="cm-pair">
+    <div class="cm-work"><div class="cm-work-head"><h3>Plan</h3></div><p class="lede">This week: <strong>45 kg</strong>, 5 × 5. It goes up 2.5 kg a week.</p><svg class="cm-step" viewBox="0 0 80 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34H10V30H20V26H30V20H40"/><path class="a" d="M40 20V16H50V12H60V8H70V4H80"/></svg></div>
+    <div class="cm-work"><div class="cm-work-head"><h3>Work</h3></div><p class="lede">Week 4: <strong>1,350 kg</strong> of 3,375 kg planned.</p><div class="cm-bars" aria-hidden="true"><span style="height:62%"><b style="height:100%"></b></span><span style="height:66%"><b style="height:100%"></b></span><span style="height:70%"><b style="height:92%"></b></span><span style="height:74%"><b style="height:40%"></b></span><span class="ahead" style="height:78%"></span><span class="ahead" style="height:82%"></span><span class="ahead" style="height:86%"></span><span class="ahead" style="height:90%"></span></div></div>
+  </div></div></section></div>
+  <div class="cm-foot"><button type="button" class="btn quiet foot-start"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg>Options</button><button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></svg>Pause</button><button type="button" class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>End</button><button type="button" class="btn save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Save</button></div>
+</div></div>
+<div class="gap"></div>
+<p class="variant label">Just added (K332): Enter in the new activity's name added it, and focus went to Add another, so a second Enter starts the next one in an empty modal. Remove's tooltip, on hover or keyboard focus, sits over it on two lines (K333). Recent weeks and Charts stay hidden while they have no marks</p>
 <div class="stage solo cm" data-section-look="tiles"><div class="sheet" role="dialog" aria-modal="true" aria-label="Exercise">
   <div class="foot-room"></div>
   <div class="cm-foot"><button type="button" class="btn is-focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>Add another</button><span class="tipwrap"><button type="button" class="btn danger is-hover" aria-describedby="ft-tip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Remove</button><span class="tip-over" role="tooltip" id="ft-tip">Removes it from this week on.

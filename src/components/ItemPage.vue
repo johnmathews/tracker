@@ -13,7 +13,7 @@ import {
   watch,
   watchEffect,
 } from 'vue'
-import { Check, CircleMinus, List, Plus, Trash2 } from '@lucide/vue'
+import { Check, CircleMinus, CircleStop, List, Pause, Play, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -23,6 +23,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { hasPlanErrors } from '@/composables/planErrors'
 import { usePlanDays } from '@/composables/planDays'
 import { usePlanForm } from '@/composables/planForm'
+import { useItemProgramme } from '@/composables/itemProgramme'
 import { dayMonth } from '@/lib/dates'
 import { itemHistory, latestPlanWith, weekMonday } from '@/lib/history'
 import { renderNote } from '@/lib/markdown'
@@ -56,13 +57,16 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useTileArrange } from '@/composables/tileArrange'
 import { useAnnouncer } from '@/composables/carry'
 import { FOLDED } from '@/lib/folded'
+import ItemCharts from '@/components/ItemCharts.vue'
 import ItemProgramme from '@/components/ItemProgramme.vue'
-import ItemWork from '@/components/ItemWork.vue'
+import ItemProgrammeChange from '@/components/ItemProgrammeChange.vue'
 import PlanFields from '@/components/PlanFields.vue'
+import PlanWords from '@/components/PlanWords.vue'
 import RecentWeeks from '@/components/RecentWeeks.vue'
 import { Button } from '@/components/ui/button'
 import { RowGrip, TILE_GRIP_HELP, TILE_GRIP_HELP_FOLDED } from '@/components/ui/row-grip'
 import { InlineMessage } from '@/components/ui/inline-message'
+import { activityChart } from '@/components/ui/programme-chart'
 import { Switch } from '@/components/ui/switch'
 import { NotesEditor } from '@/components/ui/notes-editor'
 import { TextField } from '@/components/ui/text-field'
@@ -173,6 +177,7 @@ const ids = {
   group: useId(),
   form: useId(),
   name: useId(),
+  charts: useId(),
   remove: useId(),
 }
 
@@ -194,11 +199,6 @@ const programme = computed(() => trackers.isProgramme(props.section))
 const inWeek = computed(() =>
   programme.value ? null : (src.value.items.find((it) => it.id === itemId.value) ?? null),
 )
-/**
- * A page with no Save, a programme's activity or one not in the week shown, keeps the dialog's ×
- * on a laptop, its one visible way out (K404).
- */
-watchEffect(() => dialog?.keepClose(!inWeek.value && !isNew.value))
 const { fromDay, planItem, changeWords, goalWords, changeDay, fromWords, fromOptions, onPickDay } =
   usePlanDays({
     section: () => props.section,
@@ -247,6 +247,13 @@ const groupMates = computed(() => {
 
 /** The item in the week, a programme's too: its name. */
 const ownItem = computed(() => src.value.items.find((it) => it.id === itemId.value) ?? null)
+/** An item in the week, a programme's too (K505), or a new one has Save. */
+const savable = computed(() => !!ownItem.value || isNew.value)
+/**
+ * A page with no Save, of an item not in the week shown, keeps the dialog's × on a laptop, its one
+ * visible way out (K404).
+ */
+watchEffect(() => dialog?.keepClose(!savable.value))
 /** Its plan closest to the week opened (the latest before it, else the earliest after), shown
  * read-only when it isn't in the week (an old address, or an item since removed). */
 const latest = computed(() =>
@@ -258,11 +265,13 @@ const latest = computed(() =>
  */
 const shown = computed(() => ownItem.value ?? latest.value?.item ?? null)
 /**
- * The activity's Work chart (K289): a plain strength, mobility or cardio activity's, once it
- * exists. A run counts days of recovery, not an amount, so it has none, nor has a food.
+ * Whether the activity can have Charts (K507): a programme's, or an ordinary strength, mobility or
+ * cardio one with its Work (K289), once it exists. A run counts days of recovery, not an amount, so
+ * it has none, nor has a food.
  */
-const workable = computed(() => {
-  if (isNew.value || programme.value || type.value.plan === 'food' || !shown.value) return false
+const charted = computed(() => {
+  if (isNew.value || type.value.plan === 'food' || !shown.value) return false
+  if (programme.value) return true
   return !(isExercise.value && measureOf(shown.value as Exercise) === 'run')
 })
 
@@ -282,8 +291,7 @@ onMounted(async () => {
 const isCurrent = computed(() => planner.weekKey === planner.currentWeekKey)
 const weekName = computed(() => dayMonth(planner.monday))
 const planHeading = computed(() => {
-  if (programme.value) return 'Programme'
-  if (!inWeek.value && !isNew.value) return 'Latest plan'
+  if (!savable.value) return 'Latest plan'
   return isCurrent.value ? 'This week’s plan' : `Plan for the week of ${weekName.value}`
 })
 /**
@@ -321,6 +329,27 @@ const weekLine = computed(() => {
 /** Every save below asks this first: a page can close because someone else signed in. */
 const samePerson = useSamePerson()
 
+/** A programme activity's numbers, and saving them as each box is left (K505, K506). */
+const prog = useItemProgramme({
+  tracker: () => (programme.value ? props.section : null),
+  activity: () => itemId.value,
+  inWeek: () => !!ownItem.value,
+  samePerson,
+})
+const progChart = computed(() =>
+  prog.run.value ? activityChart(prog.run.value, itemId.value!) : null,
+)
+/** Its line leads the plan while it isn't running as planned: paused, ended or still to start. */
+const ledeAbove = computed(
+  () =>
+    !prog.live.value ||
+    prog.paused.value ||
+    progChart.value?.weeks.find((w) => w.current)?.state !== 'running',
+)
+const progChange = useTemplateRef<InstanceType<typeof ItemProgrammeChange>>('progChange')
+/** A change is on show in the plan (K148), in the sections' and the foot's place. */
+const previewing = ref(false)
+
 const planKind = computed(() => type.value.plan)
 /** The plan's fields: a list, as every ref in the sections' loop is, of the one that shows. */
 const planFields = useTemplateRef<InstanceType<typeof PlanFields>[]>('planFields')
@@ -335,14 +364,18 @@ const plan = usePlanForm({
 const { form, cardioForm, measureForm, errors: planErrors, newTarget } = plan
 /** Saves the plan's numbers still being typed. */
 function savePlan(): void {
+  prog.flush()
   if (!inWeek.value) return
   plan.saveTyped()
   planFields.value?.[0]?.saveTimes()
 }
 
-/** The closest plan as words, for an item not in the week: each label over its value. */
-const latestRows = computed<[string, string][]>(() => {
-  const item = latest.value!.item
+/**
+ * The plan as words: the closest one for an item not in the week, and a programme's where it can't
+ * change (offline, a past week, once ended).
+ */
+const planRows = computed<[string, string][]>(() => {
+  const item = ownItem.value ?? latest.value!.item
   const rows: [string, string][] = []
   if (isExercise.value) {
     const e = item as Exercise
@@ -370,7 +403,8 @@ const latestRows = computed<[string, string][]>(() => {
     const aDay = `${f.perDay}${f.unit ? ` ${f.unit}` : ''} a day`
     rows.push(['Goal', measure === 'count' ? `${aDay}, on ${days}` : days])
   } else rows.push(['Times a week', String(item.target)])
-  if (recommended.value.length) rows.push(['Recommended', daysText(recommended.value)])
+  if (absent.value && recommended.value.length)
+    rows.push(['Recommended', daysText(recommended.value)])
   return rows
 })
 
@@ -550,12 +584,17 @@ async function remove(ev: MouseEvent): Promise<void> {
  */
 async function finish(): Promise<void> {
   dropSavePress()
-  if (isNew.value ? add() : saveName()) flush()
+  if (programme.value) {
+    flush()
+    // A programme's plan is the server's to change (P4): the page closes once it has answered.
+    await prog.settled()
+  } else if (isNew.value ? add() : saveName()) flush()
   else nameError.value = 'Enter a name.'
   const wrong =
     nameError.value ||
     notesError.value ||
     hasPlanErrors(planErrors) ||
+    prog.hasErrors.value ||
     Object.values(fieldErrors).some(Boolean)
   if (!wrong) {
     emit('close')
@@ -566,6 +605,9 @@ async function finish(): Promise<void> {
   else root.value?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
 }
 
+/** A programme's foot has a button more, so on a phone they draw closer, to stay on one line. */
+const FOOT_FOUR =
+  'folded:gap-1.5 folded:[--set-control-pad:7px] folded:[&_[data-slot=button]]:gap-1.5 folded:[&_svg]:size-4.5'
 /** Remove's tooltip (K332): how far it reaches, one sentence a line. */
 const REMOVE_TIP = 'Removes it from this week on.\nEarlier weeks keep it.'
 const anotherButton = useTemplateRef<InstanceType<typeof Button>>('anotherButton')
@@ -666,11 +708,12 @@ const recommended = computed<readonly Weekday[]>(() =>
     ? newDays.value
     : details.recommendedDaysOf(props.section, itemId.value, detailsWeek.value),
 )
-/** What the goal in the plan's fields and those days mean together, when they differ (K429). */
-const daysHint = computed(
-  () =>
-    goalDaysText(planItem.value?.target ?? newTarget.value, recommended.value.length) || undefined,
+/** The goal the plan's fields show: a programme's own, on the day its changes count from. */
+const goalNow = computed(
+  () => prog.target.value ?? (planItem.value ?? ownItem.value)?.target ?? newTarget.value,
 )
+/** What the goal in the plan's fields and those days mean together, when they differ (K429). */
+const daysHint = computed(() => goalDaysText(goalNow.value, recommended.value.length) || undefined)
 function onDays(days: readonly Weekday[]): void {
   if (itemId.value === null) {
     newDays.value = days
@@ -1109,6 +1152,7 @@ const filled = computed(() =>
          box for its grips' presses and keys). -->
     <div
       v-if="columns.length"
+      v-show="!previewing"
       ref="columnsBox"
       :class="[
         columns.length > 1
@@ -1140,7 +1184,7 @@ const filled = computed(() =>
           :data-lifted="tiles.lifted.value === key ? '' : undefined"
           :data-carried="tiles.carried.value === key ? '' : undefined"
           :data-noprint="key === 'plan' || key === 'history' || key === 'group' ? '' : undefined"
-          :data-testid="key === 'plan' && programme ? 'programme-section' : TEST_IDS[key]"
+          :data-testid="TEST_IDS[key]"
           :style="tileMove(key)"
         >
           <!-- Arranging (K334): the grip, the heading and Show on one line. -->
@@ -1311,39 +1355,35 @@ const filled = computed(() =>
             </div>
           </template>
 
-          <!-- A programme's activity: the Programme row in the plan's place (ProgrammeChart card,
-               K145). -->
-          <template v-else-if="key === 'plan' && programme">
-            <div :class="BODY" :inert="arranging || undefined">
-              <ItemProgramme :tracker="section" :activity="itemId!" />
-              <DaysField
-                v-if="!absent"
-                :model-value="recommended"
-                label="Recommended"
-                :hint="daysHint"
-                :error="daysError"
-                data-testid="item-days"
-                @update:model-value="onDays"
-              />
-              <!-- Not in the week: its days read-only, as a row of the plan (K417). -->
-              <dl v-else-if="recommended.length" :class="PAIRS" data-testid="item-days-read">
-                <dt class="label text-(length:--set-label) leading-snug text-ink">Recommended</dt>
-                <dd class="body text-(length:--set-text) leading-normal text-ink">
-                  {{ daysText(recommended) }}
-                </dd>
-              </dl>
-            </div>
-          </template>
-
           <!-- This week's plan, or the latest one read-only. -->
           <template v-else-if="key === 'plan'">
-            <!-- With its Work, the plan's fields over the chart, in the plan's column (K327). -->
-            <div
-              class="flex min-w-0 flex-col gap-[max(14px,calc(var(--u)*14))]"
-              data-slot="plan-split"
-              :inert="arranging || undefined"
-            >
-              <div :class="BODY">
+            <div :class="BODY" :inert="arranging || undefined">
+              <!-- A programme's activity: the same boxes, saved into its programme (K505). -->
+              <ItemProgramme
+                v-if="programme"
+                :programme="prog"
+                :lede="ledeAbove ? (progChart?.lede ?? null) : null"
+                :weighted="isExercise && type.weighted"
+                :id-base="ids.form"
+                :narrow="narrowPlan"
+              >
+                <template #words>
+                  <PlanWords
+                    :rows="planRows"
+                    :data-testid="absent ? 'item-latest-plan' : 'item-plan-words'"
+                  />
+                </template>
+                <DaysField
+                  v-if="!absent"
+                  :model-value="recommended"
+                  label="Recommended"
+                  :hint="daysHint"
+                  :error="daysError"
+                  data-testid="item-days"
+                  @update:model-value="onDays"
+                />
+              </ItemProgramme>
+              <template v-else>
                 <PlanFields
                   v-if="inWeek || isNew"
                   ref="planFields"
@@ -1359,18 +1399,9 @@ const filled = computed(() =>
                   @change="plan.onChange"
                   @update:target="plan.onTarget"
                 />
-                <dl v-else :class="PAIRS" data-testid="item-latest-plan">
-                  <template v-for="[label, value] in latestRows" :key="label">
-                    <dt class="label text-(length:--set-label) leading-snug text-ink">
-                      {{ label }}
-                    </dt>
-                    <dd class="body text-(length:--set-text) leading-normal text-ink">
-                      {{ value }}
-                    </dd>
-                  </template>
-                </dl>
+                <PlanWords v-else :rows="planRows" data-testid="item-latest-plan" />
                 <!-- The days it is best done on (K417): the details', not the plan's, so they follow
-                   no day. -->
+                     no day. -->
                 <DaysField
                   v-if="inWeek || isNew"
                   :model-value="recommended"
@@ -1381,7 +1412,7 @@ const filled = computed(() =>
                   @update:model-value="onDays"
                 />
                 <!-- The day a change counts from (K286), or the change in force in its place (K288),
-                   ending in Change day; for a goal change, the week's goal under it. -->
+                     ending in Change day; for a goal change, the week's goal under it. -->
                 <FromDay
                   v-if="inWeek"
                   id="item-from-day"
@@ -1396,9 +1427,7 @@ const filled = computed(() =>
                     ><template v-else>{{ w.text }}</template></template
                   >
                 </p>
-              </div>
-              <!-- The activity's work, week by week (K289, WorkChart card). -->
-              <ItemWork v-if="workable" :section="section" :item="itemId!" />
+              </template>
             </div>
           </template>
 
@@ -1425,14 +1454,37 @@ const filled = computed(() =>
         }"
       ></div>
     </div>
+    <!-- The charts (K507), under both columns, with the plan they draw: hidden with it, and out of
+         the way while arranging, which they are no part of. -->
+    <ItemCharts
+      v-if="charted && !arranging && visible.includes('plan')"
+      v-show="!previewing"
+      class="mt-(--item-sec-gap)"
+      :section="section"
+      :item="itemId!"
+      :programme="programme"
+      :heading-id="ids.charts"
+      :lede-above="ledeAbove"
+    />
+    <!-- Pause, Resume and End (K505), and the plan with one of them on show (K148). -->
+    <ItemProgrammeChange
+      v-if="prog.run.value && prog.live.value"
+      ref="progChange"
+      v-model:previewing="previewing"
+      :tracker="section"
+      :activity="itemId!"
+      :run="prog.run.value"
+      @done="prog.forget"
+    />
     <!-- The foot (K332), at the dialog's (Dialog card, Page size); elsewhere (the style guide) it
          ends the page. Options at its start (K385), reading "Done" while arranging, alone there;
          at its end, for an item in the week, in Edit plan and outside it (K104, K120), Add another
          on one just added here, Remove, then Save at the corner (K377), and for a new one Save. -->
     <Teleport defer :to="footTarget ?? 'body'" :disabled="!footTarget">
       <div
-        class="flex w-full flex-wrap items-center justify-end gap-3"
-        :class="!footTarget && 'mt-[max(18px,calc(var(--u)*18))]'"
+        v-show="!previewing"
+        class="flex w-full flex-wrap items-center justify-end gap-3 folded:gap-2"
+        :class="[!footTarget && 'mt-[max(18px,calc(var(--u)*18))]', prog.live.value && FOOT_FOUR]"
         data-noprint
         data-slot="item-foot"
         data-testid="item-foot"
@@ -1448,7 +1500,33 @@ const filled = computed(() =>
           <template v-if="arranging"><Check :stroke-width="1.5" />Done</template>
           <template v-else><List :stroke-width="1.5" />Options</template>
         </Button>
-        <template v-if="(inWeek || isNew) && !arranging">
+        <!-- A programme's activity: its Pause or Resume and End in Remove's place (K505). -->
+        <template v-if="prog.live.value && !arranging">
+          <Button
+            v-if="prog.paused.value"
+            :disabled="prog.offline.value"
+            aria-label="Resume activity"
+            data-testid="activity-resume"
+            @click="progChange?.open('resume-activity')"
+            ><Play :stroke-width="1.5" />Resume</Button
+          >
+          <Button
+            v-else
+            :disabled="prog.offline.value"
+            aria-label="Pause activity"
+            data-testid="activity-pause"
+            @click="progChange?.open('pause-activity')"
+            ><Pause :stroke-width="1.5" />Pause</Button
+          >
+          <Button
+            :disabled="prog.offline.value"
+            aria-label="End activity"
+            data-testid="activity-end"
+            @click="progChange?.open('end-activity')"
+            ><CircleStop :stroke-width="1.5" />End</Button
+          >
+        </template>
+        <template v-if="savable && !arranging">
           <Button
             v-if="justAdded"
             ref="anotherButton"
@@ -1470,6 +1548,7 @@ const filled = computed(() =>
           </Tooltip>
           <Button
             variant="save"
+            :busy="prog.saving.value > 0"
             data-testid="item-save-button"
             @pointerdown="onSavePress"
             @click="finish"

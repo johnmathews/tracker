@@ -1,4 +1,4 @@
-<!-- @dsCard group="Planner" height=1500 subtitle="An activity's Programme row on its item page: a step chart of the planned value week by week, solid to this week and dashed after, a dot per week done, gaps for pauses with the lede's lead in paused-ink, labelled change lines, the numbers on hover, and the activity's controls (K145, K169)" -->
+<!-- @dsCard group="Planner" height=1500 subtitle="A programme activity's plan, in Charts on its page: a step chart of the planned value week by week, solid to this week and dashed after, a dot per week done, gaps for pauses with the lede's lead in paused-ink, labelled change lines, and the numbers on hover (K145, K169, K507)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -82,35 +82,6 @@
       .lede .pu {
         color: var(--paused-ink);
         font-weight: 600;
-      }
-
-      /* Button (secondary) at the page's size. */
-      .btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        height: 60px;
-        padding: 0 22px;
-        border: 1px solid var(--control-border);
-        border-radius: var(--radius-md);
-        background: transparent;
-        color: var(--ink);
-        font: 600 19px / 25px var(--font-sans);
-        cursor: pointer;
-        white-space: nowrap;
-      }
-      .btn svg {
-        width: 26px;
-        height: 26px;
-      }
-      .btn:hover {
-        background: var(--tile);
-      }
-      .controls {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
       }
 
       /* InlineMessage, info tone. */
@@ -263,11 +234,6 @@
         color: var(--ink-secondary);
       }
 
-      @media (prefers-reduced-motion: no-preference) {
-        .btn {
-          transition: background-color 120ms;
-        }
-      }
       /* Folded: one column, each heading over its content, at the system's sizes on n. */
       @media (max-width: 639px) {
         body {
@@ -298,27 +264,6 @@
           font-size: 18px;
           line-height: 26px;
         }
-        .btn {
-          height: 48px;
-          font-size: 16px;
-          line-height: 22px;
-        }
-        .btn svg {
-          width: 22px;
-          height: 22px;
-        }
-        /* Two to a row; a label too long for its half wraps inside the button. */
-        .controls {
-          display: grid;
-          grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-        .controls .btn {
-          gap: 8px;
-          height: auto;
-          min-height: 48px;
-          padding: 4px 8px;
-          white-space: normal;
-        }
       }
     </style>
   </head>
@@ -328,8 +273,8 @@
       3 Dec. Point at a week for its numbers
     </p>
     <div class="stage">
-      <section class="sec" aria-labelledby="c1-h" data-testid="programme-section">
-        <h2 id="c1-h">Programme</h2>
+      <section class="sec" aria-labelledby="c1-h" data-testid="activity-plan">
+        <h2 id="c1-h">Plan</h2>
         <div class="content" data-chart="squat"></div>
       </section>
     </div>
@@ -340,8 +285,8 @@
       its week 6 of 8. The lede leads with “Paused until Mon 28 Dec.” in paused-ink at 600 (K169)
     </p>
     <div class="stage">
-      <section class="sec" aria-labelledby="c2-h" data-testid="programme-section">
-        <h2 id="c2-h">Programme</h2>
+      <section class="sec" aria-labelledby="c2-h" data-testid="activity-plan">
+        <h2 id="c2-h">Plan</h2>
         <div class="content" data-chart="deadlift"></div>
       </section>
     </div>
@@ -352,13 +297,6 @@
       // width, so its text stays 16px at every size.
       ;(() => {
         const P = {
-          pencil:
-            '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
-          up: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
-          pause:
-            '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
-          play: '<polygon points="6 3 20 12 6 21 6 3"/>',
-          stop: '<circle cx="12" cy="12" r="10"/><rect x="9" y="9" width="6" height="6" rx="1"/>',
           info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
         }
         const ic = (name) =>
@@ -525,8 +463,7 @@
           content.innerHTML = `<p class="lede" data-testid="programme-lede">${sr.lede}</p>
       <ul class="legend" data-testid="programme-chart-legend"><li><svg viewBox="0 0 22 12" aria-hidden="true"><path class="k-plan" d="M1 6h20"/></svg>Planned</li><li><svg viewBox="0 0 22 12" aria-hidden="true"><path class="k-ahead" d="M1 6h20"/></svg>Still to come</li><li><svg viewBox="0 0 22 12" aria-hidden="true"><circle class="k-met" cx="11" cy="6" r="6"/></svg>Goal met</li><li><svg viewBox="0 0 22 12" aria-hidden="true"><circle class="k-unmet" cx="11" cy="6" r="5"/></svg>Goal not met</li></ul>
       <div class="chart"></div>
-      ${sr.ends ? `<p class="im" role="status" data-testid="activity-ends-short">${ic('info')}<span>${sr.ends}</span></p>` : ''}
-      <div class="controls" data-testid="activity-controls"><button type="button" class="btn" data-testid="activity-set-value">${ic('pencil')}Set weight</button><button type="button" class="btn" data-testid="activity-set-increase">${ic('up')}Set increase</button>${paused ? `<button type="button" class="btn" data-testid="activity-resume">${ic('play')}Resume activity</button>` : `<button type="button" class="btn" data-testid="activity-pause">${ic('pause')}Pause activity</button>`}<button type="button" class="btn" data-testid="activity-end">${ic('stop')}End activity</button></div>`
+      ${sr.ends ? `<p class="im" role="status" data-testid="activity-ends-short">${ic('info')}<span>${sr.ends}</span></p>` : ''}`
           const host = content.querySelector('.chart')
           let width = 0
           new ResizeObserver(() => {

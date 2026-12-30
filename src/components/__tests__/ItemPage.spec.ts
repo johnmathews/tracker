@@ -234,7 +234,7 @@ describe('the head', () => {
     expect(remove.attributes('data-noprint')).toBeDefined()
   })
 
-  it('stacks the sections in two columns on a laptop: the plan with its Work at the left, the rest at the right (K327)', () => {
+  it('stacks the sections in two columns on a laptop: the plan at the left, the rest at the right (K327)', () => {
     mountPage()
     const columns = page().findAll('[data-slot="item-column"]')
     expect(
@@ -247,9 +247,6 @@ describe('the head', () => {
       ['right', ['item-notes', 'item-details', 'item-weeks']],
     ])
     expect(page().get('[data-slot="item-columns"]').classes()).toContain('grid-cols-2')
-    // The plan's fields over its Work, in the plan's column.
-    const split = section('plan').get('[data-slot="plan-split"]')
-    expect(split.classes()).toEqual(expect.arrayContaining(['flex', 'flex-col']))
   })
 
   it('stacks the sections in one column folded, in the order (K327)', () => {
@@ -330,9 +327,9 @@ describe('the dialog’s × for a page with no Save (K404)', () => {
     expect(mountInDialog('ks').at(-1)).toBe(false)
   })
 
-  it('asks for it back for a programme’s activity, which has no Save', () => {
+  it('leaves it out for a programme’s activity in the week, which has Save (K505)', () => {
     useTrackersStore().setProgrammes(['exercise'])
-    expect(mountInDialog('ks').at(-1)).toBe(true)
+    expect(mountInDialog('ks').at(-1)).toBe(false)
   })
 
   it('asks for it back for an activity not in the week shown', () => {
@@ -2636,9 +2633,9 @@ describe('Work on a plain activity (K289)', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  const work = () => section('plan').get('[data-testid="activity-work"]')
+  const work = () => section('charts').get('[data-testid="activity-work"]')
 
-  it('ends This week’s plan with the activity’s chart, its line and a legend with no weeks to come', async () => {
+  it('ends the page with the activity’s chart, its line and a legend with no weeks to come (K507)', async () => {
     serve(WORK)
     mountPage('exercise', 'pu')
     await flushPromises()
@@ -2657,11 +2654,12 @@ describe('Work on a plain activity (K289)', () => {
       'work-chart-legend',
     )
     expect(work().get('[data-testid="work-chart"]').attributes('height')).toBe('158')
-    expect(
-      section('plan')
-        .get('[data-slot="plan-split"]')
-        .element.lastElementChild!.getAttribute('data-testid'),
-    ).toBe('activity-work')
+    expect(section('charts').get('h2').text()).toBe('Charts')
+    // After both columns, before the foot.
+    expect(page().get('[data-slot="item-columns"]').element.nextElementSibling).toBe(
+      section('charts').element,
+    )
+    expect(page().find('[data-testid="activity-plan"]').exists()).toBe(false)
     expect(work().get('text[data-current]').text()).toBe('19 Oct')
     expect(work().get('[data-testid="work-chart"]').attributes('aria-label')).toBe(
       'Push-ups: total reps planned and done, week by week',
@@ -2672,8 +2670,8 @@ describe('Work on a plain activity (K289)', () => {
     serve(WORK)
     mountPage('exercise', 'ks')
     await flushPromises()
-    expect(section('plan').find('[data-testid="activity-work"]').exists()).toBe(false)
-    expect(section('plan').find('[data-testid="activity-work-error"]').exists()).toBe(false)
+    // Nothing to draw, so no Charts at all.
+    expect(page().find('[data-testid="item-charts"]').exists()).toBe(false)
   })
 
   it('reads nothing for a food, which has no amounts', async () => {
@@ -2694,15 +2692,15 @@ describe('Work on a plain activity (K289)', () => {
     mountPage('exercise', 'pu')
     await flushPromises()
     expect(paths).toEqual(['/api/trackers/exercise/work?weeks=8'])
-    expect(section('plan').find('[data-testid="activity-work"]').exists()).toBe(false)
-    expect(section('plan').find('[data-testid="activity-work-error"]').exists()).toBe(false)
+    // Nothing to draw, so no Charts at all.
+    expect(page().find('[data-testid="item-charts"]').exists()).toBe(false)
   })
 
   it('says it can’t load the chart when offline with nothing read yet', async () => {
     serve('offline')
     mountPage('exercise', 'pu')
     await flushPromises()
-    expect(section('plan').get('[data-testid="activity-work-error"]').text()).toBe(
+    expect(section('charts').get('[data-testid="activity-work-error"]').text()).toBe(
       'Can’t reach the server, so the work chart couldn’t load. Try again when you’re online.',
     )
   })

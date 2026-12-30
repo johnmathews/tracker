@@ -1518,6 +1518,9 @@ table[data-slide-copy] > tbody > tr > th {
 [data-section-look='dividers'] [data-slot='item-column'] {
   gap: max(18px, calc(var(--u) * 18));
 }
+[data-section-look='dividers'] [data-section-key='charts'] {
+  margin-top: max(18px, calc(var(--u) * 18));
+}
 [data-section-look='dividers'] [data-slot='item-columns'] {
   column-gap: 0;
 }
@@ -1536,6 +1539,9 @@ table[data-slide-copy] > tbody > tr > th {
 }
 [data-section-look='bands'] [data-slot='item-column'] {
   gap: max(16px, calc(var(--u) * 16));
+}
+[data-section-look='bands'] [data-section-key='charts'] {
+  margin-top: max(16px, calc(var(--u) * 16));
 }
 @media screen and (orientation: portrait) and (width < 1000px), screen and (width < 760px) {
   /* Folded, one column: no line beside it. */

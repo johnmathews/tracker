@@ -157,7 +157,25 @@ async function openStory(
     }
     if (method === 'POST' && path === `/runs/${TRACKER}/changes`) {
       const body = req.postDataJSON() as { change: { type: string }; preview?: boolean }
-      if (body.change.type === 'set-value') return json(reply('value-preview'))
+      if (body.change.type === 'set-value') {
+        const preview = reply('value-preview') as {
+          grid: { weeks: { cells: Record<string, { values: { weight: number } }> }[] }
+          change: object
+        }
+        // The reply was saved for week 3 on. From today, weeks 1 and 2 have the weight too.
+        if ((body as { from?: string }).from === '2026-11-12')
+          for (const w of preview.grid.weeks.slice(0, 2)) w.cells.bench!.values.weight = 45
+        if (body.preview !== false) return json(preview)
+        // Applied: the run with the preview's plan, and the change in its log.
+        const run = reply('run-started')
+        const { grid, change } = preview
+        const entry = { ...change, madeAt: 0, source: 'app', undoneBy: null, undoable: true }
+        return json({ change, run: { ...run, rev: 'set', grid, log: [entry] } })
+      }
+      if (body.change.type === 'undo') {
+        if (body.preview !== false) return json({ ...reply('value-preview'), rev: 'set' })
+        return json({ run: reply('run-started') })
+      }
       if (body.preview !== false) return json(reply('pause-preview'))
       now = 'paused'
       return json(reply('pause-applied'))
@@ -614,7 +632,10 @@ test('the Work tab shows the whole programme, then a chart per activity (K180)',
   await expect(total.getByTestId('work-chart-tip')).toContainText('Week 1 ·')
 })
 
-test('an activity’s page shows its work under the step chart (K180)', async ({ page }) => {
+test('an activity’s page has its work beside its plan’s chart, at the end (K180, K507)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
   await openStory(page, { hash: `#/item/${TRACKER}/plank` })
   const section = page.getByTestId('activity-work')
   await expect(section.getByRole('heading', { name: 'Work' })).toBeVisible()
@@ -623,7 +644,70 @@ test('an activity’s page shows its work under the step chart (K180)', async ({
   )
   await expect(section.getByTestId('work-chart')).toHaveAttribute('height', '200')
   await expect(section.locator('text[data-unit]')).toHaveText('s')
+  const at = async (id: string) => (await page.getByTestId(id).boundingBox())!
+  const [plan, notes, charts] = [
+    await at('item-plan'),
+    await at('item-notes'),
+    await at('item-charts'),
+  ]
+  expect(Math.abs(plan.y - notes.y)).toBeLessThan(1)
+  expect(charts.y).toBeGreaterThan(plan.y + plan.height - 1)
+  expect(Math.abs(charts.width - (notes.x + notes.width - plan.x))).toBeLessThan(2)
+  const [step, work] = [await at('activity-plan'), await at('activity-work')]
+  expect(Math.abs(step.y - work.y)).toBeLessThan(1)
+  expect(work.x).toBeGreaterThan(step.x + step.width)
 })
+
+test('a weight typed on an activity’s page saves as the box is left, says its weeks, and Undo takes it back (K506)', async ({
+  page,
+}) => {
+  const sent = await openStory(page, { hash: `#/item/${TRACKER}/bench` })
+  const changes = () => sent.filter((r) => r.url().endsWith(`/runs/${TRACKER}/changes`))
+  const { change } = reply('value-preview') as { change: { change: { value: number } } }
+  const weight = page.getByRole('textbox', { name: 'Weight in kg' })
+  const was = await weight.inputValue()
+  await weight.fill(String(change.change.value))
+  await page.keyboard.press('Tab')
+  const line = page.getByTestId('plan-saved')
+  await expect(line).toContainText(
+    `Weight ${was} kg → ${change.change.value} kg from today. Weeks 1 to 8: 45, 45, 45, 42.5, 50`,
+  )
+  expect(changes().at(-1)!.postDataJSON()).toMatchObject({
+    change: { type: 'set-value', activity: 'bench', field: 'weight', value: change.change.value },
+    preview: false,
+  })
+  await line.getByRole('button', { name: 'Undo' }).click()
+  await expect(line).toHaveCount(0)
+  await expect(weight).toHaveValue(was)
+  await expect(page.locator('#item-from-day-change')).toBeFocused()
+})
+
+for (const theme of THEMES) {
+  for (const [width, height] of [
+    [1280, 800],
+    [390, 844],
+  ] as const) {
+    test(`an activity’s page with a number just saved passes axe, and its foot is one line, ${width}px, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height })
+      await openStory(page, { theme, hash: `#/item/${TRACKER}/bench` })
+      const { change } = reply('value-preview') as { change: { change: { value: number } } }
+      await page.getByRole('textbox', { name: 'Weight in kg' }).fill(String(change.change.value))
+      await page.keyboard.press('Tab')
+      await expect(page.getByTestId('plan-saved')).toBeVisible()
+      await settle(page)
+      await expectNoAxeViolations(page)
+      await expectNoSidewaysScroll(page)
+      const tops = await page
+        .getByTestId('item-foot')
+        .getByRole('button')
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)))
+      expect(tops).toHaveLength(4)
+      expect(new Set(tops).size).toBe(1)
+    })
+  }
+}
 
 /** An opaque `rgb(r, g, b)` colour's relative luminance (WCAG 2.2). */
 function luminance(colour: string): number {

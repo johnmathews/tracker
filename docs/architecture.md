@@ -288,11 +288,16 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │   │                   putting the cursor in its input
 │   ├── RecentWeeks.vue the RecentWeeks card: up to eight weeks, newest first, a met week's count
 │   │                   in pen, a counted day with its number (DayMarkDrawing small, K199)
-│   ├── ItemWork.vue    a plain activity's Work at the foot of This week's plan (K289): its line,
-│   │                   the legend and its WorkChart, weeks labelled by date; none for a run or food
-│   └── ItemProgramme.vue  a programme activity's plan row (§8, K145): the step chart, the
-│                       activity's work chart under it (K180), and the activity's controls, in
-│                       place of PlanFields
+│   ├── PlanNumbers.vue the plan's number boxes, wide or as rows (K348, K406), shared by PlanFields
+│   │                   and ItemProgramme
+│   ├── PlanWords.vue   a plan that can't change here, as words: a `dl`
+│   ├── ItemProgramme.vue  a programme activity's plan (§8, K505): its boxes, Increase, the saved
+│   │                   line with Undo (K506) and the FromDay line, over `useItemProgramme`
+│   ├── ItemProgrammeChange.vue  Pause, Resume and End for it: the ChangeSheet, and Show it in the
+│   │                   plan
+│   └── ItemCharts.vue  Charts, which ends the page (K507): an activity's Work (K289), its line, the
+│                       legend and its WorkChart, weeks labelled by date, none for a run or food; a
+│                       programme's activity has Plan, its step chart, beside its Work (K180)
 ├── CustomiseTrackersPage.vue  the CustomiseTrackersPage card, at #/customise-trackers (K431): in the
 │                       narrow PageDialog on a laptop, folded a page under AppPageHead; the live
 │                       trackers in order, each with a RowGrip (listArrange.ts) and its colour's
@@ -1200,10 +1205,11 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   - the plan: its numbers a box each, its label over it (`PlanFields.vue`, K406; rows under 440px,
     K348), or a food's or a habit's goal as a sentence (K428), its other controls one to a line
     beside their labels, Recommended (a DaysField, K417: the details' days, so no day the plan
-    changes from applies to them; a programme's activity has it under its chart; when their number
+    changes from applies to them; when their number
     differs from the goal, `goalDaysText` in `src/lib/words.ts` gives the line under them, K429). A box left by a press is saved as the press lands
-    (`useAfterPress`, K430), since saving changes the page's height and the centred modal moves, and Work (`ItemWork.vue`, a 158px chart) under them, hidden while no
-    week has work done (K332);
+    (`useAfterPress`, K430), since saving changes the page's height and the centred modal moves.
+    A programme's activity has the same section (K505, `ItemProgramme.vue`), its numbers saved into its programme
+    (§8);
   - Group (K408), only in the Section layout and only where an item can be grouped (a strength or
     mobility item in the week, or a new one; never a programme's): first in the right column on a
     laptop, after the plan folded. Its heading line ends, while the item is in a group, in "Remove
@@ -1962,13 +1968,14 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
   confirm banner's is the session store's `resend`.
 - **The lists.** `src/lib/today.ts` is the rule, over `weekGoal`, `totalFor` and `recommendedLeft`:
   `todayStanding` takes today's mark out of the week before it asks them, so a marked row keeps its
-  list. `doneToday` says when a row is done, `plannedText` and `standingText` write the words. The
+  list. `doneToday` says when a row is done, `plannedText` and `missedText` write the words, and `planInWords`
+  (`src/lib/trackerTypes.ts`) the plan's, "2 sets of 15" (K502). The
   rule reads the recommended days whatever their Labs colour.
 - **The marks.** `useDayMarks` (`src/composables/dayMarks.ts`) gives what a tracker's DayMarks show
   and do on a list of days. TrackerSection passes the week's columns and TodayGroup today alone, so
   a mark is the same in both.
-- **The tiles.** `useHugTiles` (`src/composables/hugTiles.ts`) measures each list's tiles and sets their `left`
-  and `top` from `brickWall` (`src/lib/brickWall.ts`, K501). The DOM keeps the trackers' order. Folded, CSS
+- **The tiles.** `useHugTiles` (`src/composables/hugTiles.ts`) measures each list's tiles, sets the list as wide as they
+  reach so that it is centred by itself (K503), and sets their `left` and `top` from `brickWall` (`src/lib/brickWall.ts`, K501). The DOM keeps the trackers' order. Folded, CSS
   lays out one column. It runs as the block's ref is set, so the tiles are in place when App puts the page back
   on a tracker as Edit plan closes.
 - **An activity's page** opened from either closes back to the row on the screen on show.
@@ -2614,14 +2621,20 @@ back.
   question, and `ask` before a tracker added in one opens the week. `ProgrammeOverview.vue` is
   `#/programme/<tracker>`: the plan in `ui/programme-grid/ProgrammeGrid.vue` (K142, K143), the
   Changes tab with Undo, the controls, and Show it in the plan with its bar at the foot (K148).
-  `ui/change-sheet/ChangeSheet.vue` is the two-step change sheet (K144) that the overview and the
-  item page open. On an item page a programme activity's plan row is `ItemProgramme.vue`, with the
-  step chart (`ui/programme-chart/`, K145), the activity's work and the activity's controls.
+  `ui/change-sheet/ChangeSheet.vue` is the two-step change sheet (K144) that the overview opens,
+  and an activity's page for Pause, Resume and End (`ItemProgrammeChange.vue`).
+- **A programme activity's numbers** (K505, K506). `useItemProgramme` (`src/composables/itemProgramme.ts`)
+  reads them from the run's grid on the day changes count from, through `src/lib/programmeEdit.ts`. A box
+  that is left previews a Set value or Set increase and confirms it at once, one save after another, and
+  tries once more when the plan moved on between the two. A Set value doesn't reach a week with its own
+  number, a deload or one set by hand. When the preview shows that, an Edit week for the week on show is
+  sent instead. Undo is the log's own `undo`. Save in the foot waits for what is still saving, and stays
+  on a box with an error. The charts are `ItemCharts.vue`'s (`ui/programme-chart/`, K145, and the work).
 - **The work charts** (K179–K181). The run's `work` is the server's (W4): a total over the
   weighted activities and a series per activity, each a week per grid week. The overview's Work
   tab, between Plan and Changes, is `ProgrammeWork.vue`: "The whole programme" with its line, the
   legend, its chart (300px) and what it leaves out, then "By activity", a chart (200px) per
-  activity. The item page shows the activity's own chart under the step chart, headed "Work".
+  activity. The activity's page shows its own chart beside the step chart, in Charts (K507).
   `ui/work-chart/WorkChart.vue` draws a column per week, outlined at the work planned and filled
   with `pen` to the work done, this week on a `tile` band. Every chart lays its weeks on the
   run's grid weeks (`workFrame`), so an activity added later or ended early lines up with the
@@ -2641,7 +2654,7 @@ back.
   offline a chart never read says it couldn't load. A programme tracker's and a food tracker's
   are never read. `WorkChart`'s `dated` labels each week by its Monday ("19 Oct") and names this
   week "This week", and `plainFrame` (`src/lib/work.ts`) lays every chart on the same Mondays.
-  The item page shows the activity's chart in This week's plan (`ItemWork.vue`); `#/work/<tracker>`
+  The activity's page shows its chart in Charts (`ItemCharts.vue`); `#/work/<tracker>`
   is `TrackerWorkPage.vue`, opened from the sidebar's Progress (K296, K372); Back puts focus on
   Menu (K302, K373).
 - **Refused writes.** The outbox can hold a mark or a rest day made offline that reaches the server
