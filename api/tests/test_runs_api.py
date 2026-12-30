@@ -2,6 +2,7 @@
 preview a run, read it, preview and apply changes with `rev`, the weeks written into `plans`, the
 lock on past days, sealing, mark evidence, ending a run, and export and import."""
 
+import asyncio
 import copy
 import gc
 import json
@@ -10,11 +11,12 @@ import threading
 import time
 import weakref
 from collections.abc import Callable
-from concurrent.futures import Future, ThreadPoolExecutor, as_completed
+from concurrent.futures import Future, ThreadPoolExecutor, as_completed, wait
 from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from itertools import islice
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -26,6 +28,7 @@ from tracker_api import app, data, insights, programme_replay
 from tracker_api.app import create_app
 from tracker_api.config import Config
 from tracker_api.db import connect
+from tracker_api.mcp_server import TrackerAccess
 from tracker_api.programme import Series
 from tracker_api.validate import parse_export
 
@@ -2745,11 +2748,11 @@ def test_a_files_run_stops_at_the_first_day_past_30_activities(
 
 
 @pytest.mark.parametrize("asks", ["app", "agent"])
-def test_an_account_waits_for_at_most_5_large_answers(
+def test_an_account_waits_for_at_most_12_large_answers(
     client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch, asks: str
 ) -> None:
-    """The sixth gets a 503 with no error code, which the app reads as offline and tries again.
-    Another account still gets its turn, and the places are free again after."""
+    """One more gets a 503 with no error code, which the app reads as offline. An agent gets an
+    error it can read, for the call it sent. The places are free again after."""
     sign_up(client, config)
     token = client.post("/api/tokens", json={"name": "t", "scope": "read"}).json()["token"]
     go = threading.Event()
@@ -2765,17 +2768,78 @@ def test_an_account_waits_for_at_most_5_large_answers(
 
     monkeypatch.setattr(data, "read_run", stuck)
     monkeypatch.setattr(insights, "goals", stuck)
-    with ThreadPoolExecutor(8) as pool:
-        sent = [pool.submit(ask) for _ in range(8)]
+    assert app.MAX_PLACES == 12
+    with ThreadPoolExecutor(15) as pool:
+        sent = [pool.submit(ask) for _ in range(15)]
         try:
             refused = [f.result() for f in islice(as_completed(sent, timeout=10), 3)]
         finally:
             go.set()
+        answers = [f.result() for f in sent]
+    if asks == "app":
         assert [(r.status_code, r.text, r.headers["Retry-After"]) for r in refused] == [
             (503, "busy", "5")
         ] * 3
-        assert sorted(f.result().status_code for f in sent) == [200] * 5 + [503] * 3
+        assert sorted(r.status_code for r in answers) == [200] * 12 + [503] * 3
+    else:
+        assert {r.status_code for r in answers} == {200}
+        assert [r.json() for r in refused] == [
+            {"jsonrpc": "2.0", "id": 1, "error": {"code": -32000, "message": app.AGENT_BUSY}}
+        ] * 3
+        assert sum("result" in r.json() for r in answers) == 12
     assert ask().status_code == 200
+
+
+def test_one_account_has_one_large_answer_at_a_time(
+    client: TestClient, config: Config, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Page loads have a line of their own, and an account's page still waits for its own run."""
+    sign_up(client, config)
+    go, reading = threading.Event(), threading.Event()
+
+    def stuck(*_: Any, **__: Any) -> dict[str, Any]:
+        reading.set()
+        assert go.wait(20)
+        return {}
+
+    monkeypatch.setattr(data, "read_run", stuck)
+    monkeypatch.setattr(data, "state", lambda *_, **__: {})
+    with ThreadPoolExecutor(2) as pool:
+        run = pool.submit(client.get, "/api/runs/p1")
+        try:
+            assert reading.wait(10)
+            page = pool.submit(client.get, "/api/state")
+            assert not wait([page], timeout=0.3).done
+        finally:
+            go.set()
+        assert run.result().status_code == page.result().status_code == 200
+
+
+def test_an_agents_turn_is_over_before_its_answer_is_sent() -> None:
+    """A slow reader holds its own account's place, and never the turn everybody shares."""
+
+    async def run() -> list[tuple[bool, bool]]:
+        large, one_sum, mine = asyncio.Semaphore(1), asyncio.Semaphore(1), asyncio.Semaphore(1)
+        held: list[tuple[bool, bool]] = []
+
+        async def receive() -> dict[str, Any]:
+            return {"type": "http.request", "body": b"{}"}
+
+        async def send(_: Any) -> None:
+            held.append((large.locked() or one_sum.locked(), mine.locked()))
+
+        async def answers(_: Any, __: Any, send: Any) -> None:
+            assert large.locked() and one_sum.locked() and mine.locked()
+            await send({"type": "http.response.start"})
+
+        access = TrackerAccess.model_construct(user=SimpleNamespace(user_id=1))
+        calls = app.AgentCalls(answers, lambda _: large, lambda _: mine, one_sum)
+        scope = {"user": SimpleNamespace(access_token=access)}
+        await calls(scope, receive, send)
+        assert not (large.locked() or one_sum.locked() or mine.locked())
+        return held
+
+    assert asyncio.run(run()) == [(False, True)]
 
 
 #: The signed-in routes that work out no programme and read no account whole. A new route that
@@ -2909,3 +2973,21 @@ def test_waiting_answers_leave_room_for_other_requests(
             go.set()
         assert sorted(f.result().status_code for f in runs) == [200] * 3 + [503]
         assert sorted(f.result().status_code for f in pages) == [200] * 2 + [503]
+
+
+@pytest.mark.parametrize(
+    ("body", "status"),
+    [
+        (b'{"jsonrpc": "2.0", "id": "a-1", "method": "tools/call"}', 200),
+        (b'{"jsonrpc": "2.0", "method": "notifications/initialized"}', 503),
+        (b"[1]", 503),
+        (b"{not json", 503),
+        (b'{"id": 1, "x": "' + b"y" * app.LARGE_BODY + b'"}', 503),
+    ],
+    ids=["a call", "a notification", "a list", "not JSON", "too large to parse"],
+)
+def test_a_busy_server_answers_an_agents_call_in_words(body: bytes, status: int) -> None:
+    answer = app.agent_busy(body)
+    assert answer.status_code == status
+    if status == 200:
+        assert json.loads(bytes(answer.body))["id"] == "a-1"

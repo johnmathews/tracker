@@ -10,7 +10,9 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
 from functools import partial
@@ -1461,6 +1463,33 @@ def test_a_quiet_upstream_gets_keep_alives(
     assert ":" in names
     assert (":", "keep-alive") in events
     assert text_of(events) == "Late."
+
+
+def test_an_answer_that_streams_holds_nobody_up(
+    ask_client: TestClient, ask_config: Config, upstream: Upstream
+) -> None:
+    """The question takes a turn to read the account, and gives it back before Claude writes."""
+    sign_up(ask_client, ask_config)
+    writing, go = threading.Event(), threading.Event()
+
+    async def slow() -> AsyncIterator[bytes]:
+        yield sse(message_start(), *thinking(0))
+        writing.set()
+        assert await asyncio.to_thread(go.wait, 20)
+        yield sse(*text(1, "Late."), *ending("end_turn"))
+
+    upstream.replies = [
+        httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=slow())
+    ]
+    with ThreadPoolExecutor(2) as pool:
+        asked = pool.submit(ask_events, ask_client)
+        try:
+            assert writing.wait(10)
+            export = pool.submit(ask_client.get, "/api/export").result(timeout=10)
+        finally:
+            go.set()
+        assert export.status_code == 200
+        assert text_of(asked.result()) == "Late."
 
 
 def test_an_abandoned_answer_still_logs_the_input_it_cost(

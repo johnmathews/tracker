@@ -62,7 +62,7 @@ from .validate import (
 log = logging.getLogger("tracker_api")
 #: The most a write's body may hold (K463). The largest thing one carries is a programme document,
 #: 128 KiB as stored; an agent may send it as a string with every letter escaped, about 3.5 times
-#: that. A parsed body takes up to 25 times its size in memory, and the container has 192 MiB.
+#: that. A parsed body takes up to 25 times its size in memory, and the container has 256 MB.
 MAX_BODY = 512 << 10
 #: The most a sign-in write's body may hold: those routes take one from anybody.
 MAX_OPEN_BODY = 8 << 10
@@ -138,16 +138,16 @@ class AgentCalls:
             await send(message)
 
         assert first is not None
-        size, access = len(first.get("body", b"")), scope["user"].access_token
+        body, access = first.get("body", b""), scope["user"].access_token
         assert isinstance(access, TrackerAccess)
         try:
             async with AsyncExitStack() as kept, AsyncExitStack() as turns:
-                await turns.enter_async_context(self.turn(size))
+                await turns.enter_async_context(self.turn(len(body)))
                 await kept.enter_async_context(self.place(access.user.user_id))
                 await turns.enter_async_context(self.one_sum)
                 await self.app(scope, replay, answer)
         except Busy:
-            await busy_response()(scope, receive, send)
+            await agent_busy(body)(scope, receive, send)
 
 
 def body_limit(path: str) -> int:
@@ -196,7 +196,8 @@ AUTH_ANSWER: dict[auth.AuthCode, str] = {
 
 
 #: The most large answers one account waits for at once, the one being made included.
-MAX_PLACES = 5
+#: A week with several programmes reads each run at once, and an agent marks a day's items at once.
+MAX_PLACES = 12
 #: The most all accounts wait for together. The server takes 40 requests at once (api/Dockerfile),
 #: so the rest is for requests that take little. Page loads are counted apart: programmes that
 #: wait never keep a page from loading.
@@ -206,12 +207,28 @@ MAX_READS = 15
 
 class Busy(Exception):
     """The account waits for MAX_PLACES large answers already, or everybody for MAX_SUMS or
-    MAX_READS. The 503 has no error code, which the app reads as offline: it tries again by
-    itself."""
+    MAX_READS. The 503 has no error code, which the app reads as offline."""
 
 
 def busy_response() -> Response:
     return Response("busy", 503, {"Retry-After": "5"}, media_type="text/plain")
+
+
+AGENT_BUSY = "the server is busy, so nothing was done. Send this call again in a few seconds."
+
+
+def agent_busy(body: bytes) -> Response:
+    """Busy for an agent's call. An MCP client shows a JSON-RPC error's words and hides a 503's,
+    so a call with an id gets the error. A large body isn't parsed here: no turn is held."""
+    try:
+        sent = json.loads(body) if len(body) <= LARGE_BODY else None
+    except ValueError:
+        sent = None
+    call_id = sent.get("id") if isinstance(sent, dict) else None
+    if not isinstance(call_id, str | int):
+        return busy_response()
+    error = {"code": -32000, "message": AGENT_BUSY}
+    return JSONResponse({"jsonrpc": "2.0", "id": call_id, "error": error})
 
 
 class ApiError(Exception):
