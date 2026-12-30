@@ -1,0 +1,52 @@
+# 2026-12-30: API files by job, one settings table, a faster sync
+
+> Purpose: what changed in how the account is read, sent and stored, the numbers before and after,
+> and where the API's code now lives.
+
+## 1. One table of settings on each side
+
+- An account setting used to be written by hand in eight or nine places. Each side now has one table:
+  `src/lib/accountSettings.ts` and `api/src/tracker_api/settings.py`.
+- `fixtures/settings.json` lists every setting with values both sides must read the same way. A
+  setting added to one side only fails a test.
+- **A fault this fixed:** picking the Daily goal or Week title already on show wasn't sent to the
+  account. A tab that hadn't read the setting yet couldn't tell its stand-in from the person's pick.
+
+## 2. A faster sync
+
+Measured on an account of 52 weeks with 7 programme runs, production build, on an M2 Max:
+
+| What | Before | After |
+| ---- | ------ | ----- |
+| A press on a mark | 22 ms | 4.8 ms |
+| A refresh that finds nothing new | 50 ms | 3.7 ms |
+| The server reading the account | 18.8 ms | 5.6 ms |
+
+With 104 weeks, a press takes 10.1 ms, a refresh 6.8 ms and the server 9.4 ms.
+
+1. **An answer equal to the last one changes nothing.** The app compares the text first. Before, each
+   refresh redrew the page.
+2. **A finished run's summary is stored** in `programme_runs.summary_json` (migration step 40), with
+   the run's `rev`. Before, every read replayed the run.
+3. **A press compares only the tracker it changed.**
+
+A fourth step was planned: answering 304 when nothing changed. It isn't needed at these numbers.
+
+## 3. The API's files
+
+Five files held several jobs each. The code moved as it was, one file per commit:
+
+| File | Lines before | Its parts now |
+| ---- | ------------ | ------------- |
+| `data.py` | 4,700 | trackers, weeks, the programme library, runs, changes to runs, Ask's history, export and import |
+| `validate.py` | 2,600 | types and limits, items, marks, day values, details, the export format, request checks |
+| `auth.py` | 1,100 | accounts, sign-in, passwords, sessions, guests, links, tokens |
+| `mcp_server.py` | 2,200 | the endpoint, the log's tools, the programmes' tools |
+| `app.py` | 1,500 | the server itself, and the routes for accounts, the log, programmes and Ask |
+
+[docs/api.md](../docs/api.md) §1 lists them all.
+
+- **How it was checked:** every definition was compared with the one before, allowing for the names
+  that changed. So were the list of routes with their inputs, and the list of tools an agent sees.
+- **Names:** a name used by two files lost its underscore. No file imports a private name.
+- **A test's patch has to name the file that looks the name up**, so many tests changed a line.
