@@ -101,9 +101,9 @@ export const useWorkStore = defineStore('work', () => {
 
 /**
  * A plain tracker's work for a page that shows it: read as soon as the tracker's changes have
- * synced, and again whenever they change, a write lands, or the connection comes back. `work` is
- * undefined until the first read, null when the server has none; `failure` says why the last
- * read failed.
+ * synced, and again whenever they change, a write lands or the connection comes back. A failed read
+ * is tried again after the account's next good one. `work` is undefined until the first read, null
+ * when the server has none; `failure` says why the last read failed.
  */
 export function useTrackerWork(id: () => string): {
   work: ComputedRef<Work | null | undefined>
@@ -112,7 +112,7 @@ export function useTrackerWork(id: () => string): {
   const store = useWorkStore()
   const sync = useSyncStore()
   watch(
-    () => [id(), sync.loaded, sync.pending, sync.status, store.stamp(id())],
+    () => [id(), sync.loaded, sync.pending, sync.status, sync.reads, store.stamp(id())],
     () => void store.ensure(id()),
     { immediate: true },
   )

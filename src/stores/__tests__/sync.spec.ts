@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, watchEffect } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePlannerStore } from '@/stores/planner'
@@ -701,6 +701,78 @@ describe('sync', () => {
     api.accounts.get(USER)!.ticks.exercise[WEEK] = { sq: 0b10 }
     await sync.refresh()
     expect(trackers.isDone('exercise', 'sq', 1)).toBe(true)
+  })
+
+  describe('a read with the same answer as the last', () => {
+    it('redraws nothing', async () => {
+      const { sync, trackers } = await start(emptyState())
+      const reads = api.paths('GET /state').length
+      let drawn = 0
+      const stop = watchEffect(() => {
+        JSON.stringify([trackers.list, trackers.plansOf('exercise'), sync.runs])
+        drawn++
+      })
+      await sync.refresh()
+      await settle()
+      stop()
+      expect(api.paths('GET /state')).toHaveLength(reads + 1)
+      expect(drawn).toBe(1)
+      // Another device's change is still shown, and so is the answer it goes back to.
+      const ticks = api.accounts.get(USER)!.ticks.exercise
+      ticks[WEEK] = { sq: 0b10 }
+      await sync.refresh()
+      expect(trackers.isDone('exercise', 'sq', 1)).toBe(true)
+      ticks[WEEK] = { sq: 0 }
+      await sync.refresh()
+      expect(trackers.isDone('exercise', 'sq', 1)).toBe(false)
+    })
+
+    it('is shown after a change here that the server did not keep', async () => {
+      const { sync, trackers } = await start(emptyState())
+      const target = () => trackers.itemsOf('exercise').find((e) => e.id === 'sq')!.target
+      const before = structuredClone(api.accounts.get(USER)!)
+      const was = target()
+      trackers.changeTarget('exercise', 'sq', 1)
+      await settle()
+      expect(target()).toBe(was + 1)
+      api.accounts.set(USER, before) // a backup restored: the same answer as the first read
+      await sync.refresh()
+      expect(target()).toBe(was)
+    })
+
+    it('is shown after another tab’s copy came in', async () => {
+      const { sync, trackers } = await start(emptyState())
+      const names = () => trackers.itemsOf('exercise').map((e) => e.id)
+      const was = names()
+      const other = stateWith({ [WEEK]: [SQUATS] }, { [WEEK]: 1 })
+      localStorage.setItem(CACHE_PREFIX + USER, JSON.stringify(other))
+      sync.onStorage(CACHE_PREFIX + USER)
+      expect(names()).toEqual(['sq'])
+      await sync.refresh()
+      expect(names()).toEqual(was)
+    })
+
+    it('is written again after another tab cleared the storage', async () => {
+      const { sync } = await start(emptyState())
+      localStorage.clear()
+      sync.onStorage(null)
+      await sync.refresh()
+      expect(cached().trackers).toHaveLength(3)
+    })
+
+    it('is written again when the cache could not be', async () => {
+      const { sync } = await start(emptyState())
+      api.accounts.get(USER)!.ticks.exercise[WEEK] = { sq: 0b10 }
+      const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new Error('full')
+      })
+      await sync.refresh()
+      setItem.mockRestore()
+      expect(sync.saveFailed).toBe(true)
+      await sync.refresh()
+      expect(sync.saveFailed).toBe(false)
+      expect(cached().sections.exercise.log[WEEK]).toHaveProperty('sq')
+    })
   })
 
   it('adopts another tab’s cache write without sending it again', async () => {

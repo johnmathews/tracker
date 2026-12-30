@@ -311,16 +311,13 @@ export const useProgrammesStore = defineStore('programmes', () => {
     return read
   }
 
-  // Each read of the account lists the runs anew, so the server answers again: the runs that
-  // couldn't be read are asked for once more. Their `rev` hasn't changed, so nothing else would.
-  watch(
-    () => sync.runs,
-    (listed) => {
-      const again = [...unread].filter((tracker) => Object.hasOwn(listed, tracker))
-      unread.clear()
-      for (const tracker of again) void ensureRun(tracker)
-    },
-  )
+  // After each good read of the account the server answers again: the runs that couldn't be read
+  // are asked for once more. Their `rev` hasn't changed, so nothing else would.
+  watch([() => sync.runs, () => sync.reads], ([listed]) => {
+    const again = [...unread].filter((tracker) => Object.hasOwn(listed, tracker))
+    unread.clear()
+    for (const tracker of again) void ensureRun(tracker)
+  })
 
   /** A change's preview (spec §7.3): the server writes nothing. */
   async function previewChange(

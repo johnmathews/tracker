@@ -168,6 +168,9 @@ export const useSyncStore = defineStore('sync', () => {
   const notice = ref<string | null>(null)
   /** True once this session has read the account from the server, not only from the cache. */
   const fresh = ref(false)
+  /** The good reads of the state so far, those that brought nothing new included: the server
+   *  answers, so what couldn't be read from it is worth asking for again. */
+  const reads = ref(0)
   /**
    * Whether the last read from the server found the account with no settings at all (a new one),
    * so its notes are empty. It stays true after this tab saves settings, until the next read: the
@@ -180,6 +183,11 @@ export const useSyncStore = defineStore('sync', () => {
   const runs = ref<Record<string, RunSummary>>({})
 
   let base: Snapshot | null = null
+  /**
+   * The server's answer the stores and the cache hold, as text; null once anything here has changed
+   * since, so the next read is taken whatever it says.
+   */
+  let shown: string | null = null
   /** Each tracker's plans' revisions by week, and its items' details' by item id and week. */
   let revs: Revs = {}
   let detailRevs: Record<string, DetailRevs> = {}
@@ -353,6 +361,7 @@ export const useSyncStore = defineStore('sync', () => {
   }
 
   function persistCache(): void {
+    shown = null
     const snapshot = local()
     const sections: Record<string, SectionState> = {}
     for (const [id, section] of Object.entries(snapshot.sections)) {
@@ -375,6 +384,7 @@ export const useSyncStore = defineStore('sync', () => {
    * leaves the cache alone: another tab's state is already there, in that tab's words.
    */
   function adopt(state: SyncState, persist = true): void {
+    shown = null
     revs = {}
     detailRevs = {}
     trackerRevs = {}
@@ -912,6 +922,14 @@ export const useSyncStore = defineStore('sync', () => {
       status.value = 'idle'
       retryDelay = FIRST_RETRY
       fresh.value = true
+      reads.value++
+      // Most reads bring the answer already on show. Taking it again would redraw the
+      // page and compare the whole account for nothing, once a minute.
+      const answer = JSON.stringify(res.data)
+      if (answer === shown) {
+        capture()
+        return
+      }
       // The server's today and the runs are its own, whatever this device has queued.
       adoptRuns(runsFromState(res.data), true)
       const state = stateFromApi(res.data, planner.currentWeekKey)
@@ -919,7 +937,10 @@ export const useSyncStore = defineStore('sync', () => {
       // A change made while the read was in flight is newer than the reply: keep it.
       capture()
       if (changes !== before || outbox.read().length) return
-      if (state) adopt(state)
+      if (state) {
+        adopt(state)
+        if (!cacheFailed.value) shown = answer
+      }
       // The account's settings, read now, have no press animation: this device's pick from
       // before K206 goes up once (K206). Only after a read: a cache can't say the account has none.
       if (
@@ -1059,6 +1080,7 @@ export const useSyncStore = defineStore('sync', () => {
     readPending = false
     retryDelay = FIRST_RETRY
     base = null
+    shown = null
     revs = {}
     detailRevs = {}
     trackerRevs = {}
@@ -1111,6 +1133,7 @@ export const useSyncStore = defineStore('sync', () => {
   /** Another tab changed this user's cache or outbox (a `storage` event). */
   function onStorage(key: string | null): void {
     if (!user.value) return
+    if (key === null) shown = null // storage cleared: the next read writes the cache again
     if (key === cacheKey()) {
       capture() // queue this tab's own unsent change before the other tab's state replaces it
       const state = normaliseState(parseJson(readKey(cacheKey())))
@@ -1167,6 +1190,7 @@ export const useSyncStore = defineStore('sync', () => {
     saveFailed,
     notice,
     fresh,
+    reads,
     blank,
     today,
     runs,

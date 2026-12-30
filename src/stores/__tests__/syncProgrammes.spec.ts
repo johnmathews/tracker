@@ -1,8 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { effectScope, nextTick } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { useProgrammesStore } from '@/stores/programmes'
+import { useSessionStore } from '@/stores/session'
 import { useTrackersStore } from '@/stores/trackers'
+import { PLAIN_WEEKS, useTrackerWork } from '@/stores/work'
 import {
   CACHE_PREFIX,
   OUTBOX_PREFIX,
@@ -224,6 +227,50 @@ describe('a mark the server refuses as too late (spec §8)', () => {
       'Your change to Beginner 5×5’s plan wasn’t saved: a programme’s plan changes only through its own controls, so it was undone here.',
     )
     expect(trackers.plansOf('t1')[WEEK]).toEqual([SQUAT, BENCH])
+  })
+})
+
+describe('what couldn’t be read is asked for again after the next good read, though it brings nothing new', () => {
+  // What a busy server's 503 is to the app, since it has no error code.
+  const BUSY = 'offline'
+
+  it('a programme’s run, once', async () => {
+    const { calls, routes } = serve()
+    routes['GET /runs/t1'] = BUSY
+    const { sync } = await start()
+    const programmes = useProgrammesStore()
+    await sync.refresh() // the answer from here on is the one on show
+    expect(await programmes.ensureRun('t1')).toMatchObject({ ok: false })
+    const run = { rev: SUMMARY.rev }
+    routes['GET /runs/t1'] = { body: run }
+    await sync.refresh()
+    await settle()
+    expect(programmes.byTracker.t1).toEqual(run)
+    await sync.refresh()
+    await settle()
+    expect(calls).toHaveLength(2)
+  })
+
+  it('a Work chart, until it is read', async () => {
+    const { calls, routes } = serve()
+    const path = `GET /trackers/exercise/work?weeks=${PLAIN_WEEKS}`
+    routes[path] = BUSY
+    useSessionStore().user = USER
+    const { sync } = await start()
+    await sync.refresh()
+    const scope = effectScope()
+    const { work, failure } = scope.run(() => useTrackerWork(() => 'exercise'))!
+    await settle()
+    expect(failure.value).toBe('offline')
+    const body = { total: null, activities: [] }
+    routes[path] = { body }
+    await sync.refresh()
+    await settle()
+    expect([work.value, failure.value]).toEqual([body, null])
+    await sync.refresh()
+    await settle()
+    scope.stop()
+    expect(calls).toHaveLength(2)
   })
 })
 
