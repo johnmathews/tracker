@@ -2580,7 +2580,9 @@ back.
   `/state` for the Programmes page. `previewStart`, `start`, `loadRun`, `previewChange`,
   `confirmChange` and `endRun` call the routes in [api.md](api.md) §3.4, and so do the builder's
   `draft` (the newest call wins) and `replace` (a 409 comes back as a conflict with the server's
-  copy). `ensureRun` reads a tracker's run again when the state lists a newer `rev`. After a save,
+  copy). `ensureRun` reads a tracker's run again when the state lists a newer `rev`. A read that failed
+  for a passing reason (offline, a server's fault, a busy server) is made again after the next good
+  read of the state. After a save,
   `landing` holds the saved programme's id until the Library row has landed (K174). A start, a confirmed change and an end
   call `sync.refresh()`, so the week reads the plans the server wrote. Nothing here queues: offline
   (`offline`), the controls are disabled with one line saying why. `src/lib/programmes.ts` holds

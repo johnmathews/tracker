@@ -54,6 +54,12 @@ function runLoadText(error: ApiError): string {
     : 'The server had a problem, so the programme couldn’t load. Try again in a while.'
 }
 
+/** Whether asking again may work: no connection, a server's fault, or a busy one. */
+function passing(error: ApiError): boolean {
+  if (error.kind === 'refused') return error.status >= 500 || error.status === 429
+  return error.kind === 'offline' || error.kind === 'server'
+}
+
 /**
  * A failed request as an outcome: a refusal's problems when it lists them, else why. `making` a run
  * or a programme, as `failureText` has it.
@@ -106,6 +112,8 @@ export const useProgrammesStore = defineStore('programmes', () => {
   const landing = ref<string | null>(null)
   /** The runs being read, so a second ask waits for the first. */
   const reading = new Map<string, Promise<Outcome<Run>>>()
+  /** The trackers whose run couldn't be read just now: asked for again after the next good read. */
+  const unread = new Set<string>()
 
   // The browser's own word on the connection, and the sync's: either one offline turns the
   // controls off, as Ask's box does.
@@ -134,6 +142,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
       runs.value = {}
       byTracker.value = {}
       reading.clear()
+      unread.clear()
       opened = null
     },
     { flush: 'sync' },
@@ -289,7 +298,10 @@ export const useProgrammesStore = defineStore('programmes', () => {
     if (pending) return pending
     const read = (async (): Promise<Outcome<Run>> => {
       const res = await call<Run>('GET', `/runs/${tracker}`)
-      if (!res.ok) return { ok: false, problems: [], message: runLoadText(res.error) }
+      if (!res.ok) {
+        if (passing(res.error)) unread.add(tracker)
+        return { ok: false, problems: [], message: runLoadText(res.error) }
+      }
       byTracker.value = { ...byTracker.value, [tracker]: res.data }
       return { ok: true, data: res.data }
     })().finally(() => {
@@ -298,6 +310,17 @@ export const useProgrammesStore = defineStore('programmes', () => {
     reading.set(tracker, read)
     return read
   }
+
+  // Each read of the account lists the runs anew, so the server answers again: the runs that
+  // couldn't be read are asked for once more. Their `rev` hasn't changed, so nothing else would.
+  watch(
+    () => sync.runs,
+    (listed) => {
+      const again = [...unread].filter((tracker) => Object.hasOwn(listed, tracker))
+      unread.clear()
+      for (const tracker of again) void ensureRun(tracker)
+    },
+  )
 
   /** A change's preview (spec §7.3): the server writes nothing. */
   async function previewChange(

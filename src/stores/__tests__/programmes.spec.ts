@@ -455,6 +455,42 @@ describe('each programme tracker’s run (the week view and the item page)', () 
     expect(calls.filter((c) => c.path === '/runs/t1')).toHaveLength(2)
   })
 
+  it.each([
+    ['no connection', 'offline' as const],
+    ['a gateway error', { status: 502 }],
+    ['a busy server', { status: 503, body: { error: 'busy' } }],
+    ['too many requests', { status: 429, body: { error: 'too-many' } }],
+  ])('reads a run again after the next good read of the account: %s', async (_why, reply) => {
+    serve({ 'GET /runs/t1': reply })
+    const store = useProgrammesStore()
+    const sync = useSyncStore()
+    const reads = () => calls.filter((c) => c.path === '/runs/t1').length
+    const listed = () => ({ t1: { ...SUMMARY, status: 'running' as const } })
+    sync.runs = listed()
+    expect(await store.ensureRun('t1')).toMatchObject({ ok: false })
+    expect(reads()).toBe(1)
+    serve({ 'GET /runs/t1': { body: RUN } })
+    sync.runs = listed() // the same runs, at the same rev, read again
+    await flushPromises()
+    expect(store.byTracker.t1).toEqual(RUN)
+    sync.runs = listed()
+    await flushPromises()
+    expect(reads()).toBe(2)
+  })
+
+  it('doesn’t ask again for a run that is gone, or for the last person’s', async () => {
+    serve({ 'GET /runs/t2': 'offline' })
+    const store = useProgrammesStore()
+    const sync = useSyncStore()
+    const summary = { ...SUMMARY, status: 'running' as const }
+    await store.ensureRun('t1') // 404
+    await store.ensureRun('t2')
+    useSessionStore().person++
+    sync.runs = { t1: summary, t2: summary }
+    await flushPromises()
+    expect(calls).toHaveLength(2)
+  })
+
   it('keeps a confirmed change’s run under its tracker', async () => {
     serve({ 'POST /runs/t1/changes': { body: { preview: false, change: {}, run: RUN } } })
     const store = useProgrammesStore()

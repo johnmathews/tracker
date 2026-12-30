@@ -1,8 +1,8 @@
 # 2026-12-30: text typed as a session ends
 
-> Purpose: two sync faults that a review of the split web code found, and how they were fixed.
+> Purpose: three faults that reviews of the web code found, and how they were fixed.
 
-Neither fault came from the split. Both were there before it.
+None of them came from splitting the files. All were there before it.
 
 ## 1. Words lost when the session ended by itself
 
@@ -19,7 +19,14 @@ Neither fault came from the split. Both were there before it.
 - **Suspected effect:** two sends of one mark could arrive in the wrong order. Nobody has reported it.
 - **Fix:** a request from an earlier session no longer touches the flags.
 
-## 3. Docs
+## 3. A programme's run that couldn't be read
+
+- **Fault (confirmed by a test):** the week reads a programme's run once for each version of it. When
+  that read failed, nothing asked again, so a paused activity looked as if it weren't paused.
+- **Fix:** the run is asked for again after the next good read of the account, within about a minute.
+  A run that is gone isn't asked for again.
+
+## 4. Docs
 
 The README still gave Today's rule from before K478. It now says what the app does.
 
