@@ -762,8 +762,8 @@ onBeforeUnmount(() => {
         <TodayScreen v-if="trackers.todayShows" :next="trackers.shown[0]!">
           <PlannerMessages />
         </TodayScreen>
-        <!-- One screen per tracker shown in the week, in position order (K123): a deleted
-             tracker still shows in the weeks before its end (K122). -->
+        <!-- One screen per tracker shown in the week, in position order (K123): a removed
+             tracker still shows in the weeks before its end (K122), once today is off show (K510). -->
         <TrackerSection
           v-for="(t, i) in trackers.shown"
           :key="t.id"

@@ -128,12 +128,12 @@ describe('the Today screen (K432, K433)', () => {
     expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
   })
 
-  it('leaves out a tracker that ended before this week, though its days still show', async () => {
+  it('leaves out a tracker that ended before this week, as the planner does (K510)', async () => {
     const state = account()
     state.trackers.find((t) => t.id === 'cardio')!.endWeek = WEEK
     state.settings = { ...state.settings!, weekView: 'last7' }
     await mountApp({}, state)
-    expect(screens()).toContain('cardio')
+    expect(screens()).not.toContain('cardio')
     expect(rows('today-any-day').filter((r) => r.startsWith('Cardio'))).toEqual([])
   })
 

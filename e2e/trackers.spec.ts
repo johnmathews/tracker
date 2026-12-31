@@ -1,9 +1,10 @@
 // The account's own trackers (K122, K123, K124): the sidebar's New tracker opens New tracker, a
 // modal on a laptop (K322, K369); a new tracker shows last, with its name; its title renames it in
 // Edit plan (W7); the sidebar's Delete tracker takes it off this week and every week after, and
-// earlier weeks keep it with its marks.
+// earlier weeks keep it with its marks. A removed tracker is off every view that has today on show,
+// a rolling window's and a phone's strip's too (K510).
 import { expect, test, type Page } from '@playwright/test'
-import { closeActivity, openApp, pickInSidebar, settle } from './support'
+import { closeActivity, MONDAY, openApp, pickInSidebar, settle, type MockState } from './support'
 
 test.use({ viewport: { width: 1280, height: 900 } })
 
@@ -377,4 +378,146 @@ test('a day’s name marks a rest day by pointer and by keyboard, a hold opens n
   await settle(page)
   await expect(monday).toHaveAttribute('aria-pressed', 'true')
   await expect(monday.locator('[data-slot="rest-word"]')).toBeVisible()
+})
+
+/** Cardio, removed from this week on: last week had it, as any tracker removed this week. */
+const removed = (s: MockState) => {
+  s.trackers.find((t) => t.id === 'cardio')!.endWeek = MONDAY
+}
+const cardio = (page: Page) => page.locator('[data-planner-screen][data-tracker="cardio"]')
+
+for (const view of ['last7', 'last14'] as const)
+  test(`a removed tracker is off ${view}, whose days reach back to the weeks it had (K510)`, async ({
+    page,
+  }) => {
+    await openApp(page, {
+      seed: (s) => {
+        removed(s)
+        s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, weekView: view }
+      },
+    })
+    await expect(cardio(page)).toHaveCount(0)
+    // Back until today is off the window: the days it had show it.
+    await page.keyboard.press('ArrowLeft')
+    await expect(cardio(page)).toHaveCount(1)
+    await page.keyboard.press('ArrowRight')
+    await expect(cardio(page)).toHaveCount(0)
+  })
+
+test.describe('on a phone, whose strip holds weeks back (K510)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+
+  /** The strip's arrow, pressed as a keyboard presses it: only the keyboard brings the bar down. */
+  async function arrow(page: Page, name: string): Promise<void> {
+    await page.keyboard.press('Shift')
+    const control = page.getByRole('button', { name })
+    await control.focus()
+    await control.press('Enter')
+    await settle(page)
+  }
+
+  test('Remove takes the tracker, its screen and its dot off at once, and last week keeps it', async ({
+    page,
+  }) => {
+    await openApp(page)
+    const dots = page.locator('[data-slot="position-dot"]')
+    const screens = page.locator('[data-planner-screen]')
+    const [dotsBefore, before] = [await dots.count(), await screens.count()]
+    await cardio(page).evaluate((el) => el.scrollIntoView())
+    await settle(page)
+    await expect(page.getByTestId('band-name')).toHaveText('Cardio')
+    await pickInSidebar(page, 'sidebar-delete-cardio')
+    const ask = page.getByRole('alertdialog', { name: 'Remove Cardio?' })
+    await ask.getByRole('button', { name: 'Remove', exact: true }).click()
+    await expect(cardio(page)).toHaveCount(0)
+    await expect(screens).toHaveCount(before - 1)
+    await expect(dots).toHaveCount(dotsBefore - 1)
+    // The page rests on the tracker that takes its place, not between two.
+    await settle(page)
+    const next = await page.getByTestId('band-name').textContent()
+    expect(next).not.toBe('Cardio')
+
+    // Last week has it, with the days it had, and the page stays on the tracker being read.
+    await arrow(page, 'Previous week')
+    await expect(cardio(page)).toHaveCount(1)
+    await expect(cardio(page).locator('[data-slot="day-mark-button"]').first()).toBeAttached()
+    await expect(page.getByTestId('band-name')).toHaveText(next!)
+    // Read there, it gives way to a neighbour as this week comes back.
+    await cardio(page).evaluate((el) => el.scrollIntoView())
+    await settle(page)
+    await expect(page.getByTestId('band-name')).toHaveText('Cardio')
+    await arrow(page, 'Next week')
+    await expect(cardio(page)).toHaveCount(0)
+    await expect(page.getByTestId('band-name')).toHaveText(next!)
+  })
+
+  /** Scrolls the days on show by `by` days, as a finger does, and lets the strip rest. */
+  async function days(page: Page, id: string, by: number): Promise<void> {
+    await page
+      .locator(`[data-planner-screen][data-tracker="${id}"] table[role="grid"]`)
+      .evaluate((el, by) => el.scrollBy({ left: (el.clientWidth / 7) * by }), by)
+    await page.waitForTimeout(400)
+    await settle(page)
+  }
+
+  test('read a day back in Last 7 days, a removed tracker gives way to its neighbour, not to Today', async ({
+    page,
+  }) => {
+    await openApp(page, {
+      seed: (s) => {
+        removed(s)
+        s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, weekView: 'last7' }
+      },
+    })
+    await expect(cardio(page)).toHaveCount(0)
+    await days(page, 'exercise', -1)
+    await cardio(page).evaluate((el) => el.scrollIntoView())
+    await settle(page)
+    await expect(page.getByTestId('band-name')).toHaveText('Cardio')
+    await days(page, 'cardio', 1)
+    await expect(cardio(page)).toHaveCount(0)
+    await expect(page.getByTestId('band-name')).toHaveText('Food')
+  })
+
+  for (const edge of ['top', 'foot'] as const)
+    test(`a long tracker read at its ${edge} stays there as a removed one over it goes`, async ({
+      page,
+    }) => {
+      await openApp(page, {
+        seed: (s) => {
+          removed(s)
+          // Last week alone had it. It stands over the long one, which has a tracker under it too.
+          const at = (id: string) => s.trackers.find((t) => t.id === id)!
+          at('cardio').startWeek = '2026-10-12'
+          at('cardio').position = 0
+          at('diet').position = 1
+          at('exercise').position = 2
+          s.trackers.sort((a, b) => a.position - b.position)
+          const foods = Array.from({ length: 16 }, (_, i) => ({
+            id: `f${i}`,
+            name: `Food ${i + 1}`,
+            target: 2,
+          }))
+          s.diet.plans = { '2026-09-28': foods }
+        },
+      })
+      // iOS Safari doesn't keep the page in place by itself, as Chrome does.
+      await page.addStyleTag({ content: '* { overflow-anchor: none !important }' })
+      await arrow(page, 'Previous week')
+      await expect(cardio(page)).toHaveCount(1)
+      const off = () =>
+        page.locator('[data-planner-screen][data-tracker="diet"]').evaluate((el, edge) => {
+          const band = document.querySelector('[data-slot="week-band"]')!.getBoundingClientRect()
+          const box = el.getBoundingClientRect()
+          return Math.round(edge === 'top' ? box.top - band.bottom : box.bottom - innerHeight)
+        }, edge)
+      const by = await off()
+      await page.evaluate((by) => window.scrollTo(0, window.scrollY + by), by)
+      await settle(page)
+      expect(Math.abs(await off())).toBeLessThanOrEqual(2)
+      await arrow(page, 'Previous week')
+      await expect(cardio(page)).toHaveCount(0)
+      expect(Math.abs(await off())).toBeLessThanOrEqual(2)
+      await expect(page.getByTestId('band-name')).toHaveText('Food')
+    })
 })

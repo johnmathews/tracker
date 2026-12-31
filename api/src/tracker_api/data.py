@@ -5,6 +5,7 @@ their own: `tracker_store`, `week_store`, `programme_library`, `run_store`, `run
 
 import sqlite3
 import time
+from contextlib import suppress
 from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -28,6 +29,7 @@ from .store import (
     ProgrammeTracker,
     RunEnded,
     When,
+    week_start,
 )
 from .tracker_store import (
     TARGET_SETTINGS,
@@ -57,19 +59,18 @@ def end_tracker(
     tracker keeps its earlier end: ending never brings a week back. None when the user has no
     such tracker.
 
-    A programme tracker's run ends instead (`end_run`, spec §4) from that Monday or today,
-    whichever is later, so its locked days stay in view; one ended before stays as it is. That
-    needs `when`: without it, ProgrammeTracker."""
+    A programme tracker's run ends too (`end_run`, spec §4), from that Monday or today, whichever
+    is later; one ended by then keeps its end. The tracker comes off the whole week that holds
+    that day, as any other does, and never an earlier one, so its locked weeks stay in view (K510).
+    That needs `when`: without it, ProgrammeTracker."""
     if has_run(conn, user_id, tracker_id):
         if when is None:
             raise ProgrammeTracker
         on = max(date.fromisoformat(week), when.today)
-        try:
-            ended = end_run(conn, user_id, tracker_id, on.isoformat(), when=when)
-        except RunEnded:
-            return load_tracker(conn, user_id, tracker_id)
-        assert ended is not None  # it has a run
-        return ended.tracker
+        with suppress(RunEnded):
+            end_run(conn, user_id, tracker_id, on.isoformat(), when=when, sooner=True)
+        # End programme alone leaves the tracker in the week the run ends in.
+        week = week_start(on).isoformat()
     with transaction(conn):
         stored = load_tracker(conn, user_id, tracker_id)
         if stored is None:

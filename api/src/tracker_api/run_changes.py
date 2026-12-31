@@ -541,16 +541,21 @@ def end_run(
     source: str = APP,
     previewed: bool = False,
     rev: object = None,
+    sooner: bool = False,
 ) -> TrackerRun | None:
-    """End programme (§4): end the run from a day, today (the default) or later, as Delete
-    tracker does (K122). The tracker shows in no week after the one before that day, so the week
-    holding it still shows unless the day is a Monday; its weeks, marks, notes and log stay, and
-    the weeks up to the end count no day from it in a goal (K163). The end goes into the log; no
-    change follows it, and days from it on are never sealed. None when the tracker has no run.
+    """End programme (§4): end the run from a day, today (the default) or later. The tracker
+    shows in no week after the one before that day, so the week holding it still shows unless the
+    day is a Monday (Delete tracker takes that week too, K510); its weeks, marks, notes and log
+    stay, and the weeks up to the end count no day from it in a goal (K163). The end goes into
+    the log; no change follows it, and days from it on are never sealed. None when the tracker has
+    no run.
 
     `previewed` is an agent's confirm of `preview_end` (P2). It ends the run only when `rev` is
     the preview's token on the log as it is now, checked inside the write's transaction, and
     otherwise raises StaleRun with a fresh preview. It also refuses a run that ran to its last day.
+
+    `sooner` is Delete tracker's (K510): a run already set to end on a later day ends from this one
+    instead, with a second end in its log, so no run goes on with its tracker gone.
 
     Raises ProgrammeInvalid, or RunEnded for a run ended before."""
     errors: list[ProgrammeError] = []
@@ -560,7 +565,11 @@ def end_run(
     found = sealed_run(conn, user_id, tracker_id, when)
     if found is None:
         return None
-    if found[0].ending is not None:
+
+    def over(ending: Ending | None) -> bool:
+        return ending is not None and not (sooner and on is not None and on < ending.from_date)
+
+    if over(found[0].ending):
         raise RunEnded
     if previewed and found[0].status(found[1], when.today) == "ended":
         raise RunEnded
@@ -570,7 +579,7 @@ def end_run(
     with transaction(conn):
         loaded = load_run(conn, user_id, tracker_id, when)
         assert loaded is not None  # runs are never deleted
-        if loaded.ending is not None:  # pragma: no cover (ended since the check above)
+        if over(loaded.ending):  # pragma: no cover (ended since the check above)
             raise RunEnded
         if previewed and rev != _row_token(loaded, {"type": END_PROGRAMME}, on, why, when):
             rp = loaded.replay(until=when.today)

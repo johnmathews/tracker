@@ -283,7 +283,8 @@ from today or a later day: the tracker shows in no week after the one before tha
 weeks, marks, notes and log stay. In the week holding that day, each goal counts the days before
 it only (K163). It is its own route, `POST /api/runs/{tracker}/end`, and goes
 into the log, not a change type (K156). Delete tracker on a programme tracker ends the run the
-same way, from the week on screen's Monday or today, whichever is later. A run ended this way
+same way, from the week on screen's Monday or today, whichever is later, and takes the tracker off
+that whole week at once (K510). A run set to end on a later day then ends from today instead. A run ended this way
 takes no more changes unless it is re-opened.
 
 **Restarting.** A restart starts a run again from week 1, as a new tracker, from today or a later

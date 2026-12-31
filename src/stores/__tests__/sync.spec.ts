@@ -2205,6 +2205,23 @@ describe('trackers (K123)', () => {
     expect(trackers.markOf('cardio', 'x', 0)).toBe('great')
   })
 
+  it('takes a later end the server answers for a programme, and sends its own no more (K510)', async () => {
+    const { sync, planner, trackers } = await start(emptyState())
+    planner.prevWeek()
+    api.failNext('POST', '/trackers/cardio/end', 200, {
+      ...api.tracker(USER, 'cardio')!,
+      endWeek: WEEK,
+      rev: 2,
+    })
+    trackers.endTracker('cardio')
+    await settle()
+    expect(trackers.get('cardio')!.endWeek).toBe(WEEK)
+    trackers.toggle('exercise', 'pu', 0)
+    await settle()
+    expect(sync.pending).toBe(0)
+    expect(api.paths('POST /trackers')).toEqual(['POST /trackers/cardio/end'])
+  })
+
   it('keeps an earlier end the server holds', async () => {
     api.stall('GET', '/state')
     const { trackers } = await start(emptyState())

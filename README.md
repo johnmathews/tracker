@@ -22,8 +22,9 @@
   laptop, a press on a dot goes there.
   **New tracker** in the sidebar makes another, which starts empty in the week on screen and shows
   last. In Edit plan a click on a tracker's name renames it. **Delete tracker** in the sidebar
-  takes the tracker on screen off this week and every week after, after a confirmation; earlier
-  weeks keep it, with its marks and notes. An
+  takes the tracker on screen off this week and every week after, after a confirmation. It goes at
+  once, on every device and in every view. Earlier weeks keep it, with its marks and notes: go back
+  to one to see it. An
   account holds up to 100 trackers.
 - **Strength.** Each day, pick a few exercises (default three) and mark their cells. A press steps
   a day through green (done well), yellow (partly done) and red (too difficult), first in a

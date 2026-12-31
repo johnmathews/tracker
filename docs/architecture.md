@@ -495,7 +495,7 @@ columns fall in. The data stays keyed by week: `TrackerSection` passes each colu
 `index` to the trackers store's reads and writes (`markOf`, `countOf`, `restDays`, `dayCounts`,
 `toggle`, `toggleRest`, each with an optional `week` that defaults to `weekKey`), so a press on last
 Saturday saves to last week. `windowItems` gives a window's rows (every item its weeks plan, K244; on a phone's strip only the
-weeks of the days on show at rest, `rowWeeks`, K386; a tracker in none of those keeps the rows of
+weeks of the days on show at rest, `rowWeeks`, K386; a tracker made since those keeps the rows of
 every week the strip holds, and no Add, K389)
 and `plannedIn` whether a day's week plans an item; a day that doesn't has no box. `weekKey` is the
 week holding the last column, which Edit plan, the item pages and a programme's week link use. A
@@ -581,8 +581,10 @@ a habit (`{ id, name, target, measure?, perDay?, unit? }`), by the tracker's kin
 habit's `measure` (K424) is `"light"` or `"count"`, and none is yes or no; only a count has `perDay`,
 1 to 20, and `unit`, a word of up to 20 characters (K428).
 
-- **The trackers:** `ordered` (by position, then id), `shown` (the ones the visible week shows,
-  `showsIn`, in that order), `live` (the ones not gone by today's week: what New tracker and Customise
+- **The trackers:** `ordered` (by position, then id), `shown` (the ones on the planner, by
+  `showsIn`, in that order: while today is on show, this week's alone, so a removed tracker goes at
+  once from a rolling window or a phone's strip too; looking back, those of the weeks on show, and
+  on a phone this week's as well, K510), `live` (the ones not gone by today's week: what New tracker and Customise
   trackers list, their lines from `useTrackerLine`), `arrangeTrackers` (a new order of the live ones,
   the ended ones after them, K431), `setColour` (a tracker's colour, null for none, K434), `get`, `has`, `kindOf` and `typeOf` (a tracker's kind and its registry
   entry; an id not loaded yet reads as its fixed kind for the first three) and `dailyTarget`
@@ -1911,7 +1913,12 @@ K284), where each tracker's title is a line above its grid whether the week fold
   (`trackerInView`, `restOnTracker`, K234). When a phone's strip rests on other weeks and the rows
   leave that tracker's screen too short to fill the window, `holdTracker` moves the page to the
   nearest place it may rest on the same tracker, unless a finger, a sprint, a glide or a pull is
-  moving the page (K389). Edit plan's bar is sticky, so the page sits below it
+  moving the page (K389). `holdTracker` first puts the tracker back where its top stood,
+  since a removed tracker's screen over it comes and goes and iOS doesn't keep the place itself
+  (K510). A removed tracker has no screen once this week is back, so the page rests
+  on the next one, or else the one before (`standsFor` in `src/composables/staysOnShow.ts`, K510).
+  With no tracker on show a phone has no strip to scroll, and the arrows move the days themselves
+  (`moveStrip`). Edit plan's bar is sticky, so the page sits below it
   and it covers nothing. The only floating bar left is `has-[:focus-visible]`, which slides the
   fixed bar over the screens for the keyboard and not for focus a press left in it (K359); Escape
   takes focus out of it (`useBarEscape`).
@@ -2257,7 +2264,8 @@ in the outbox:
   `colour`, null for none. So a device whose cache is from before colours never clears one. A newer
   patch that replaces a queued one keeps the flag;
 - `tracker-end`: Delete tracker (K122), `POST /api/trackers/<id>/end` with the `week` that was on
-  screen. The server keeps an earlier end, and so does the device;
+  screen. The server keeps an earlier end, and so does the device. For a programme removed with an
+  earlier week on screen the server answers this week, and the device takes that (K510);
 - `settings`: every setting at once, `PUT /api/settings`. `sendSettings` holds the list. The accent
   and the item pages' arrangement always go. The two daily picks never do: a target goes as a
   `tracker-patch`, with its revision, and the API keeps the setting in step. Every other choice goes only once this device

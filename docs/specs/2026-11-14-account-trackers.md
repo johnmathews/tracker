@@ -39,7 +39,9 @@ fine"), with Add tracker in the bar (K124). K125 and K126 record what the build 
 - `end_week` is the first week it no longer shows in. It is null while the tracker is live.
 - A tracker shows in week W when `start_week <= W` (or there is none) and `end_week > W` (or
   there is none). This one rule decides the week view, Edit plan, print, the Claude tools and Ask.
-- **Delete tracker** (K122) sets `end_week` to this week's Monday, whichever week is on screen.
+  A view that holds days of several weeks asks it of this week alone while today is on show (K510).
+- **Delete tracker** (K122) sets `end_week` to the Monday of the week on screen (for a programme, that week or this
+  one, whichever is later, K510).
   This is John's "removing the tracker from future weeks, and this week". Its plans, marks and
   notes stay, and earlier weeks still show it, with its item pages.
 - A tracker created and deleted in the same week shows nowhere. Its row stays, since import never

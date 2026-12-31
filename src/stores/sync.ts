@@ -768,7 +768,9 @@ export const useSyncStore = defineStore('sync', () => {
 
   /**
    * Delete tracker (K122): the tracker ends from the week that was on screen
-   * (`POST /api/trackers/{id}/end`). The server keeps an earlier end, and so does this device.
+   * (`POST /api/trackers/{id}/end`). The server keeps an earlier end, and so does this device. For
+   * a programme removed with an earlier week on screen it answers a later one, this week (K510):
+   * this device takes that, or it would send its own again with every save.
    */
   async function sendEnd(op: QueuedOf<'tracker-end'>, gen: number): Promise<Outcome | ApiError> {
     const { section, week } = op
@@ -783,7 +785,8 @@ export const useSyncStore = defineStore('sync', () => {
     const known = base?.trackers[section]
     if (known) known.endWeek = theirs.endWeek
     const mine = trackers.get(section)
-    const end = earlier(mine?.endWeek ?? null, theirs.endWeek)
+    const end =
+      mine?.endWeek === week ? theirs.endWeek : earlier(mine?.endWeek ?? null, theirs.endWeek)
     if (mine && mine.endWeek !== end) trackers.adoptTracker({ ...mine, endWeek: end })
     return 'done'
   }

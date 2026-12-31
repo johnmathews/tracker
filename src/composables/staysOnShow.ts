@@ -7,6 +7,7 @@ import {
   restOnScreen,
   restOnTracker,
   screenInView,
+  screenTop,
   trackerInView,
 } from '@/composables/screenSprint'
 import { playEditBarMotion } from '@/lib/editBarMotion'
@@ -89,10 +90,20 @@ export function useStaysOnShow(o: StaysOnShowOptions): void {
     { flush: 'post' },
   )
 
-  /** Rest on the screen that was on show, or on the first tracker's once Today has gone (K432). */
+  /** The tracker that takes the place of one these weeks don't show: the next, else the one before. */
+  function standsFor(id: string): string {
+    const { shown, ordered } = trackers
+    if (shown.some((t) => t.id === id)) return id
+    const at = ordered.findIndex((t) => t.id === id)
+    const after = new Set(ordered.slice(at + 1).map((t) => t.id))
+    return (shown.find((t) => after.has(t.id)) ?? shown.at(-1))?.id ?? id
+  }
+  /**
+   * Rest on the screen that was on show; on the first tracker's once Today has gone (K432), and on
+   * the next one's when a removed tracker has, coming back from a week it had (K510).
+   */
   function restOnShown(id: string): void {
-    const gone = id === TODAY_SCREEN && !trackers.todayShows
-    restOnTracker(gone ? (trackers.shown[0]?.id ?? id) : id)
+    restOnTracker(id === TODAY_SCREEN && trackers.todayShows ? id : standsFor(id))
   }
   // Today comes and goes with the days on show (K432), over the trackers: the tracker on show stays
   // where it was in the window. Focus in Today goes on to the first tracker's heading, not lost.
@@ -122,7 +133,7 @@ export function useStaysOnShow(o: StaysOnShowOptions): void {
           top: window.scrollY + heldScreen.getBoundingClientRect().top - heldTop,
           behavior: 'auto',
         })
-      else if (heldScreen) restOnShown(TODAY_SCREEN)
+      else if (heldScreen) restOnShown(heldScreen.dataset.tracker ?? TODAY_SCREEN)
       heldScreen = null
       const first = trackers.shown[0]
       const heading = focusLeft && first && document.getElementById(screenHeadingId(first.id))
@@ -172,19 +183,33 @@ export function useStaysOnShow(o: StaysOnShowOptions): void {
   )
   // The same as a phone's strip rests on other weeks, whose rows can make a screen shorter (K389).
   let trackerRead: string | null = null
+  /** Where its top stood in the window: a removed tracker's screen over it comes and goes (K510). */
+  let readTop: number | null = null
   const stripRows = () => (store.strip ? store.rowWeeks.join() : null)
   watch(
     stripRows,
     (now, before) => {
       trackerRead = screens.value && now && before ? trackerInView() : null
+      readTop = trackerRead ? screenTop(trackerRead) : null
     },
     { flush: 'sync' },
   )
   watch(
     stripRows,
     () => {
-      if (trackerRead) holdTracker(trackerRead)
+      if (!trackerRead) return
+      // A removed tracker, read in a week it had, has no screen in one it hadn't (K510).
+      if (trackerRead === TODAY_SCREEN || standsFor(trackerRead) === trackerRead)
+        holdTracker(trackerRead, readTop)
+      else restOnShown(trackerRead)
     },
     { flush: 'post' },
+  )
+  // With no tracker on show there is no strip to scroll, so the arrows move the days (K510).
+  watch(
+    () => store.stripMove.n,
+    () => {
+      if (store.strip && trackers.shown.length === 0) store.moveStrip(store.stripMove)
+    },
   )
 }

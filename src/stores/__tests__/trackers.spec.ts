@@ -97,6 +97,52 @@ describe('the trackers (K123)', () => {
     expect(t.shown.map((x) => x.id)).not.toContain('xswim')
   })
 
+  it('leaves a removed tracker out while today is on show, whichever view it is (K510)', () => {
+    const t = useTrackersStore()
+    const planner = usePlannerStore()
+    const ids = () => t.shown.map((x) => x.id)
+    t.adopt([...firstTrackers(null), { ...swim, endWeek: WEEK }], {})
+    expect(ids()).not.toContain('xswim')
+    // The windows that end today hold days of last week too.
+    planner.setWeekView('last7')
+    expect(planner.weeks).toContain('2026-10-12')
+    expect(ids()).not.toContain('xswim')
+    planner.setWeekView('last14')
+    expect(ids()).not.toContain('xswim')
+    // Back a window, today is off it, and the weeks it had show it.
+    planner.prevWeek()
+    expect(ids()).toContain('xswim')
+  })
+
+  it('leaves a removed tracker off a phone’s strip but in the weeks it had (K510)', () => {
+    const t = useTrackersStore()
+    const planner = usePlannerStore()
+    const ids = () => t.shown.map((x) => x.id)
+    const later = { ...swim, id: 'xnew', startWeek: WEEK, endWeek: null }
+    t.adopt([...firstTrackers(null), { ...swim, endWeek: WEEK }, later], {})
+    planner.stripScreen = true
+    // The strip holds four weeks, and shows this one.
+    expect(planner.weeks).toContain('2026-10-12')
+    expect(ids()).toEqual(['exercise', 'cardio', 'xnew', 'diet'])
+    // Last week on show: it is back, and the tracker made since stays put under the finger.
+    planner.setStripRest('2026-10-18')
+    expect(ids()).toEqual(['exercise', 'cardio', 'xnew', 'xswim', 'diet'])
+    // The week before it began.
+    planner.setStripRest('2026-10-11')
+    expect(ids()).toEqual(['exercise', 'cardio', 'xnew', 'diet'])
+    planner.setStripRest(null)
+    expect(ids()).not.toContain('xswim')
+  })
+
+  it('takes a tracker off a phone at once when it is removed (K510)', () => {
+    const t = store()
+    usePlannerStore().stripScreen = true
+    t.toggle('cardio', 'x', 0)
+    t.endTracker('cardio')
+    expect(t.shown.map((x) => x.id)).toEqual(['exercise', 'diet'])
+    expect(t.markOf('cardio', 'x', 0)).toBe('great')
+  })
+
   it('knows each tracker’s kind and its registry entry', () => {
     const t = useTrackersStore()
     t.adopt([...firstTrackers(null), swim], {})

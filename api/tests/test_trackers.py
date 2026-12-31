@@ -365,25 +365,69 @@ def test_delete_keeps_the_trackers_rest_days_as_it_keeps_its_marks(
 def test_delete_on_a_programme_tracker_ends_its_run_from_today(
     client: TestClient, config: Config
 ) -> None:
-    """Delete tracker on a programme tracker is End programme (spec §4): it ends the run, logs
-    it, and never ends it before today, so the locked days of an earlier week stay in view."""
+    """Delete tracker on a programme tracker ends its run (spec §4), logs it, and never ends it
+    before today. The tracker comes off this whole week, whatever the day (K510), and the weeks
+    before keep it, even when an earlier one was on screen."""
     from .test_api import start_a_programme
 
     tracker = start_a_programme(client, config)
     r = client.post(f"/api/trackers/{tracker}/end", json={"week": "2026-10-05"})
     assert r.status_code == 200, r.text
-    # Ended from today, a Friday: this week still shows it.
-    assert r.json()["endWeek"] == NEXT_WEEK
+    # Today is a Friday: the run ends from it, and this week no longer shows the tracker.
+    assert r.json()["endWeek"] == THIS_WEEK
+    assert client.get("/api/trackers").json()["trackers"][-1] == r.json()
     run = client.get(f"/api/runs/{tracker}").json()
     assert run["ended"] == {"from": "2026-10-23", "reason": None, "seq": 1, "restarted": False}
     assert run["log"][0]["change"] == {"type": "end-programme"}
-    # Ended once, it stays ended where it is.
+    # Ended once, it stays ended where it is, and its rev too.
     again = client.post(f"/api/trackers/{tracker}/end", json={"week": "2026-11-30"})
-    assert again.json()["endWeek"] == NEXT_WEEK
+    assert again.json() == r.json()
     # A programme tracker can still be renamed.
     rev = again.json()["rev"]
     patched = client.patch(f"/api/trackers/{tracker}", json={"name": "Push-ups block", "rev": rev})
     assert patched.json()["name"] == "Push-ups block"
+
+
+def test_delete_takes_a_programme_ended_this_week_off_it(
+    client: TestClient, config: Config
+) -> None:
+    """End programme leaves the tracker in the week it ends in; Delete tracker then takes it off
+    that week (K510), the run's end staying where it was. Re-open brings it back."""
+    from .test_api import start_a_programme
+
+    tracker = start_a_programme(client, config)
+    ended = client.post(f"/api/runs/{tracker}/end", json={}).json()
+    assert ended["tracker"]["endWeek"] == NEXT_WEEK
+    r = client.post(f"/api/trackers/{tracker}/end", json={"week": THIS_WEEK})
+    assert r.json()["endWeek"] == THIS_WEEK
+    run = client.get(f"/api/runs/{tracker}").json()
+    assert (run["ended"], len(run["log"])) == (ended["run"]["ended"], 1)
+    url = f"/api/runs/{tracker}/reopen"
+    rev = client.post(url, json={"preview": True}).json()["rev"]
+    reopened = client.post(url, json={"preview": False, "rev": rev})
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["tracker"]["endWeek"] == NEXT_WEEK
+
+
+def test_delete_ends_a_programme_set_to_end_later(client: TestClient, config: Config) -> None:
+    """A run End programme will end next week ends today once its tracker is deleted (K510): it
+    can't go on with no tracker. Re-open lifts that end, as it does any."""
+    from .test_api import start_a_programme
+
+    tracker = start_a_programme(client, config)
+    later = client.post(f"/api/runs/{tracker}/end", json={"from": "2026-10-25"})
+    assert later.json()["run"]["status"] == "running"
+    r = client.post(f"/api/trackers/{tracker}/end", json={"week": THIS_WEEK})
+    assert r.json()["endWeek"] == THIS_WEEK
+    run = client.get(f"/api/runs/{tracker}").json()
+    assert (run["status"], run["ended"]["from"], len(run["log"])) == ("ended", "2026-10-23", 2)
+    # Sent again, as after a lost reply, it changes nothing.
+    assert client.post(f"/api/trackers/{tracker}/end", json={}).json() == r.json()
+    url = f"/api/runs/{tracker}/reopen"
+    rev = client.post(url, json={"preview": True}).json()["rev"]
+    reopened = client.post(url, json={"preview": False, "rev": rev}).json()
+    assert (reopened["run"]["status"], reopened["run"]["ended"]) == ("running", None)
+    assert reopened["tracker"]["endWeek"] == NEXT_WEEK
 
 
 @pytest.mark.parametrize("week", ["2026-10-32", "next", 5, ""])

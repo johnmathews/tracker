@@ -382,6 +382,17 @@ export function restOnScreen(screen: HTMLElement): void {
   if (screen.dataset.tracker) setCurrent(screen.dataset.tracker, true)
 }
 
+/** A tracker's own screen, not a copy of it. */
+function plannerScreen(id: string): HTMLElement | undefined {
+  return [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')].find(
+    (s) => s.dataset.tracker === id,
+  )
+}
+/** Where the top of a tracker's screen is in the window; null with none. */
+export function screenTop(id: string): number | null {
+  return plannerScreen(id)?.getBoundingClientRect().top ?? null
+}
+
 /**
  * Rest the page on tracker `id`'s screen, else on the screen on show (K234): once another week is
  * on screen, the tracker that was on show stays there, its top just under the band. The band can
@@ -389,10 +400,7 @@ export function restOnScreen(screen: HTMLElement): void {
  * rows, so the browser's snap would otherwise leave the page across two screens.
  */
 export function restOnTracker(id: string): void {
-  const screen =
-    [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')].find(
-      (s) => s.dataset.tracker === id,
-    ) ?? screenInView()
+  const screen = plannerScreen(id) ?? screenInView()
   if (screen) restOnScreen(screen)
 }
 
@@ -401,14 +409,16 @@ export function restOnTracker(id: string): void {
  * on other weeks, and a tall screen read at its foot can become too short to reach the window,
  * where the browser's snap goes on to the next tracker. The page goes to the nearest place it may
  * rest on the tracker's own screen; it stays where it is while that screen still fills the window,
- * and while the page is on its way somewhere, by a finger or by itself.
+ * and while the page is on its way somewhere, by a finger or by itself. With `stood`, where its top
+ * was in the window before the change, the page first goes back to the same place on it: a screen
+ * that came or went over it moved it, and only some browsers keep the place themselves (K510).
  */
-export function holdTracker(id: string): void {
+export function holdTracker(id: string, stood: number | null = null): void {
   if (pageMoving?.()) return
-  const screen = [...document.querySelectorAll<HTMLElement>('[data-planner-screen]')].find(
-    (s) => s.dataset.tracker === id,
-  )
+  const screen = plannerScreen(id)
   if (!screen) return
+  const moved = stood === null ? 0 : screen.getBoundingClientRect().top - stood
+  if (Math.abs(moved) > 1) window.scrollTo({ top: window.scrollY + moved, behavior: 'auto' })
   const band = bandHeight()
   const height = window.innerHeight
   const box = screen.getBoundingClientRect()

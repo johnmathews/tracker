@@ -399,6 +399,18 @@ export const usePlannerStore = defineStore('planner', () => {
   function ask(by: number | null): void {
     stripMove.value = { by, n: stripMove.value.n + 1 }
   }
+  /**
+   * An arrow's ask with no strip on the page to scroll, as when every tracker has been removed: the
+   * days on show move by themselves, so the weeks the trackers had can still be reached (K510).
+   */
+  function moveStrip({ by }: StripMove): void {
+    const end = stripEnd.value
+    const last = stripLast.value ? fromKey(stripLast.value) : end
+    const to = by === null ? end : addDays(last, by)
+    if (dateKey(to) >= dateKey(end)) return setStripRest(null)
+    while (stripDates.value[0]! > addDays(to, 1 - stripShown.value)) loadEarlier()
+    setStripRest(dateKey(to))
+  }
   function prevWeek(): void {
     if (strip.value) ask(-7)
     else moveTo(weekOffset.value - 1)
@@ -566,6 +578,7 @@ export const usePlannerStore = defineStore('planner', () => {
     stripLast,
     stripLive,
     stripMove,
+    moveStrip,
     loadEarlier,
     setStripLive,
     setStripRest,

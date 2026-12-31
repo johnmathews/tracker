@@ -694,9 +694,9 @@ gets 400 `invalid`.
 `POST /trackers/{id}/end` is Delete tracker (K122). It sets `endWeek` to the Monday of `week`,
 the week on screen, or of today's week without one, and returns the tracker. Its plans, marks and
 details stay, and earlier weeks still show it. An earlier end stays: ending never brings a week
-back. Nothing brings an ended tracker back yet. On a programme tracker it ends the run instead
-(End programme, §3.4), from that week's Monday or today, whichever is later, so the locked days
-stay in view.
+back. Only re-opening a programme's run (§3.4) brings an ended tracker back. On a programme tracker it ends the run too
+(End programme, §3.4), from that week's Monday or today, whichever is later. The tracker comes off
+the whole week holding that day (K510), and the weeks before keep it.
 
 An unknown tracker id gets 404 `not-found` on these routes. A plan, tick, rest or details write
 whose `section` is not one of the account's trackers gets 400 `invalid`, as a section outside the
@@ -1967,8 +1967,9 @@ Monday; an end never brings a week back. Each goal in the weeks up to it counts 
 `from` only (K163); the weeks after it stay as they are. The end goes into the log as
 `{"type": "end-programme"}`, which the replay passes by unless a re-open follows it. No change
 follows it until a re-open, Undo no longer shows, and days from it on are never sealed. A second
-end gets 409 `ended`. End programme is a route of its own, not a change type (K156). `POST /trackers/{id}/end` on a programme tracker ends the run this way, and on a run
-already ended returns the tracker as it is. The MCP's `end_programme` ends a run this way too,
+end gets 409 `ended`. End programme is a route of its own, not a change type (K156). `POST /trackers/{id}/end` on a programme tracker ends the run this way and takes the
+tracker off that week too (K510); a run ended by then keeps its end day, and
+one set to end later ends from today instead, a second end in its log. The MCP's `end_programme` ends a run this way too,
 after a preview confirmed with its `rev` (§3.1).
 
 **Restart.** `POST /runs/{tracker}/restart` takes `{start?, name?, preview?, rev?}` and starts

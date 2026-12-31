@@ -200,11 +200,18 @@ export const useTrackersStore = defineStore('trackers', () => {
   /** Every tracker in the week's order: by position, then by id. */
   const ordered = computed(() => inOrder(list.value))
   /**
-   * The trackers the week shows: those shown in any of its weeks, so a rolling window (K243) keeps
-   * a programme that ended, or started, inside it.
+   * The weeks that say which trackers show (K510). While today is on show it is this week alone, so
+   * a removed tracker goes at once, though a rolling window (K243) or a phone's strip (K252) holds
+   * days of weeks it had. Looking back, it is the weeks on show; a phone keeps this week's trackers
+   * then too, so the one under the finger never goes as the strip passes its first week (K389).
    */
+  const showingWeeks = computed(() => {
+    if (planner.todayOnShow) return [planner.currentWeekKey]
+    return planner.strip ? [...planner.rowWeeks, planner.currentWeekKey] : planner.rowWeeks
+  })
+  /** The trackers on the planner: those that show in any of `showingWeeks`, in the week's order. */
   const shown = computed(() =>
-    ordered.value.filter((t) => planner.weeks.some((week) => showsIn(t, week))),
+    ordered.value.filter((t) => showingWeeks.value.some((week) => showsIn(t, week))),
   )
 
   /**

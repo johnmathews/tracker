@@ -15,7 +15,7 @@ export type Theme = (typeof THEMES)[number]
  * the grids open at are the same on every run. Noon keeps it clear of midnight in any timezone.
  */
 export const TODAY = new Date('2026-10-21T12:00:00')
-const MONDAY = '2026-10-19'
+export const MONDAY = '2026-10-19'
 
 /** The account's settings as PUT /api/settings sends them and GET /api/state returns them. */
 export type Settings = {
@@ -23,6 +23,8 @@ export type Settings = {
   dailyPick: number
   foodPick: number
   itemSections?: Record<string, { order: string[]; hidden: string[]; left?: string[] }>
+  /** Settings › Appearance › Week view (K243); left out while the account has no pick (Mon–Sun). */
+  weekView?: 'week' | 'last7' | 'last14'
   /** Settings › Labs › Names under the icons (K336); left out while the account has no pick. */
   iconNames?: boolean
   /**

@@ -298,4 +298,19 @@ describe('the strip’s weeks (K252)', () => {
     p.setWeekView('last7')
     expect(p.numberedWeek).toBeNull()
   })
+
+  it('moves by itself for an arrow with no strip on the page, loading weeks as it goes (K510)', () => {
+    const p = phone('week')
+    const move = (by: number | null) => p.moveStrip({ by, n: 1 })
+    for (let i = 0; i < STRIP_WEEKS + 1; i++) move(-7)
+    expect(p.rowWeeks).toEqual([mondayBack(STRIP_WEEKS + 1)])
+    expect(p.weeks).toHaveLength(STRIP_WEEKS + STRIP_MORE)
+    move(7)
+    expect(p.rowWeeks).toEqual([mondayBack(STRIP_WEEKS)])
+    move(null)
+    expect(p.stripLast).toBeNull()
+    // This Sunday is its end.
+    move(7)
+    expect(p.stripLast).toBeNull()
+  })
 })

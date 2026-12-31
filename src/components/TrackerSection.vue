@@ -78,9 +78,9 @@ const dayTarget = computed({
 /** Whether the tracker shows in a week on show. A phone's strip holds others (K252). */
 const inSight = computed(() => planner.rowWeeks.some((w) => showsIn(props.tracker, w)))
 /**
- * The weeks the rows read: those on show (K386). A tracker in none of them, deleted or not yet
- * made, keeps the rows of the weeks the strip holds, with no box on show, so it never looks empty
- * (K389).
+ * The weeks the rows read: those on show (K386). A tracker in none of them, made since then (a
+ * removed one has no screen there, K510), keeps the rows of the weeks the strip holds, with no box
+ * on show, so it never looks empty (K389).
  */
 const rowWeeks = computed(() => (inSight.value ? planner.rowWeeks : planner.weeks))
 /** The grid's rows: every item those weeks plan (K244, K386), the latest week's first. */

@@ -101,7 +101,8 @@ def register(app: FastAPI, routing: Routing) -> None:
     def end_tracker(tracker_id: str, body: Body, user: User, conn: Conn, _: SumTurn) -> Tracker:
         """Delete tracker (K122): it ends from the week of `week`, the one on screen (today's
         without it), and keeps its history. A programme tracker's run ends from that Monday or
-        today, whichever is later (End programme, `POST /api/runs/{tracker}/end`)."""
+        today, whichever is later (End programme, `POST /api/runs/{tracker}/end`), and the tracker
+        comes off the whole week holding that day (K510)."""
         week = week_monday(body.get("week"), config.today())
         tracker = data.end_tracker(conn, user.id, tracker_id, week, now())
         if tracker is None:

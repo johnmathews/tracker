@@ -1429,21 +1429,40 @@ describe('a phone’s strip of days, whose rows are the weeks on show’s (K252,
   }
   const emptyAdd = (id: string) => grid(id).find('[data-testid="empty-add"]').exists()
 
-  it('keeps a deleted tracker’s rows, with no box this week and no Add', async () => {
+  it('has no screen for a removed tracker this week, and has it back in the weeks it had (K510)', async () => {
     const state = withFour()
     state.sections.xup!.plans = { [LAST]: state.sections.xup!.plans[WEEK]! }
     state.trackers.find((t) => t.id === 'xup')!.endWeek = WEEK
     const planner = await onPhone(state)
-    expect(planner.rowWeeks).toEqual([WEEK])
-    expect(emptyAdd('xup')).toBe(false)
+    const screen = () => wrapper.find('section[data-tracker="xup"]').exists()
+    expect(planner.weeks).toContain(LAST)
+    expect(screen()).toBe(false)
+    planner.setStripRest('2026-10-18')
+    await settle()
+    expect(screen()).toBe(true)
     expect(names('xup')).toEqual(['Dips'])
-    // Its boxes are in the weeks it had, none in this one.
     expect(
       cells('xup', 'Dips').some((c) => / 1[2-8] October/.test(c.attributes('aria-label')!)),
     ).toBe(true)
-    expect(
-      cells('xup', 'Dips').some((c) => /(19|2\d) October/.test(c.attributes('aria-label')!)),
-    ).toBe(false)
+    planner.setStripRest(null)
+    await settle()
+    expect(screen()).toBe(false)
+  })
+
+  it('reaches earlier weeks by the arrows once every tracker has been removed (K510)', async () => {
+    const state = withFour()
+    for (const t of state.trackers) t.endWeek = WEEK
+    const planner = await onPhone(state)
+    expect(useTrackersStore().shown).toEqual([])
+    planner.prevWeek()
+    await settle()
+    expect(planner.rowWeeks).toEqual([LAST])
+    expect(useTrackersStore().shown).toHaveLength(state.trackers.length)
+    planner.setStripRest(null)
+    await settle()
+    planner.nextWeek()
+    await settle()
+    expect(planner.stripLast).toBeNull()
   })
 
   it('keeps the rows of a tracker made this week as the strip goes back before it', async () => {

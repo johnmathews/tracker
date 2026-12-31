@@ -662,7 +662,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   reduced motion (K249, K250). At 390 wide a phone's strip of days (K252): Mon–Sun runs back a day
   at a time to this Sunday with the title following; the arrows scroll 7 days, View today goes
   back, and earlier weeks load; View current week shows once no day of this week is on show (K390);
-  the page stays on the tracker being read as rows go, above it or in it (K389); Edit plan opens on
+  the page stays on the tracker being read as rows go, above it or in it (K389; a removed tracker's
+  place is `trackers.spec.ts`'s, K510); Edit plan opens on
   the week on show and the strip comes back to it.
   On its side at 750×340, Last 14 days fits every day at 18px type and Last 7 days keeps a seventh
   each, and each tracker's name heads its screen after the edit toggle, no handle pinned (K251,
@@ -682,7 +683,10 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `tracker-colour.spec.ts`: the line under a tracker's name (K434): its colour, thickness and
   width in the band, Edit plan's bar and a phone on its side, none without a colour, a long name's
   line cut with it, none on paper, and each of the seven at least 3:1 on the page in both themes.
-- `trackers.spec.ts`: the account's own trackers (K122–K126). The sidebar's New tracker opens New
+- `trackers.spec.ts`: the account's own trackers (K122–K126). A removed tracker is off Last 7 and Last
+  14 days while today is on show, and off a phone at once, with its dot; last week keeps it, and the
+  page rests on a neighbour as this week comes back, never on Today; a long tracker keeps its place as
+  a removed one over it goes (K510). The sidebar's New tracker opens New
   tracker, a modal on a laptop (K322, K369); a new tracker shows last with its name, focus back on
   Edit plan's Menu (K373), the sidebar's Delete tracker naming it (K316), and the tracker before it
   gains an arrow to it. Its name in Edit plan's bar renames it: Enter saves, Escape restores, and
@@ -1483,8 +1487,9 @@ listed in [api.md](api.md) §10):
   (K289, K369, K373); the sidebar's Delete tracker, named for the tracker on show, last in
   Manage trackers and following it to the next screen, the bar and the title line
   holding none, and only New tracker while no tracker is on show (K316, K369); on a phone's strip, a
-  tracker in none of the weeks on show keeping its rows with no Add, and a row's words read from
-  those weeks (K389); Delete tracker
+  tracker made since the weeks on show keeping its rows with no Add, and a row's words read from
+  those weeks (K389); a removed tracker with no screen this week and one in the weeks it had, and
+  the arrows reaching those weeks with every tracker removed (K510); Delete tracker
   (K122: asking first, Cancel keeping it with focus on Menu, gone from this week and the weeks
   after, the week before keeping it with its marks, the page resting on the tracker before when
   the last goes, focus on Menu each time, and nothing ended when the week changes while it asks);
