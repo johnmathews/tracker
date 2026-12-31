@@ -77,6 +77,7 @@ describe('another person signing in on the same tab', () => {
     await store.loadPage()
     await store.loadRun('t1')
     store.landing = 'p1'
+    store.adding = 't1'
     expect(store.library).not.toBeNull()
     // Another tab signed out: the session follows it.
     await useSessionStore().onStorage(SESSION_KEY)
@@ -89,6 +90,7 @@ describe('another person signing in on the same tab', () => {
       run: null,
       byTracker: {},
       landing: null,
+      adding: null,
     })
   })
 

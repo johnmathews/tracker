@@ -187,6 +187,45 @@ describe('a programme tracker’s screen (K146)', () => {
     history.replaceState(null, '', location.pathname)
   })
 
+  it('has no worded Add in a week with no rows (K511)', async () => {
+    const run: Run = structuredClone(RUN)
+    run.grid.activities = []
+    await mountWeek(run)
+    showScreen('t1')
+    await settle()
+    expect(screen('t1').findAll('[data-testid="item-name"]')).toHaveLength(0)
+    expect(screen('t1').find('[data-testid="empty-add"]').exists()).toBe(false)
+    // An ordinary tracker's empty week has one.
+    showScreen('cardio')
+    await settle()
+    expect(screen('cardio').find('[data-testid="empty-add"]').exists()).toBe(true)
+  })
+
+  it('opens the overview with its form by A too (K511)', async () => {
+    await mountWeek()
+    showScreen('t1')
+    await settle()
+    window.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }),
+    )
+    await settle()
+    expect(location.hash).toBe('#/programme/t1')
+    expect(document.querySelector('[data-testid="change-kind"]')!.textContent).toContain(
+      'Add activity',
+    )
+  })
+
+  it('names the keyboard’s hidden edit button as the sidebar’s item, by the tracker on show (K512)', async () => {
+    await mountWeek()
+    const words = () => wrapper.get('[data-testid="edit-plan-button"]').text()
+    showScreen('t1')
+    await settle()
+    expect(words()).toBe('Edit plan')
+    showScreen('exercise')
+    await settle()
+    expect(words()).toBe('Edit tracker')
+  })
+
   it('says Edit tracker on an ordinary tracker (K512)', async () => {
     await mountWeek()
     showScreen('exercise')
@@ -463,7 +502,7 @@ describe('Edit plan on a programme tracker (spec §9.5)', () => {
     await flushPromises()
     expect(screen('t1').find('[data-testid="add-icon-t1"]').exists()).toBe(false)
     expect(screen('t1').get('[data-testid="item-name"]').attributes('href')).toBe('#/item/t1/squat')
-    // The A key opens the overview for it; an ordinary tracker's opens its new item page.
+    // The A key opens an ordinary tracker's new item page; a programme's is below.
     const key = () =>
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }),

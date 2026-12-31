@@ -200,7 +200,8 @@ Add's name, and the edit item's (`editWords`: "Edit plan" on a programme tracker
 any other, K512; these documents call the mode Edit plan on both). On a programme tracker Add is
 "Add activity" until the run has ended: it sets the programmes store's `adding` and goes to the
 overview, which reads and clears it as it mounts and opens the ChangeSheet on Add activity once the
-run has loaded (K511). A week with no rows has no worded Add on a programme. The blank space under a grid takes no press
+run has loaded, unless something else is open over the page by then (`somethingOverThePage`), and
+focus goes to the overview's own Add activity as the sheet closes (K511). A week with no rows has no worded Add on a programme. The blank space under a grid takes no press
 (K297).
 The item page, new item or not, draws the plan's controls with `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
@@ -1302,7 +1303,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   activity show Options alone; a new item's holds Options and Save.
 
   **A new item** (K104, K259, K260), at `#/new/<section>`, is the same `ItemPage.vue` with no
-  `itemId`: what the week's + and Edit plan's Add open. The head is the dialog's (×
+  `itemId`: what the sidebar's Add, A and Edit plan's Add open. The head is the dialog's (×
   alone; no Back, Add or Cancel); the type line, "New exercise", is the dialog's title for a
   screen reader only (`titleHidden`, K367), so the head starts with the name, an empty
   TitleField with "Activity name" in it, which takes focus (K258). Every row shows, the plan even when the type hides it, but Recent weeks,
@@ -1380,7 +1381,8 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
 - **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. The
-  sidebar's Edit plan, E, or the keyboard's hidden "Edit plan" button (K82, K91, K369) turns on
+  sidebar's Edit tracker (Edit plan on a programme, K512), E, or the keyboard's hidden button of the
+  same name (K82, K91, K369) turns on
   config mode (Edit plan), where the bar is in view. The green Save at the end of its line (on a
   short screen, of each tracker's title line, K374), the sidebar's Finish editing, E, Esc or the
   hidden button (reading "Save") turns Edit plan off (K371). No long press, double-click or
@@ -2621,7 +2623,8 @@ back.
   today is later than the run's: a new day doesn't change `rev`. A read that failed
   for a passing reason (offline, a server's fault, a busy server) is made again after the next good
   read of the state. After a save,
-  `landing` holds the saved programme's id until the Library row has landed (K174). A start, a confirmed change and an end
+  `landing` holds the saved programme's id until the Library row has landed (K174). `adding` holds the
+  tracker whose overview is to open with the Add activity form open, until it has (K511). A start, a confirmed change and an end
   call `sync.refresh()`, so the week reads the plans the server wrote. Nothing here queues: offline
   (`offline`), the controls are disabled with one line saying why. `src/lib/programmes.ts` holds
   the API types, the wording, the change bodies and `runsFromState`. `src/lib/work.ts` words the

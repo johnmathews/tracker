@@ -1178,8 +1178,8 @@
         text-underline-offset: 0.22em;
       }
 
-      /* ---- A programme tracker's screen (K146): Work, named for its week, opening its overview and
-   no Add (K296), a locked day that doesn't press, and a paused row's sentence in place of its boxes. ---- */
+      /* ---- A programme tracker's screen (K146): Work, named for its week, opening its overview,
+   Add activity in the Sidebar (K511), a locked day that doesn't press, and a paused row's sentence in place of its boxes. ---- */
       /* Folded, the title at the SectionHeader card's 24n, as the mockup drew it. */
       .fs[data-layout='narrow'] .prog-screen .head h2 {
         font-size: calc(var(--n) * 24);
@@ -1225,7 +1225,7 @@
   <body>
     <p class="variant label">
       A 1280×800 desktop, at rest: Menu alone at the start of the band and the tracker on show's
-      name centred (K350, K373). Press Menu for the Sidebar, and its Edit plan for Edit plan's bar:
+      name centred (K350, K373). Press Menu for the Sidebar, and its Edit tracker for Edit plan's bar:
       Menu, the name as its field and the green Save, which goes back; scroll for Cardio, then
       Food; press a box to mark it.
     </p>
@@ -1248,7 +1248,7 @@
     <p class="variant label">
       A programme tracker's screen (K146): Beginner 5×5 in the week of 14–20 December, today
       Wednesday. The Sidebar's Programme, “Week 4 of 8. Open the programme”, opens the programme,
-      and there is no Add exercise; Monday is locked,
+      and its first item is Add activity (K511); Monday is locked,
       since marks stay open for one day and Tuesday can still be marked; Deadlift is paused, “Paused
       until Mon 28 Dec.” in paused-ink at 600 and its reason in ink-secondary (K169). A 390×844
       phone, then a 1280×800 desktop; press a box
@@ -1278,7 +1278,7 @@
       // into el: the bar, then Exercises, Cardio and Food, a screen each (K90). Options:
       //   option  'a' | 'b' | 'c'   how the bar and the titles behave (the mockup's question 1)
       //   phone   'p1' | 'p2'       a phone held upright: today, or the week narrow (question 2)
-      //   input   'mouse' | 'touch' the pointer; either way the Sidebar's Edit plan opens Edit plan (K369)
+      //   input   'mouse' | 'touch' the pointer; either way the Sidebar's Edit tracker opens Edit plan (K369)
       //   start   'exercises' | 'cardio' | 'food'   bar  'shown'   for the stills on the mockup page
       // The week is John's own from his screenshots: 19–25 October, today Sunday, three a day.
       ;(() => {
@@ -1645,7 +1645,7 @@
             if (state.option === 'c' || pinned || el.dataset.bar === 'docked') return
             clearTimeout(hideTimer)
             hideTimer = setTimeout(() => {
-              // Edit plan may have docked the bar since (the Sidebar's Edit plan, K369).
+              // Edit plan may have docked the bar since (the Sidebar's Edit tracker, K369).
               if (el.dataset.bar === 'docked') return
               if (!el.querySelector('.bar, .side')?.matches(':focus-within')) delete el.dataset.bar
             }, ms)
@@ -1804,7 +1804,7 @@
           const met = (i) => rows.filter((r) => r.marks && r.marks[i]).length >= PPICK
           const narrow = state.layout === 'narrow'
           // The band's line (K373): Menu and the name. The Sidebar's Programme, named for the
-          // programme's week, opens its overview; there is no Add exercise (K296).
+          // programme's week, opens its overview; its first item is Add activity (K511).
           const head = `<header class="head band-line"><span class="lead-icons"><button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false">${svg(MENU)}</button></span><h2 id="prog-h">Beginner 5×5</h2><span aria-hidden="true"></span></header>`
           let cells = narrow ? '' : '<div class="hd corner"><span class="vh">Exercise</span></div>'
           PDAYS.forEach(([short, , date], i) => {

@@ -3,6 +3,8 @@ import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-uti
 import { createPinia, getActivePinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { signedIn } from '@/lib/__tests__/signedIn'
+import { useProgrammesStore } from '@/stores/programmes'
+import { openSidebar } from '@/lib/__tests__/sidebarKit'
 import { withProgrammes, type Call, type Route } from './programmesApi'
 import type { ChangePreview, Run, Work } from '@/lib/programmes'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
@@ -69,7 +71,8 @@ async function settle(): Promise<void> {
   }
 }
 
-async function openOverview(table: Record<string, Route> = {}) {
+/** `adding`: the tracker the sidebar's Add activity or A was pressed on (K511). */
+async function openOverview(table: Record<string, Route> = {}, adding: string | null = null) {
   history.replaceState(null, '', '/#/programme/t1')
   const api = signedIn()
   ;({ calls, routes } = withProgrammes(api, {
@@ -82,6 +85,7 @@ async function openOverview(table: Record<string, Route> = {}) {
   }))
   const pinia = createPinia()
   setActivePinia(pinia)
+  useProgrammesStore().adding = adding
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
   await settle()
 }
@@ -521,6 +525,73 @@ describe('changing a programme from its overview', () => {
       .trigger('click')
     await settle()
     expect(byTestId('programme-error').text()).toContain('Can’t reach the server')
+  })
+})
+
+describe('opened by the sidebar’s Add activity, or A (K511)', () => {
+  /** The run's read, held back until `answer` is called. */
+  function heldRun() {
+    let answer = () => {}
+    const late = new Promise<void>((resolve) => (answer = resolve))
+    const route: Route = async () => {
+      await late
+      return { body: RUN }
+    }
+    return { route: { 'GET /runs/t1': route }, answer: () => answer() }
+  }
+
+  it('opens the form; closing it puts focus on the page’s own Add activity', async () => {
+    await openOverview({}, 't1')
+    expect(inDoc('change-kind')!.textContent).toContain('Add activity')
+    expect(inDoc('change-sheet')!.contains(document.activeElement)).toBe(true)
+    await click(inDoc('change-cancel'))
+    expect(inDoc('change-kind')).toBeNull()
+    expect(document.activeElement).toBe(byTestId('programme-add-activity').element)
+  })
+
+  it.each([
+    ['it was asked for on another tracker', RUN, 't2'],
+    ['the programme has ended since', { ...RUN, status: 'ended' }, 't1'],
+  ] as const)('opens no form when %s', async (_, run, adding) => {
+    await openOverview({ 'GET /runs/t1': { body: run } }, adding)
+    expect(overview().text()).toContain('Beginner 5×5')
+    expect(inDoc('change-kind')).toBeNull()
+    expect(useProgrammesStore().adding).toBeNull()
+  })
+
+  it('opens no form offline, where the change couldn’t be sent', async () => {
+    const { route, answer } = heldRun()
+    await openOverview(route, 't1')
+    window.dispatchEvent(new Event('offline'))
+    answer()
+    await settle()
+    expect(inDoc('programme-offline')).not.toBeNull()
+    expect(inDoc('change-kind')).toBeNull()
+    window.dispatchEvent(new Event('online'))
+    await settle()
+  })
+
+  it('opens no form over something the person opened while the run loaded', async () => {
+    const { route, answer } = heldRun()
+    await openOverview(route, 't1')
+    await openSidebar()
+    const focused = document.activeElement
+    expect(focused!.closest('[data-slot="sidebar"]')).not.toBeNull()
+    answer()
+    await settle()
+    expect(inDoc('programme-controls')).not.toBeNull()
+    expect(inDoc('change-kind')).toBeNull()
+    expect(document.activeElement).toBe(focused)
+  })
+
+  it('opens the form while the sidebar that asked is still sliding out', async () => {
+    const leaving = document.createElement('div')
+    leaving.setAttribute('role', 'dialog')
+    leaving.dataset.state = 'closed'
+    document.body.append(leaving)
+    await openOverview({}, 't1')
+    expect(inDoc('change-kind')).not.toBeNull()
+    leaving.remove()
   })
 })
 

@@ -279,6 +279,8 @@ for (const by of ['the sidebar', 'A'] as const)
     await sheet.getByTestId('change-cancel').click()
     await expect(sheet).toHaveCount(0)
     await expect(page.getByTestId('programme-overview')).toBeVisible()
+    // What asked for the form went with the week, so the page's own Add activity takes focus.
+    await expect(page.getByTestId('programme-add-activity')).toBeFocused()
     await page.getByTestId('back-to-week').click()
     await settle(page)
     await expect(page.getByTestId('programme-overview')).toHaveCount(0)

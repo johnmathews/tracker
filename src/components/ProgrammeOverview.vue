@@ -10,6 +10,7 @@ import {
   SkipForward,
   Undo2,
 } from '@lucide/vue'
+import { somethingOverThePage } from '@/composables/overPage'
 import { useConfirm } from '@/composables/useConfirm'
 import { PROGRAMMES_HREF, cameFromProgrammes, itemHref, programmeHref } from '@/lib/routes'
 import { runControls, type Restarted, type RunAction, type RunActionBody } from '@/lib/runActions'
@@ -49,7 +50,7 @@ const OFFLINE =
 const store = useProgrammesStore()
 const trackers = useTrackersStore()
 const { confirm } = useConfirm()
-const ids = { heading: useId(), bar: useId() }
+const ids = { heading: useId(), bar: useId(), add: useId() }
 
 const loadError = ref<string | null>(null)
 /** A failed action of the page's own (End programme), in a line over the controls. */
@@ -63,13 +64,25 @@ onMounted(async () => {
   store.adding = null
   const res = await store.loadRun(props.tracker)
   if (res.ok) {
-    if (adding && run.value && !ended.value && !store.offline) openProgrammeChange('add-activity')
+    if (adding) await openAsked()
     return
   }
   // An address naming a tracker with no run opens the Programmes page instead.
   if (res.message === null) location.replace(PROGRAMMES_HREF)
   else loadError.value = res.message
 })
+
+/**
+ * The Add activity form the week asked for (K511). Not for a programme that has ended or offline,
+ * nor over a dialog or the sidebar the person opened while the run loaded. The control that asked
+ * went with the week, so the page's own Add activity has focus first, and gets it back at the end.
+ */
+async function openAsked(): Promise<void> {
+  await nextTick()
+  if (!run.value || ended.value || store.offline || somethingOverThePage()) return
+  document.getElementById(ids.add)?.focus({ preventScroll: true })
+  openProgrammeChange('add-activity')
+}
 
 /** The run, once loaded: arriving here clears the one an earlier overview had. */
 const run = computed(() => store.run)
@@ -400,6 +413,7 @@ function backToProgrammes(ev: MouseEvent): void {
               ><SkipForward :stroke-width="1.5" />Go to week</Button
             >
             <Button
+              :id="ids.add"
               :class="CONTROL"
               :disabled="store.offline"
               data-testid="programme-add-activity"
