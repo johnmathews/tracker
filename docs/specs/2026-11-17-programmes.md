@@ -362,6 +362,7 @@ The item page gains a **Programme** section:
 - A paused activity's row reads "Paused until Mon 28 Dec. Knee." in place of its boxes, with
   "Paused until Mon 28 Dec." in `paused-ink` at 600 (K169).
 - Edit plan doesn't edit a programme tracker's items. Their rows link to the activity's controls.
+- The sidebar's first item is Add activity, key A: the overview opens with that form open (K511).
 
 ## 10. Mockup round
 

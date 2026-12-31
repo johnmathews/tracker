@@ -32,7 +32,7 @@ export function shortcutList(has: {
       ...off,
       rows: [
         { name: 'Add an activity', keys: ['A'] },
-        { name: 'Edit plan, or finish editing', keys: ['E'] },
+        { name: 'Edit, or finish editing', keys: ['E'] },
         { name: 'Delete tracker', keys: ['D'] },
       ],
     },

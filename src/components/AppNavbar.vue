@@ -227,8 +227,8 @@ const firstHeading = computed(() => {
 /**
  * A (K109, K346): opens the new item page for the tracker on show, on the week and in Edit plan,
  * as the sidebar's Add does. On a short screen, which has no band (K284), that is the screen
- * showing most of itself in the window. A programme tracker has no Add (spec §9.5), so nothing
- * opens.
+ * showing most of itself in the window. On a programme's tracker it opens the overview with the Add
+ * activity form open (K511); once the programme has ended, nothing opens.
  */
 function addHere(): boolean {
   const inView = short.value ? screenInView()?.dataset.tracker : undefined
@@ -350,8 +350,8 @@ function skipToToday(): void {
     data-noprint
   >
     <!-- The first two Tab stops, out of sight until each has focus, then shown over the start
-         of the bar with the focus ring: "Skip to today" (F15), and "Edit plan", "Save" in Edit
-         plan (K82, K91), so the keyboard reaches Edit plan and leaves it from the bar. -->
+         of the bar with the focus ring: "Skip to today" (F15), and "Edit tracker" or a
+         programme's "Edit plan" (K512), "Save" in Edit plan (K82, K91), so the keyboard reaches Edit plan and leaves it from the bar. -->
     <div class="absolute top-1.5 left-2 z-30">
       <!-- not-sr-only zeroes the link's padding, so the span carries it. -->
       <a
@@ -368,7 +368,9 @@ function skipToToday(): void {
         data-testid="edit-plan-button"
         @click="toggleEditPlan"
       >
-        <span class="block px-3 py-2">{{ store.configMode ? 'Save' : 'Edit plan' }}</span>
+        <span class="block px-3 py-2">{{
+          store.configMode ? 'Save' : hereLinks.editWords.value
+        }}</span>
       </button>
     </div>
     <!-- Edit plan's line (K370, K371), or, out of sight on the week and on a short screen, the
@@ -452,7 +454,7 @@ function skipToToday(): void {
               v-if="!folded && !short"
               variant="save"
               class="h-[max(46px,calc(var(--u)*41))] gap-2.5 px-[max(20px,calc(var(--u)*18))] text-[max(20px,calc(var(--u)*18))] [&_svg]:size-[max(22px,calc(var(--u)*20))]"
-              aria-label="Save, leave Edit plan"
+              aria-label="Save, finish editing"
               aria-keyshortcuts="E"
               data-slot="bar-done"
               data-testid="bar-done"
@@ -462,7 +464,7 @@ function skipToToday(): void {
             >
             <Tooltip v-else text="Save" :disabled="named">
               <IconButton
-                label="Save, leave Edit plan"
+                label="Save, finish editing"
                 variant="save"
                 size="week"
                 :name="named ? 'Save' : undefined"

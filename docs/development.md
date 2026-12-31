@@ -434,7 +434,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
 - `plain-work.spec.ts`: a plain activity's Work chart labelled by date, and the tracker's Work page,
   opened by a tap on the sidebar's Progress (K372), with its total and what it leaves out (K289),
   back to the week with focus on Menu (K373); Food's sidebar has no Progress.
-- `programmes.spec.ts`: the Programmes page and a run's overview against a mocked API
+- `programmes.spec.ts`: Add activity from the sidebar and by A, on a phone and a laptop (K511); the Programmes page and a run's overview against a mocked API
   (`e2e/fixtures/programmes/`): starting a programme from the Library and the overview opening;
   pausing an activity from its page, then the overview and the week showing the pause; focus
   staying on the preview bar after Show it in the plan; at phone width, a locked day not pressing
@@ -1039,8 +1039,8 @@ listed in [api.md](api.md) §10):
   opened in place, the library's actions, adding, offline, the sidebar's way in, back to Menu), a
   run's overview (the plan, Work, Changes, the controls, Show it in the plan), a programme
   tracker's week (the sidebar's Programme named for the programme's week and opening the overview,
-  no Add or Progress, Delete tracker for it, locked days, a paused activity's sentence, no Add in
-  Edit plan; K372) and a programme activity's page (its boxes, saving and Undo, the foot, its charts), all against `programmesApi.ts`,
+  Add activity opening it with the form open and none once it has ended (K511), Edit plan where
+  another tracker has Edit tracker (K512), Delete tracker for it, locked days, a paused activity's sentence; K372) and a programme activity's page (its boxes, saving and Undo, the foot, its charts), all against `programmesApi.ts`,
   a helper.
 - `src/lib/__tests__/programmeDraft.spec.ts`: the builder's draft model (spec
   2026-11-20-programme-builder §6): every valid fixture loads and saves back equal, keys in order;

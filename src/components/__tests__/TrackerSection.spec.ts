@@ -1605,7 +1605,7 @@ describe('TrackerSection: a short screen’s title line (K284, K374)', () => {
       expect(week.attributes('aria-label')).toBe(`${label}: week and actions`)
       expect(week.attributes('aria-expanded')).toBe('false')
       const done = byId(`line-done-${id}`)
-      expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+      expect(done.attributes('aria-label')).toBe('Save, finish editing')
       expect(done.attributes('data-variant')).toBe('save')
       expect(done.attributes('aria-keyshortcuts')).toBe('E')
       expect(week.element.compareDocumentPosition(done.element)).toBe(

@@ -160,11 +160,7 @@ import StateExample from '../parts/StateExample.vue'
       title="Save (K371, K374, K377): the end of Edit plan's line on a phone, a pale green"
     >
       <StateExample state="At the week's size">
-        <IconButton
-          id="sg-icon-button-done"
-          variant="save"
-          size="week"
-          label="Save, leave Edit plan"
+        <IconButton id="sg-icon-button-done" variant="save" size="week" label="Save, finish editing"
           ><Check
         /></IconButton>
       </StateExample>
@@ -174,7 +170,7 @@ import StateExample from '../parts/StateExample.vue'
           variant="save"
           size="week"
           name="Save"
-          label="Save, leave Edit plan"
+          label="Save, finish editing"
           ><Check
         /></IconButton>
       </StateExample>

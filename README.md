@@ -66,7 +66,8 @@
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
   line at the top stays put and names the screen on show, and Today and the trackers move under it,
   one screen at a time.
-  **Edit plan** in the sidebar (or **E**) turns on config mode, for changing the plan. Its line
+  **Edit tracker** in the sidebar (or **E**) turns on config mode, called Edit plan in these documents. On a
+  programme's tracker the item says **Edit plan**: a tracker stays as it is, and a programme ramps up or down. Its line
   keeps Menu at the start, the tracker's name in the middle and a green **Save** at the end (a tick on a phone);
   Save, **Finish editing** in the sidebar, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter after the title of each tracker with a daily target,
@@ -76,7 +77,7 @@
   - a click on a tracker's title puts the cursor in it: Enter or a click away saves the name, and
     Escape puts the old one back;
   - a tracker with no rows shows an **Add exercise** (or Add cardio, food or habit) row under its day names that opens the new item page (on a phone, not in weeks before the tracker was made or after it was deleted);
-  - **Add exercise** in the sidebar (or the **A** key, on the tracker on screen; none on a programme tracker)
+  - **Add exercise** in the sidebar (or the **A** key, on the tracker on screen; on a programme it is **Add activity**, which opens the programme's page with the form open)
     opens a new item page for that tracker in a modal over the dimmed week (on a phone, the whole
     screen): a name, then this week's plan, notes and details, in two columns on a laptop. Sets,
     reps and times a week sit in a small table. An exercise starts at one set of one rep, and
@@ -136,14 +137,14 @@
   before keep what they had. Raise Push Ups from 3 × 12 to 15 reps on a Wednesday, and Monday and
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
-  the page. On the week it has three groups: the tracker on show's (Add exercise, Edit plan, Ask,
-  Progress), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
+  the page. On the week it has three groups: the tracker on show's (Add exercise, Edit tracker, Ask,
+  Progress; on a programme Add activity, Edit plan, Ask, Programme), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
   foot (Print…, Settings, Profile). On Today the first group has Ask alone, and on every other page **Home** and Ask;
   what acts on a tracker is left out there. Manage trackers is at the same height on every screen. **M** or **Q** opens and closes it, and **?** lists every
   keyboard shortcut: **C** for Ask, **T** for a new tracker, **R** to customise them, **D** to remove the tracker on show and
   the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
-  From the keyboard, the second Tab stop is a hidden **Edit plan** (**Save** in Edit plan). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
+  From the keyboard, the second Tab stop is a hidden **Edit tracker**, or **Edit plan** on a programme (**Save** while editing). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **A** adds to the tracker on show, in Edit plan too, and **D** removes it.
@@ -160,8 +161,8 @@
 - **One screen per tracker.** The week fills the screen, and the bar stays out of sight. Edit plan
   puts its line in the week's place, so nothing below it moves. The sidebar's **Add exercise**
   opens a new item page for the tracker on screen, and **Progress** (a line going up) its Work
-  page, or **Programme** a programme's overview. A food or habit tracker has no Progress, and a programme
-  tracker no Add. On a phone on its side, which has no room for the week's line, each tracker's
+  page, or **Programme** a programme's overview. A food or habit tracker has no Progress. On a programme
+  the first item is **Add activity**, which opens the overview with its form open. On a phone on its side, which has no room for the week's line, each tracker's
   title line has Menu at its start, then the name and the week; in Edit plan it ends with the
   week, "Week 51 ⌄", which brings the week's arrows down, then the green tick, Save. The sidebar there
   is wider, a column per group, so every item is in sight. A tracker with more rows than fit on its screen draws them a little shorter, so more show:

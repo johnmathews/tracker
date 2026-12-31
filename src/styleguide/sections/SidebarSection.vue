@@ -21,9 +21,12 @@ import StateExample from '../parts/StateExample.vue'
 const open = ref(false)
 /** Opened as on Today: Ask alone in the first group, and no Delete tracker. */
 const today = ref(false)
+/** Opened as on a programme's tracker (K511, K512): Add activity, Edit plan and Programme. */
+const programme = ref(false)
 
-function openAs(onToday: boolean) {
-  today.value = onToday
+function openAs(screen: 'tracker' | 'today' | 'programme') {
+  today.value = screen === 'today'
+  programme.value = screen === 'programme'
   open.value = true
 }
 </script>
@@ -33,7 +36,7 @@ function openAs(onToday: boolean) {
      on screen ("You" for a screen reader, K372). P is on Programmes library and Print… has no key
      (K373). The second Menu opens it as on Today: the first group keeps four items' height
      (`rows`) and SidebarRest stands in for Delete tracker, so Manage trackers is at the same
-     height in both (K441). Press Menu to open it; M inside it, Close, Escape, the scrim or any
+     height in both (K441). The third opens it as on a programme (K511, K512). Press Menu to open it; M inside it, Close, Escape, the scrim or any
      item closes it. The items go nowhere here. On a short screen (a phone on its side, 540px tall
      or less) it opens 700px wide with a column per group and 44px items (K374), from the `low`
      variant, so a window that short shows it. -->
@@ -47,9 +50,9 @@ function openAs(onToday: boolean) {
           name="Menu"
           aria-haspopup="dialog"
           aria-keyshortcuts="M"
-          :aria-expanded="open && !today ? 'true' : 'false'"
+          :aria-expanded="open && !today && !programme ? 'true' : 'false'"
           class="text-ink-secondary hover:text-ink"
-          @click="openAs(false)"
+          @click="openAs('tracker')"
           ><Menu
         /></IconButton>
       </div>
@@ -63,7 +66,21 @@ function openAs(onToday: boolean) {
           aria-haspopup="dialog"
           :aria-expanded="open && today ? 'true' : 'false'"
           class="text-ink-secondary hover:text-ink"
-          @click="openAs(true)"
+          @click="openAs('today')"
+          ><Menu
+        /></IconButton>
+      </div>
+    </StateExample>
+    <StateExample state="On a programme: Add activity, Edit plan and Programme">
+      <div id="sg-sidebar-programme" class="flex w-full">
+        <IconButton
+          label="Menu on a programme"
+          size="week"
+          name="Menu"
+          aria-haspopup="dialog"
+          :aria-expanded="open && programme ? 'true' : 'false'"
+          class="text-ink-secondary hover:text-ink"
+          @click="openAs('programme')"
           ><Menu
         /></IconButton>
       </div>
@@ -77,18 +94,24 @@ function openAs(onToday: boolean) {
     </StateExample>
   </div>
   <Sidebar v-model:open="open" named :toggle-keys="['m', 'q']">
-    <SidebarGroup :label="today ? 'Today' : 'Strength & Mobility'" :rows="4">
+    <SidebarGroup
+      :label="today ? 'Today' : programme ? 'Kettlebells' : 'Strength & Mobility'"
+      :rows="4"
+    >
       <SidebarItem v-if="!today" keys="A" @select="open = false"
-        ><template #icon><Plus /></template>Add exercise</SidebarItem
+        ><template #icon><Plus /></template
+        >{{ programme ? 'Add activity' : 'Add exercise' }}</SidebarItem
       >
       <SidebarItem v-if="!today" keys="E" @select="open = false"
-        ><template #icon><Pencil /></template>Edit plan</SidebarItem
+        ><template #icon><Pencil /></template
+        >{{ programme ? 'Edit plan' : 'Edit tracker' }}</SidebarItem
       >
       <SidebarItem keys="C" @select="open = false"
         ><template #icon><MessageCircle /></template>Ask</SidebarItem
       >
       <SidebarItem v-if="!today" @select="open = false"
-        ><template #icon><TrendingUp /></template>Progress</SidebarItem
+        ><template #icon><TrendingUp /></template
+        >{{ programme ? 'Programme' : 'Progress' }}</SidebarItem
       >
     </SidebarGroup>
     <SidebarGroup label="Manage trackers">

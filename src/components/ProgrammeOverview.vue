@@ -58,8 +58,14 @@ const tab = ref('plan')
 
 onMounted(async () => {
   store.run = null
+  // The sidebar's Add activity, or A on the week, opened the page (K511): asked for once.
+  const adding = store.adding === props.tracker
+  store.adding = null
   const res = await store.loadRun(props.tracker)
-  if (res.ok) return
+  if (res.ok) {
+    if (adding && run.value && !ended.value && !store.offline) openProgrammeChange('add-activity')
+    return
+  }
   // An address naming a tracker with no run opens the Programmes page instead.
   if (res.message === null) location.replace(PROGRAMMES_HREF)
   else loadError.value = res.message

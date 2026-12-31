@@ -1385,7 +1385,7 @@
           `<button type="button" class="ico" aria-label="Menu" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="M Q" data-menu="${section}">${svg(MENU)}</button>`
         /** Save (K371): the save Button's pale green, the tick in save-ink; it leaves Edit plan. */
         const doneBtn = () =>
-          `<button type="button" class="ico done" aria-label="Save, leave Edit plan" aria-keyshortcuts="E" data-done>${svg(CHECK)}</button>`
+          `<button type="button" class="ico done" aria-label="Save, finish editing" aria-keyshortcuts="E" data-done>${svg(CHECK)}</button>`
         /** The daily target, "3 per day" (Stepper card), for a kind that has one. */
         const target = (section) =>
           section === 'cardio'
@@ -1509,7 +1509,7 @@
             `<li><button type="button" class="item"${attrs}>${svg(paths)}<span class="w">${words}</span>${key ? `<span class="k" aria-hidden="true">${key}</span>` : ''}</button></li>`
           const edit = state.edit
             ? it(CHECK, 'Finish editing', 'E', ' aria-keyshortcuts="E" data-edit')
-            : it(PENCIL, 'Edit plan', 'E', ' aria-keyshortcuts="E" data-edit')
+            : it(PENCIL, 'Edit tracker', 'E', ' aria-keyshortcuts="E" data-edit')
           const progress = at === 'food' ? '' : it(UP, 'Progress', '', ` aria-label="Progress of ${TITLES[at]}"`)
           const g1 = `<div><p class="hdg" id="sg-${at}">${TITLES[at]}</p><ul aria-labelledby="sg-${at}">${it(PLUS, ADD_WORDS[at], 'A', ' aria-keyshortcuts="A"')}${edit}${it(CHAT, 'Ask', 'C', ' aria-keyshortcuts="C"')}${progress}</ul></div>`
           const g2 = `<div><p class="hdg" id="sg-trackers">Manage trackers</p><ul aria-labelledby="sg-trackers">${it(LAYERS, 'New tracker', 'T', ' aria-keyshortcuts="T"')}${it(PALETTE, 'Customise trackers', 'R', ' aria-keyshortcuts="R"')}${it(LIBRARY, 'Programmes library', 'P', ' aria-keyshortcuts="P"')}${it(BIN, 'Delete tracker', 'D', ` aria-label="Delete tracker, ${TITLES[at]}" aria-keyshortcuts="D"`)}</ul></div>`

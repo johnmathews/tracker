@@ -440,7 +440,7 @@ describe('the planner’s screens (K24–K27)', () => {
       }
     })
 
-    it('A does nothing on a programme tracker on show, on the week (K346)', async () => {
+    it('A does nothing on a programme tracker whose run isn’t known, on the week (K346, K511)', async () => {
       try {
         mountApp()
         await flushPromises()
@@ -684,7 +684,7 @@ describe('the planner’s screens (K24–K27)', () => {
 
     await openSidebar()
     expect(menu.attributes('aria-expanded')).toBe('true')
-    expect(sidebarItem('sidebar-edit-plan')!.textContent).toContain('Edit plan')
+    expect(sidebarItem('sidebar-edit-plan')!.textContent).toContain('Edit tracker')
     sidebarItem('sidebar-edit-plan')!.click()
     await flushPromises()
     expect(editing()).toBe(true)
@@ -707,7 +707,7 @@ describe('the planner’s screens (K24–K27)', () => {
       Node.DOCUMENT_POSITION_FOLLOWING
     expect(follows(barMenu().element, field)).toBe(true)
     expect(follows(field, done.element)).toBe(true)
-    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('aria-label')).toBe('Save, finish editing')
     expect(done.attributes('data-variant')).toBe('save')
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
     // The sidebar's item now finishes it (K369).
@@ -886,7 +886,7 @@ describe('the planner’s screens (K24–K27)', () => {
         expect(week.find('svg').exists()).toBe(true)
       }
       for (const done of dones()) {
-        expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+        expect(done.attributes('aria-label')).toBe('Save, finish editing')
         expect(done.attributes('data-variant')).toBe('save')
       }
       // The last tracker's brings it down.

@@ -184,7 +184,7 @@ for (const { width, height } of [
       ])
       await expect(sidebar(page).locator('[data-slot="sidebar-item"]')).toHaveText([
         /^Add exercise/,
-        /^Edit plan/,
+        /^Edit tracker/,
         /^Ask/,
         'Progress',
         /^New tracker/,

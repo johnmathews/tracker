@@ -259,6 +259,32 @@ test('back from the overview the sidebar’s Programme opened, focus is on Menu,
   await expect(page.getByTestId('band-name')).toHaveText(STARTED.tracker.name)
 })
 
+for (const by of ['the sidebar', 'A'] as const)
+  test(`Add activity on a programme, by ${by}, opens its overview with the form; Back goes to the week (K511)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(
+      by === 'A' ? { width: 1280, height: 800 } : { width: 390, height: 844 },
+    )
+    await openStory(page, { programmeFirst: true })
+    if (by === 'A') {
+      await expect(page.getByTestId('band-name')).toHaveText(STARTED.tracker.name)
+      await page.keyboard.press('a')
+    } else await pickInSidebar(page, 'sidebar-add')
+    await expect(page).toHaveURL(new RegExp(`#/programme/${TRACKER}$`))
+    const sheet = page.getByTestId('change-sheet')
+    await expect(sheet.getByTestId('change-kind')).toContainText('Add activity')
+    // The form is the dialog in front: it has the keyboard, and closing it leaves the overview.
+    await expect.poll(() => sheet.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    await sheet.getByTestId('change-cancel').click()
+    await expect(sheet).toHaveCount(0)
+    await expect(page.getByTestId('programme-overview')).toBeVisible()
+    await page.getByTestId('back-to-week').click()
+    await settle(page)
+    await expect(page.getByTestId('programme-overview')).toHaveCount(0)
+    await expect(page.getByTestId('band-name')).toHaveText(STARTED.tracker.name)
+  })
+
 test('back from an overview opened by its address puts focus on Menu (K373)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await openStory(page, { hash: `#/programme/${TRACKER}` })
@@ -955,7 +981,8 @@ test.describe('axe', () => {
 
 /**
  * The programme tracker's Work (W2) in the sidebar, the week resting on the tracker: Programme
- * (K372), named for its programme week, "Week 1 of 8", opening its overview, and no Add.
+ * (K372), named for its programme week, "Week 1 of 8", opening its overview, and Add activity
+ * first (K511).
  */
 async function expectProgrammeWork(page: Page): Promise<void> {
   // The page rests on the tracker's screen, under the band (K111), so the sidebar is its.
@@ -978,7 +1005,8 @@ async function expectProgrammeWork(page: Page): Promise<void> {
   await expect(work).toHaveText('Programme')
   await expect(work).toHaveAccessibleName('Week 1 of 8. Open the programme')
   await expect(work).toHaveAttribute('href', `#/programme/${TRACKER}`)
-  await expect(sidebar.getByTestId('sidebar-add')).toHaveCount(0)
+  await expect(sidebar.getByTestId('sidebar-add')).toHaveText(/^Add activity/)
+  await expect(sidebar.getByTestId('sidebar-edit-plan')).toHaveText(/^Edit plan/)
   await page.keyboard.press('Escape')
   await expect(sidebar).toHaveCount(0)
 }

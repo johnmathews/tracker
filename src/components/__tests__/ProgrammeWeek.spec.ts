@@ -1,7 +1,7 @@
 /**
  * A programme tracker in the week (PlannerScreen card's programme screen, K146, spec §9.5): its
  * Work icon, by the week or on a short screen's title line, is named for "Week 4 of 8" and opens
- * the overview, and it has no Add; a locked day has a lock by its name
+ * the overview, and Add activity opens it with its form open (K511); a locked day has a lock by its name
  * and boxes that don't press, by the server's today; a paused activity's row reads its sentence in
  * place of its boxes; and Edit plan leaves its items alone.
  */
@@ -147,7 +147,7 @@ afterEach(() => {
 })
 
 describe('a programme tracker’s screen (K146)', () => {
-  it('has Programme in the sidebar, named for the programme week, opening the overview, and no Add', async () => {
+  it('has Programme in the sidebar, named for the programme week, opening the overview, and an Add', async () => {
     await mountWeek()
     const item = (await progress('t1'))!
     expect(item.tagName).toBe('A')
@@ -155,12 +155,48 @@ describe('a programme tracker’s screen (K146)', () => {
     expect(item.textContent).toContain('Programme')
     expect(item.getAttribute('aria-label')).toBe('Week 4 of 8. Open the programme')
     expect(item.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true')
-    expect(item.dataset.hasAdd).toBe('false')
+    expect(item.dataset.hasAdd).toBe('true')
     // An ordinary tracker's is Progress, which opens its Work page, and takes an Add.
     const other = (await progress('exercise'))!
     expect(other.getAttribute('href')).toBe('#/work/exercise')
     expect(other.textContent).toContain('Progress')
     expect(other.dataset.hasAdd).toBe('true')
+  })
+
+  it('has Add activity first and Edit plan next, and Add opens the overview with its form (K511)', async () => {
+    await mountWeek()
+    showScreen('t1')
+    await openSidebar()
+    expect(sidebarItem('sidebar-add')!.textContent).toBe('Add activityA')
+    expect(sidebarItem('sidebar-edit-plan')!.textContent).toBe('Edit planE')
+    sidebarItem('sidebar-add')!.click()
+    await settle()
+    expect(location.hash).toBe('#/programme/t1')
+    expect(wrapper.find('[data-testid="programme-overview"]').exists()).toBe(true)
+    const kind = () => document.querySelector('[data-testid="change-kind"]')
+    expect(kind()!.textContent).toContain('Add activity')
+    // Asked for once: the overview opened again by its own item has no form open.
+    document.querySelector<HTMLElement>('[data-testid="change-cancel"]')!.click()
+    await settle()
+    location.hash = ''
+    await settle()
+    location.hash = '#/programme/t1'
+    await settle()
+    expect(wrapper.find('[data-testid="programme-overview"]').exists()).toBe(true)
+    expect(kind()).toBeNull()
+    history.replaceState(null, '', location.pathname)
+  })
+
+  it('says Edit tracker on an ordinary tracker (K512)', async () => {
+    await mountWeek()
+    showScreen('exercise')
+    await openSidebar()
+    expect(sidebarItem('sidebar-edit-plan')!.textContent).toBe('Edit trackerE')
+  })
+
+  it('has no Add on a programme that has ended', async () => {
+    await mountWeek(RUN, '2026-11-12', { summary: { status: 'ended' } })
+    expect((await progress('t1'))!.dataset.hasAdd).toBe('false')
   })
 
   it('names the programme week of the week on screen, and a week a change split', async () => {
@@ -410,16 +446,16 @@ describe('a paused activity (spec §9.5)', () => {
 })
 
 describe('Edit plan on a programme tracker (spec §9.5)', () => {
-  it('offers no Add: its rows link to each activity’s own page', async () => {
+  it('leaves its rows alone: each links to its activity’s own page, and Add is the programme’s', async () => {
     await mountWeek()
     await pickInSidebar('sidebar-edit-plan')
     await settle()
-    // On show, the sidebar has Delete tracker for it, as the line had (K122), and no Add or
-    // Progress (K316, K318); the page's rows have no Add icon.
+    // On show, the sidebar has Delete tracker for it, as the line had (K122), and Add activity
+    // (K511); the page's rows have no Add icon.
     showScreen('t1')
     await flushPromises()
     await openSidebar()
-    expect(sidebarItem('sidebar-add')).toBeNull()
+    expect(sidebarItem('sidebar-add')!.textContent).toContain('Add activity')
     expect(sidebarItem('sidebar-delete-t1')!.querySelector('span')!.textContent!.trim()).toBe(
       `Delete tracker ${screen('t1').get('h2').text()}`,
     )
@@ -427,14 +463,11 @@ describe('Edit plan on a programme tracker (spec §9.5)', () => {
     await flushPromises()
     expect(screen('t1').find('[data-testid="add-icon-t1"]').exists()).toBe(false)
     expect(screen('t1').get('[data-testid="item-name"]').attributes('href')).toBe('#/item/t1/squat')
-    // The A key adds nothing to it; an ordinary tracker takes it.
+    // The A key opens the overview for it; an ordinary tracker's opens its new item page.
     const key = () =>
       window.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }),
       )
-    key()
-    await flushPromises()
-    expect(location.hash).not.toContain('#/new/')
     showScreen('exercise')
     await flushPromises()
     key()

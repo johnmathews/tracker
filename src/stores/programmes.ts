@@ -110,6 +110,11 @@ export const useProgrammesStore = defineStore('programmes', () => {
    * row landing, as a copy's does (K177), then clears it.
    */
   const landing = ref<string | null>(null)
+  /**
+   * The programme tracker the sidebar's Add activity or A was pressed on (K511): its overview opens
+   * with the Add activity form open, then clears it.
+   */
+  const adding = ref<string | null>(null)
   /** The runs being read, so a second ask waits for the first. */
   const reading = new Map<string, Promise<Outcome<Run>>>()
   /** The trackers whose run couldn't be read just now: asked for again after the next good read. */
@@ -138,7 +143,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
     () => session.person,
     () => {
       library.value = shared.value = today.value = null
-      loadFailure.value = run.value = landing.value = null
+      loadFailure.value = run.value = landing.value = adding.value = null
       runs.value = {}
       byTracker.value = {}
       reading.clear()
@@ -535,6 +540,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
     run,
     byTracker,
     landing,
+    adding,
     offline,
     loadPage,
     readProgramme,

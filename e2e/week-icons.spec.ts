@@ -43,7 +43,7 @@ async function focusOn(page: Page, control: Locator): Promise<void> {
 
 /**
  * Each control, by its accessible name, has a Tooltip with its shown name on keyboard focus, its
- * bubble inside the window (K336). `[label, shown]`: "Save, leave Edit plan" shows "Save".
+ * bubble inside the window (K336). `[label, shown]`: "Save, finish editing" shows "Save".
  */
 async function expectTooltips(
   page: Page,
@@ -173,7 +173,7 @@ for (const { name, viewport, touch } of [
       await expectTooltips(page, bar, [
         ['Menu', 'Menu'],
         // The laptop's says its word already, so it has no Tooltip.
-        ...(laptop ? [] : [['Save, leave Edit plan', 'Save'] as const]),
+        ...(laptop ? [] : [['Save, finish editing', 'Save'] as const]),
       ])
       // No arrows and no actions: the sidebar holds them.
       await expect(bar.getByRole('button', { name: 'Next week' })).toHaveCount(0)

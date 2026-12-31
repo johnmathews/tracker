@@ -66,7 +66,7 @@ const here = computed(() =>
 )
 
 /**
- * The first group's place is as tall as the most a tracker has (Add exercise, Edit plan, Ask and
+ * The first group's place is as tall as the most a tracker has (Add exercise, Edit tracker, Ask and
  * Progress), so Manage trackers under it is at one height on every screen (K441).
  */
 const FIRST_ROWS = 4
@@ -184,11 +184,11 @@ useShortcuts(() => ({
 <!--
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
   opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
-  name (Add exercise, Edit plan or Finish editing, Ask, Progress); "Manage trackers" (New tracker,
+  name (Add exercise, or a programme's Add activity, K511; Edit tracker, or a programme's Edit plan, K512, or Finish editing; Ask, Progress); "Manage trackers" (New tracker,
   Customise trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
   no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
-  Picking an item closes it. Ask shows only once the API answers questions; Add exercise only for a
-  tracker that takes one (not a programme's); Progress only for a tracker with a Work page, and
+  Picking an item closes it. Ask shows only once the API answers questions; Add on every
+  tracker but a programme's that has ended; Progress only for a tracker with a Work page, and
   Programme for a programme's. Full screen has no item: F still works. The keys stay, each shown
   at its item's end: A, E, C on Ask, T on New tracker, R on Customise trackers, D on Delete tracker (K383), P on Programmes
   library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
@@ -212,7 +212,7 @@ useShortcuts(() => ({
       >
       <SidebarItem keys="E" data-testid="sidebar-edit-plan" @select="toggleEditPlan"
         ><template #icon><Check v-if="store.configMode" /><Pencil v-else /></template
-        >{{ store.configMode ? 'Finish editing' : 'Edit plan' }}</SidebarItem
+        >{{ store.configMode ? 'Finish editing' : links.editWords.value }}</SidebarItem
       >
       <SidebarItem
         v-if="session.ask === true"

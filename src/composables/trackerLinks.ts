@@ -21,18 +21,22 @@ export type WorkLink = { href: string; label: string; name: string }
  * - `work`: a plain tracker's Work page, "Work for Strength" (K289); a programme tracker's
  *   overview, named for its week, "Week 4 of 8. Open the programme" (K146); none for a food
  *   tracker, which has no amounts.
- * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104); none for a
- *   programme tracker, whose items change through its own controls (spec §9.5).
+ * - `addLabel`: "Add exercise to Strength", Add opening the new item page (K104). On a programme
+ *   tracker, "Add activity to Beginner 5×5": Add opens its overview with the Add activity form
+ *   open (K511), since its items change through the programme. None once it has ended.
  * - `addWords`: the kind's words, "Add exercise", which start `addLabel` and an empty tracker's
  *   Add says (K338).
+ * - `editWords`: "Edit plan" on a programme's tracker and "Edit tracker" on any other (K512), so the
+ *   two kinds are told apart.
  * - `work.name`: "Work", or "Programme" on a programme's tracker ("…Open the programme").
  *
- * `id` is the tracker's, or null for none (no tracker on show): then both are null.
+ * `id` is the tracker's, or null for none (no tracker on show): then Work and Add are null.
  */
 export function useTrackerLinks(id: () => string | null): {
   work: ComputedRef<WorkLink | null>
   addLabel: ComputedRef<string | null>
   addWords: ComputedRef<string | null>
+  editWords: ComputedRef<string>
   add: () => void
 } {
   const planner = usePlannerStore()
@@ -71,21 +75,32 @@ export function useTrackerLinks(id: () => string | null): {
     return { href: workHref(t.id), label: `Work for ${t.name}`, name: 'Work' }
   })
 
-  /** The kind's words, "Add exercise": Add's accessible name starts with them (K368). */
+  const isProgramme = computed(
+    () => !!tracker.value && (!!summary.value || trackers.isProgramme(tracker.value.id)),
+  )
+  const editWords = computed(() => (isProgramme.value ? 'Edit plan' : 'Edit tracker'))
+
+  /** The kind's words, "Add exercise", or a programme's "Add activity": Add's accessible name starts with them (K368). */
   const addWords = computed(() => {
     const t = tracker.value
-    if (!t || summary.value || trackers.isProgramme(t.id)) return null
+    if (!t) return null
+    if (isProgramme.value)
+      return summary.value && summary.value.status !== 'ended' ? 'Add activity' : null
     return TRACKER_TYPES[t.kind].addLabel
   })
   const addLabel = computed(() =>
     addWords.value === null ? null : `${addWords.value} to ${tracker.value!.name}`,
   )
 
-  /** Add: the new item page for the tracker (K104), not a dialog. */
+  /** Add: the new item page for the tracker (K104), or a programme's overview, its form open. */
   function add(): void {
     const at = id()
-    if (at !== null) location.hash = newItemHref(at)
+    if (at === null) return
+    if (isProgramme.value) {
+      programmes.adding = at
+      location.hash = programmeHref(at)
+    } else location.hash = newItemHref(at)
   }
 
-  return { work, addLabel, addWords, add }
+  return { work, addLabel, addWords, editWords, add }
 }

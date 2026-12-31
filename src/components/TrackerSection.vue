@@ -472,7 +472,7 @@ const {
             data-noprint
           >
             <IconButton
-              label="Save, leave Edit plan"
+              label="Save, finish editing"
               variant="save"
               size="week"
               aria-keyshortcuts="E"
@@ -526,7 +526,7 @@ const {
         :arrange="arrangeable"
         :groups="groupable"
         :add="
-          inSight && links.addWords.value
+          inSight && !summary && links.addWords.value
             ? { text: links.addWords.value, label: links.addLabel.value! }
             : undefined
         "

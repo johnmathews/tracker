@@ -1882,7 +1882,7 @@ describe('config mode and weekly plans', () => {
     mountApp()
     // Off Edit plan, the bar's Edit plan is the keyboard's hidden button (K82, K91).
     const toggle = wrapper.get('[data-testid="edit-plan-button"]')
-    expect(toggle.text()).toBe('Edit plan')
+    expect(toggle.text()).toBe('Edit tracker')
     expect(toggle.classes()).toContain('sr-only')
     expect(toggle.attributes('aria-pressed')).toBeUndefined()
     expect(wrapper.find('button[aria-label^="Edit Squats"]').exists()).toBe(false)
@@ -1912,7 +1912,7 @@ describe('config mode and weekly plans', () => {
     bar.get('[data-testid="bar-sidebar-toggle"]')
     bar.get('[data-testid="name-field-exercise"]')
     expect(bar.get('[data-testid="bar-done"]').attributes('aria-label')).toBe(
-      'Save, leave Edit plan',
+      'Save, finish editing',
     )
     expect(bar.find('[data-testid^="bar-delete-"]').exists()).toBe(false)
     expect(bar.find('[data-testid^="bar-add-"]').exists()).toBe(false)

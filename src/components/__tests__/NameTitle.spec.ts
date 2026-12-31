@@ -191,7 +191,7 @@ describe('The band names the tracker on show (K350, K373)', () => {
     expect(link.text()).toBe('View current week')
   })
 
-  it('has no Add exercise in the sidebar on a programme tracker (spec §9.5)', async () => {
+  it('has Edit plan on a programme tracker, and no Add until its run is known (K511, K512)', async () => {
     await mountApp()
     useTrackersStore().setProgrammes(['exercise'])
     await flushPromises()
@@ -257,7 +257,7 @@ describe('The screen’s title line goes but on a short screen (K350, K374)', ()
     expect(has('name-field-cardio')).toBe(true)
     const pull = line().get('[data-testid="bar-pull-cardio"]')
     const done = line().get('[data-testid="line-done-cardio"]')
-    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('aria-label')).toBe('Save, finish editing')
     expect(done.attributes('data-variant')).toBe('save')
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
     expect(
@@ -302,7 +302,7 @@ describe('Edit plan’s bar is the band’s line (K350, K373)', () => {
     await editPlan()
     // Save at the end (K371): the save Button (K377), E's key, and nothing else there.
     const done = bar().get('[data-slot="bar-end"] [data-testid="bar-done"]')
-    expect(done.attributes('aria-label')).toBe('Save, leave Edit plan')
+    expect(done.attributes('aria-label')).toBe('Save, finish editing')
     expect(done.attributes('data-variant')).toBe('save')
     expect(done.classes()).toEqual(expect.arrayContaining(['bg-save-fill', 'text-save-ink']))
     expect(done.attributes('aria-keyshortcuts')).toBe('E')
@@ -499,7 +499,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     expect(menu.attributes('aria-label')).toBe('Menu')
     expect(menu.attributes('aria-expanded')).toBe('false')
     expect(await openSidebar('band')).toEqual([
-      ['Strength', ['Add exercise', 'Edit plan', 'Ask', 'Progress']],
+      ['Strength', ['Add exercise', 'Edit tracker', 'Ask', 'Progress']],
       [
         'Manage trackers',
         ['New tracker', 'Customise trackers', 'Programmes library', 'Delete tracker Strength'],

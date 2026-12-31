@@ -196,7 +196,11 @@ On the week, Add and Work are the sidebar's Add exercise and Progress, for the t
 (`AppSidebar`, K369, K373); on a short screen a title line's Menu opens it for that line's
 tracker (K374). Both read `useTrackerLinks`, so they say the same: Work's address and name
 (the Work page, or a programme tracker's overview named for its week; none for a food tracker),
-and Add's name (none for a programme tracker). The blank space under a grid takes no press
+Add's name, and the edit item's (`editWords`: "Edit plan" on a programme tracker, "Edit tracker" on
+any other, K512; these documents call the mode Edit plan on both). On a programme tracker Add is
+"Add activity" until the run has ended: it sets the programmes store's `adding` and goes to the
+overview, which reads and clears it as it mounts and opens the ChangeSheet on Add activity once the
+run has loaded (K511). A week with no rows has no worded Add on a programme. The blank space under a grid takes no press
 (K297).
 The item page, new item or not, draws the plan's controls with `PlanFields.vue`, which shows the
 fields of the kind's `plan`, and an exercise's Weight only for a `weighted` kind. Measure offers
@@ -230,7 +234,7 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       sends email; and, where the API makes demo accounts, Try the demo under an
 │                       "or" rule (K217)
 │   (all five inside AuthCard.vue: a centred Panel with the BrandMark)
-├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit plan ("Save" in Edit
+├── AppNavbar.vue       the Header card: Skip to today and a hidden Edit tracker ("Save" in Edit
 │                       plan) for the keyboard; no actions of its own since K373 (AppSidebar
 │                       holds them); in Edit plan the band's line drawn again: Menu
 │                       (SidebarToggle), the tracker on show's name as a TitleField centred in

@@ -289,7 +289,7 @@ describe('the planner grids (W10)', () => {
       expect(others).toEqual([
         'Skip to today',
         // Out of sight until it has focus (K82): the keyboard's way to Edit plan.
-        'Edit plan',
+        'Edit tracker',
         'Previous week',
         'Next week',
         // The band's Menu, then the first title line's own, shown on a short screen only (CSS,
