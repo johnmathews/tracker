@@ -37,6 +37,11 @@ day. A food's or a habit's measure (K424) is there too, with a count's number a 
 days in a row with the same values, and the values that change (`changes_of`). Only those weeks
 carry it, so Ask's 8-week `weeks` stays under its 20 KB cap (F11).
 
+An activity the order of the programmes plans has `planned_days` beside its recommended days: the
+days of the week the order plans it (`planned_in`). The caller gives the `order`, as
+`order_words.read_order` reads it, since working it out follows the server's clock and may store
+days that are final.
+
 What counts depends on the tracker's kind (`mark_values.mark_counts`, K425): every mark on strength,
 cardio and mobility, and only a great one on food and habits. Goals, met days and every run of
 them follow it. `marks`, `great`, `partial` and `missed` give each day as it was marked.
@@ -57,6 +62,7 @@ from .plan_items import week_items as week_items
 from .settings import Portable
 from .shapes import (
     MAX_NOTES,
+    WEEKDAYS,
     AnswerMeasure,
     Counts,
     DetailsByItem,
@@ -87,6 +93,10 @@ from .week_store import (
 MAX_NAME = 100
 
 type WeekLog = Mapping[str, Sequence[str | None]]
+#: The order of the programmes, as `order_store.read_order` gives it.
+type Order = Mapping[str, Any]
+#: The days one week's order plans each activity of a tracker, by its id.
+type PlannedDays = Mapping[str, list[Weekday]]
 
 
 def _mark(week: WeekLog, item_id: str, day: int) -> str | None:
@@ -240,6 +250,9 @@ class ItemWeek(TypedDict):
     notes: str
     #: The days it is best done on (K415), in week order; left out when it has none.
     recommended_days: NotRequired[list[Weekday]]
+    #: The days of this week the order of the programmes plans it, in week order, [] for none;
+    #: left out when the order doesn't plan it at all.
+    planned_days: NotRequired[list[Weekday]]
     #: Each day's mark kind, Monday first; the drawing is left out.
     marks: list[MarkKind | None]
     #: The days the goal counts: every marked day, whatever its mark, but only the great ones on a
@@ -328,6 +341,7 @@ class ItemHistory(TypedDict):
     notes: str
     #: As ItemWeek's, in the range's last week.
     recommended_days: NotRequired[list[Weekday]]
+    planned_days: NotRequired[list[Weekday]]
     start: str
     end: str
     weeks: list[HistoryWeek]
@@ -351,6 +365,7 @@ class GoalItem(TypedDict):
     notes: str
     #: As ItemWeek's.
     recommended_days: NotRequired[list[Weekday]]
+    planned_days: NotRequired[list[Weekday]]
 
 
 class GoalTracker(TypedDict):
@@ -528,6 +543,40 @@ def _cut_note(text: str) -> str:
     return text if len(text) <= MAX_NOTES else text[: MAX_NOTES - 1] + "…"
 
 
+def planned_in(order: Order | None, tracker: str, monday: date) -> PlannedDays:
+    """The days the order plans each activity of `tracker` in the week of `monday`, as the week's
+    borders show them (`plannedOn`, src/lib/programmeOrder.ts). An activity the order has on no
+    day of the week isn't there: it keeps its recommended days."""
+    out: dict[str, list[Weekday]] = {}
+    if order is None:
+        return out
+    for n, weekday in enumerate(WEEKDAYS):
+        day = (monday + timedelta(days=n)).isoformat()
+        since = [span for span in order["members"] if span["from"] <= day]
+        session = order["days"].get(day)
+        planned = session["items"] if session is not None and session["tracker"] == tracker else ()
+        for item_id in since[-1]["items"].get(tracker, ()) if since else ():
+            days = out.setdefault(item_id, [])
+            if item_id in planned:
+                days.append(weekday)
+    return out
+
+
+class _BestDays(TypedDict, total=False):
+    recommended_days: list[Weekday]
+    planned_days: list[Weekday]
+
+
+def _best_days(details: DetailsByItem, planned: PlannedDays, item_id: str) -> _BestDays:
+    """An item's recommended days and the days the order plans it, each when it has them."""
+    out: _BestDays = {}
+    if recommended := recommended_days_of(details, item_id):
+        out["recommended_days"] = recommended
+    if item_id in planned:
+        out["planned_days"] = planned[item_id]
+    return out
+
+
 class Session(TypedDict, total=False):
     """A cardio item's session (K90), in the edit tools' words."""
 
@@ -684,12 +733,14 @@ def _item_week(
     counts: Mapping[str, Counts],
     days: PlanDays,
     monday: date,
+    planned: PlannedDays,
 ) -> ItemWeek:
     """One item in the week of `monday`: `week` is that week's log, `details` the details it
-    shows, `counts` its counts by item id (K198, K424), and `days` the week's own day values. Its
-    `target` and `goal_met` read the week's goal, which counts its days (`week_goal_of`, D3): the
-    item's own target in a week without day values. Its amounts are the item's own, the week's
-    last day's, and `changes` comes only with a week whose values change (`changes_of`, D7)."""
+    shows, `counts` its counts by item id (K198, K424), `days` the week's own day values, and
+    `planned` the days the order plans the tracker's activities (`planned_in`). Its `target` and
+    `goal_met` read the week's goal, which counts its days (`week_goal_of`, D3): the item's own
+    target in a week without day values. Its amounts are the item's own, the week's last day's,
+    and `changes` comes only with a week whose values change (`changes_of`, D7)."""
     marks = [_kind(_mark(week, item["id"], i)) for i in range(7)]
     done = total_for(kind, week, item["id"])
     goal = week_goal_of(item, days)
@@ -705,11 +756,7 @@ def _item_week(
         **({"group": item["group"]} if item.get("group") else {}),
         # The item's notes as the week shows them (its details), not the week's plan's.
         "notes": _cut_note(notes_of(details, item["id"])),
-        **(
-            {"recommended_days": days_on}
-            if (days_on := recommended_days_of(details, item["id"]))
-            else {}
-        ),
+        **_best_days(details, planned, item["id"]),
         "marks": marks,
         "done": done,
         "great": marks.count("great"),
@@ -735,10 +782,11 @@ def _summary(
     today: date,
     target: int | None,
     plan_days: PlanDaysByWeek,
+    order: Order | None = None,
 ) -> WeekSummary:
     """One week's summary from the tracker's plans and log, and every week's details `rows`,
     of which the week reads its own (`details_source`). `plan_days` is the tracker's day values
-    by week: only a week with a plan of its own has any."""
+    by week: only a week with a plan of its own has any. `order` gives the planned days."""
     week = monday.isoformat()
     details = details_in(rows, week)
     plan_week = plan_source(tracked["plans"], week)
@@ -749,6 +797,7 @@ def _summary(
     # No target, no met days: each is None rather than False (K85).
     met: list[bool | None] = [None] * 7 if target is None else list(met_days(counts, target))
     rest = rest_in(tracked["rest"].get(week, 0))
+    planned = planned_in(order, tracker["id"], monday)
     dates = [monday + timedelta(days=i) for i in range(7)]
     return {
         "week": week,
@@ -767,7 +816,14 @@ def _summary(
         ],
         "items": [
             _item_week(
-                tracker["kind"], it, log, details, tracked["counts"].get(week, {}), days, monday
+                tracker["kind"],
+                it,
+                log,
+                details,
+                tracked["counts"].get(week, {}),
+                days,
+                monday,
+                planned,
             )
             for it in items
         ],
@@ -811,7 +867,12 @@ def trackers(conn: sqlite3.Connection, user_id: int, today: date) -> TrackerList
 
 
 def week_summary(
-    conn: sqlite3.Connection, user_id: int, tracker: str, week: str, today: date
+    conn: sqlite3.Connection,
+    user_id: int,
+    tracker: str,
+    week: str,
+    today: date,
+    order: Order | None = None,
 ) -> WeekSummary:
     """One week of one tracker as its screen shows it: the items, each day's count and whether
     it met the daily target, and each item's marks against its goal. A week the tracker doesn't
@@ -822,11 +883,17 @@ def week_summary(
     if why is not None:
         raise InsightsError("week", why)
     tracked, rows, target, plan_days = _load(conn, user_id, found, week)
-    return _summary(found, tracked, rows, monday, today, target, plan_days)
+    return _summary(found, tracked, rows, monday, today, target, plan_days, order)
 
 
 def weeks(
-    conn: sqlite3.Connection, user_id: int, tracker: str, start: str, end: str, today: date
+    conn: sqlite3.Connection,
+    user_id: int,
+    tracker: str,
+    start: str,
+    end: str,
+    today: date,
+    order: Order | None = None,
 ) -> Weeks:
     """`week_summary` for every week from `start` to `end`, both Mondays and included, oldest
     first; at most MAX_WEEKS of them. Weeks the tracker doesn't show in are left out."""
@@ -843,7 +910,7 @@ def weeks(
         "start": start,
         "end": end,
         "weeks": [
-            _summary(found, tracked, rows, m, today, target, plan_days)
+            _summary(found, tracked, rows, m, today, target, plan_days, order)
             for m in _mondays(last, count)
             if shows_in(found, m.isoformat())
         ],
@@ -857,6 +924,7 @@ def item_history(
     item_id: str,
     weeks: int,
     today: date,
+    order: Order | None = None,
 ) -> ItemHistory:
     """One item over the last `weeks` weeks, today's included, oldest first: its goal and marks
     in each week that shows it, and the whole note of the last week, today's (the one reader
@@ -898,6 +966,7 @@ def item_history(
             tracked["counts"].get(week, {}),
             plan_days.get(week, {}),
             monday,
+            {},
         )
         name, group = shown["name"], shown.get("group")
         # Built as a plain dict, as `_item_week`'s is: the amounts and `changes` it has.
@@ -931,19 +1000,24 @@ def item_history(
     }
     if group:
         out["group"] = group
-    recommended = recommended_days_of(tracked["details"], item_id)
-    if recommended:
-        out["recommended_days"] = recommended
-    return out
+    planned = planned_in(order, found["id"], mondays[-1])
+    return {**out, **_best_days(tracked["details"], planned, item_id)}
 
 
 def _goal_tracker(
-    conn: sqlite3.Connection, user_id: int, tracker: Tracker, week: str, settings: Portable | None
+    conn: sqlite3.Connection,
+    user_id: int,
+    tracker: Tracker,
+    monday: date,
+    settings: Portable | None,
+    order: Order | None,
 ) -> GoalTracker:
-    # The details as `week`, today's, shows them.
+    # The details as the week of `monday`, today's, shows them.
+    week = monday.isoformat()
     tracked = load_tracked(conn, user_id, tracker["id"], week)
     # The week's own day values: its goal counts each day's (D3). A carried week has none.
     days = load_week_days(conn, user_id, tracker["id"], tracker["kind"], week)
+    planned = planned_in(order, tracker["id"], monday)
     items: list[GoalItem] = []
     for it in week_items(tracker["id"], tracked["plans"], week):
         # A plain dict, as `_item_week` builds: mypy can't spread a partial TypedDict into it.
@@ -954,10 +1028,8 @@ def _goal_tracker(
             **session_of(tracker["kind"], it),
             **measure_of(it),
             "notes": _cut_note(notes_of(tracked["details"], it["id"])),
+            **_best_days(tracked["details"], planned, it["id"]),
         }
-        recommended = recommended_days_of(tracked["details"], it["id"])
-        if recommended:
-            goal["recommended_days"] = recommended
         items.append(cast(GoalItem, goal))
     return {
         "id": tracker["id"],
@@ -968,16 +1040,17 @@ def _goal_tracker(
     }
 
 
-def goals(conn: sqlite3.Connection, user_id: int, today: date) -> Goals:
+def goals(conn: sqlite3.Connection, user_id: int, today: date, order: Order | None = None) -> Goals:
     """What today's week asks for, per tracker the week shows: each item's weekly goal and the
     tracker's daily target (None while Daily goal is off; cardio has none). Then the "Your goals"
     note and the limits note."""
-    week = monday_of(today).isoformat()
+    monday = monday_of(today)
+    week = monday.isoformat()
     settings = load_settings(conn, user_id)
     return {
         "week": week,
         "trackers": [
-            _goal_tracker(conn, user_id, t, week, settings)
+            _goal_tracker(conn, user_id, t, monday, settings, order)
             for t in load_trackers(conn, user_id)
             if shows_in(t, week)
         ],

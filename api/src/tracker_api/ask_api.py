@@ -12,6 +12,7 @@ from . import (
     ask_history,
     data,
     identity,
+    order_words,
 )
 from .export_format import normalise_title
 from .http_errors import ApiError
@@ -69,6 +70,7 @@ def register(app: FastAPI, routing: Routing, ask_client: AsyncAnthropic | None) 
         settings = data.load_settings(conn, user.id)
         goals = "" if settings is None else settings["goals"]
         limits = "" if settings is None else settings["limits"]
+        order = order_words.read_order(conn, user.id, now())
         save = ask.saver(config, user.id, cid, question.text, asked_at)
         events = ask.converse(
             client,
@@ -80,8 +82,9 @@ def register(app: FastAPI, routing: Routing, ask_client: AsyncAnthropic | None) 
                 limits,
                 ask.shown_trackers(conn, user.id, question.today),
                 ask.programme_runs(conn, user.id, question.today, now()),
+                order_words.order_listed(conn, user.id, order),
             ),
-            ask.tools_for(config.db_path, user.id, question.today),
+            ask.tools_for(config.db_path, user.id, question.today, order),
             save,
             {"remaining": left, "conversation": cid},
             user_id=user.id,

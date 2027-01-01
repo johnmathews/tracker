@@ -526,6 +526,8 @@ def parse_export(text: str, *, week: str | None = None) -> ImportData:
         data["programmes"] = normalise_programme_files(programmes)
     if isinstance(runs, list):
         data["runs"] = normalise_run_files(runs)
+    if isinstance(parsed.get("order"), dict):
+        data["order"] = parsed["order"]
     return cast(ImportData, data)
 
 

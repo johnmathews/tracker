@@ -1,9 +1,10 @@
 """The MCP tools for programmes (docs/specs/2026-11-17-programmes.md §11.3).
 
 They let an agent write a programme in the `tracker-programme/1` format, save it to the library,
-start it, change it, end it, restart it and re-open it. A change, an end, a restart and a re-open
-each preview first, and apply only when they come back with `confirm` and the preview's `rev`
-(P2). Every change and every mark on a programme tracker records the connection as its source
+start it, change it, end it, restart it and re-open it, and arrange the order the programmes take
+turns in (docs/specs/2027-01-01-programme-order.md §8). A change, an end, a restart, a re-open and
+an order each preview first, and apply only when they come back with `confirm` and the preview's
+`rev` (P2). Every change and every mark on a programme tracker records the connection as its source
 (P5)."""
 
 import logging
@@ -16,7 +17,17 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from . import edits, insights, programme_library, run_changes, run_store, store, tracker_store
+from . import (
+    edits,
+    insights,
+    order_store,
+    order_words,
+    programme_library,
+    run_changes,
+    run_store,
+    store,
+    tracker_store,
+)
 from .config import Config
 from .mcp_tools import (
     ADDING,
@@ -25,6 +36,7 @@ from .mcp_tools import (
     SETTING,
     dates_of,
     how_many,
+    now,
     read_as_caller,
     source,
     write_as_caller,
@@ -75,6 +87,9 @@ class RunListed(TypedDict):
 class ProgrammeList(TypedDict):
     programmes: list[programme_library.ProgrammeSummary]
     runs: list[RunListed]
+    #: The order of the programmes, its seven places from today's; None when there is none, or it
+    #: can't be read.
+    order: list[order_words.PlaceListed] | None
     this_week: str
     today: str
 
@@ -181,6 +196,20 @@ class ProgrammeReopen(TypedDict):
     run: NotRequired[dict[str, Any]]
 
 
+class ProgrammeOrderSet(TypedDict):
+    """An order previewed (`preview` true), or saved. `stale` says a confirm came with a rev that
+    isn't these places' preview on the order as it is, so this is a fresh preview and nothing
+    changed. `message` says what the order does and what to do next."""
+
+    preview: bool
+    stale: bool
+    message: str
+    #: A preview's: the rev that confirms these places alone.
+    rev: NotRequired[str]
+    #: The seven places from today's, as `list_programmes` gives them.
+    order: list[order_words.PlaceListed]
+
+
 #: What the instructions say about programmes (programmes spec §11.3).
 PROGRAMMES_HELP = (
     "A programme is a plan of several weeks, written as a JSON document: call "
@@ -191,7 +220,9 @@ PROGRAMMES_HELP = (
     "anything changes, never with `add_item`, `update_item` or `remove_item`. End a run early "
     "with `end_programme`, which previews the end first. `restart_programme` starts a run again "
     "from week 1 as a new tracker, after a preview too, and `reopen_programme` carries on a run "
-    "End programme stopped, where it stopped. Its days before today are locked, and its marks "
+    "End programme stopped, where it stopped. The programmes can take turns through seven "
+    "repeating places, the order: `list_programmes` gives it, and `set_programme_order` arranges "
+    "it, after a preview. A programme's days before today are locked, and its marks "
     "stay open for today and yesterday. `list_shared_programmes` lists the shared library, "
     "programmes anyone with an account can copy, and `copy_programme` copies one into the "
     "person's library, to adjust with `save_programme` and start like any other."
@@ -292,8 +323,10 @@ FORMAT_NOTES = [
     "`target` and `weight`: no sets, reps, duration or perSide. Its marked days count the days "
     "of recovery it needs. Left out, an activity counts reps, or time with a duration.",
     "An activity may have `recommendedDays`, the days of the week it is best done on, such as "
-    '["wed", "sat"]. The week colours those days\' boxes until each is marked or the week\'s '
-    "target is met; any day still counts. Leave the days out of the activity's `notes`: its page "
+    '["wed", "sat"]. The week colours those days\' boxes; any day still counts. In the order the '
+    "programmes take turns in, the days most activities share are the programme's sessions. With "
+    "Mon and Thu shared, an activity on Mon alone is in the first session, and one with any other "
+    "day stays out of the order. Leave the days out of the activity's `notes`: its page "
     'shows them beside the notes, so "Mon and Thu." there says them twice.',
     "An override is an exception week. Its values replace the computed ones for the weeks it "
     "names, and the week after carries on as if it hadn't happened, as after a deload. A target "
@@ -322,10 +355,15 @@ FORMAT_NOTES = [
     "yesterday, and yesterday's is recorded as late.",
 ]
 
-
-def _when(config: Config) -> store.When:
-    """Now and the server's time zone: today, the lock and sealing follow them (spec §2)."""
-    return store.When(config.clock(), config.timezone)
+#: What each tool that gives the order says about it.
+ORDER_HELP = (
+    "The order is seven places that repeat, today's first, each with its `place` (a programme's "
+    "tracker by name, or `rest`), its `tracker` id, its session's `activities`, whether it is a "
+    "`rest` (a programme that is paused or has ended rests too), and the `day` and `date` it "
+    "comes next if each session is done on its day. A day with no session done moves the rest "
+    "along. A session done on another programme's day has its day in `done`, and its next place "
+    "is passed over once."
+)
 
 
 def _problems(
@@ -436,12 +474,13 @@ def add_programme_reads(server: MCPServer, config: Config) -> None:
         "`kind`, `weeks`, number of `activities` and `rev`, without the document) and every run "
         "(`runs`: each programme tracker's id and name, the programme, its `status` (upcoming, "
         "running, paused or ended), this programme `week` of `weeks`, its `start` and `end`, "
-        "and, while paused, `pausedSince`, `pausedUntil` and `pauseReason`). The result also has "
-        "`this_week` and `today`.",
+        "and, while paused, `pausedSince`, `pausedUntil` and `pauseReason`), and the `order` the "
+        "programmes take turns in, null when there is none or it can't be read. "
+        f"{ORDER_HELP} The result also has `this_week` and `today`.",
         annotations=READ_ONLY,
     )
     def list_programmes() -> ProgrammeList:
-        when = _when(config)
+        when = now(config)
 
         def read(c: sqlite3.Connection, uid: int, today: date) -> ProgrammeList:
             summaries = run_store.run_summaries(c, uid, when)
@@ -453,6 +492,7 @@ def add_programme_reads(server: MCPServer, config: Config) -> None:
             return {
                 "programmes": programme_library.list_programmes(c, uid),
                 "runs": runs,
+                "order": order_words.order_listed(c, uid, order_words.read_order(c, uid, when)),
                 **dates_of(today),
             }
 
@@ -495,7 +535,7 @@ def add_programme_reads(server: MCPServer, config: Config) -> None:
                     raise _no_programme(programme)
                 return {"programme": record, "run": None}
             found = insights.tracker_of(c, uid, tracker)
-            when = _when(config)
+            when = now(config)
             try:
                 run = run_store.read_run(c, uid, found["id"], when)
             except store.RunUnreadable as e:
@@ -534,8 +574,8 @@ def add_programme_reads(server: MCPServer, config: Config) -> None:
 
 
 def add_programme_writes(server: MCPServer, config: Config) -> None:
-    """Saving, starting, changing, ending, restarting and re-opening a programme. Each needs a
-    write token."""
+    """Saving, starting, changing, ending, restarting and re-opening a programme, and arranging
+    their order. Each needs a write token."""
 
     @server.tool(
         title="Save programme",
@@ -672,7 +712,7 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
         ] = None,
     ) -> ProgrammeStarted:
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeStarted:
-            when = _when(config)
+            when = now(config)
             try:
                 started = run_changes.start_programme(
                     c,
@@ -748,7 +788,7 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeChange:
             found = edits.find(c, uid, tracker)
             body = _json_object("change", change)
-            when = _when(config)
+            when = now(config)
             on = from_date if from_date is not None else when.today.isoformat()
             try:
                 out = run_changes.change_run(
@@ -847,7 +887,7 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
 
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeEnd:
             found = edits.find(c, uid, tracker)
-            when = _when(config)
+            when = now(config)
             name = found["name"]
             try:
                 if not confirm:
@@ -940,7 +980,7 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
 
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeRestart:
             found = edits.find(c, uid, tracker)
-            when = _when(config)
+            when = now(config)
             old = found["name"]
             try:
                 if not confirm:
@@ -1030,7 +1070,7 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
 
         def write(c: sqlite3.Connection, uid: int) -> ProgrammeReopen:
             found = edits.find(c, uid, tracker)
-            when = _when(config)
+            when = now(config)
             name = found["name"]
             try:
                 if not confirm:
@@ -1084,6 +1124,101 @@ def add_programme_writes(server: MCPServer, config: Config) -> None:
             }
 
         return write_as_caller(config, write)
+
+    @server.tool(
+        title="Set programme order",
+        description="Arrange the order the running programmes take turns in, as the Order tab "
+        f"does in the app. {ORDER_HELP} `places` is all seven. The first is today's, and earlier "
+        "days keep what was planned; only an account's first order counts from this week's "
+        "Monday, so its first place is Monday's. A programme without a place keeps its "
+        "activities' recommended days. It previews first: the result's `order` gives the places "
+        "from today's as they would be. Show the person the preview; nothing changes until the "
+        "same call comes back with `confirm` true and the preview's `rev`, which confirms those "
+        "places alone. If the order changed since, or the confirm differs, the result is a fresh "
+        "preview with `stale` true, and nothing changed. Problems are listed one a line, each "
+        "with its path. Needs a write token.",
+        # Like change_programme: the same confirm again changes nothing more.
+        annotations=SETTING,
+    )
+    def set_programme_order(
+        places: Annotated[
+            list[str],
+            Field(
+                description="The seven places in turn, each a programme's tracker by its name "
+                'in any case or its id, or "rest" for a rest day, such as ["Kettlebells", '
+                '"Heavy Clubs", "rest", "Kettlebells", "Heavy Clubs", "rest", "rest"].'
+            ),
+        ],
+        confirm: Annotated[
+            bool, Field(description="True to save the order previewed with `rev`.")
+        ] = False,
+        rev: Annotated[
+            str | None, Field(description="With `confirm`: the preview's `rev`.")
+        ] = None,
+    ) -> ProgrammeOrderSet:
+        def write(c: sqlite3.Connection, uid: int) -> ProgrammeOrderSet:
+            when = now(config)
+            order = order_store.read_order(c, uid, when)
+            errors: list[ProgrammeError] = []
+            wanted: list[str | None] = []
+            try:
+                wanted = order_words.places_sent(c, uid, order, places, when)
+            except ProgrammeInvalid as e:
+                errors += e.errors
+            if confirm and rev is None:
+                errors.append(ProgrammeError("rev", "give the rev of the preview."))
+            if errors:
+                raise _problems("places", "order", "saved", errors)
+            found = order_words.preview(c, uid, order, wanted, when)
+            if confirm and found.rev == rev:
+                try:
+                    saved = order_store.save_order(
+                        c, uid, wanted, found.made_on, when, quota=config.user_quota_bytes
+                    )
+                except order_store.OrderMoved as e:
+                    found = order_words.preview(c, uid, e.order, wanted, when)
+                except store.QuotaExceeded:
+                    raise _quota("saved") from None
+                else:
+                    return {
+                        "preview": False,
+                        "stale": False,
+                        "message": "Saved the order.",
+                        "order": order_words.places_listed(c, uid, saved["rows"]),
+                    }
+            return {
+                "preview": True,
+                "stale": confirm,
+                "message": _order_message(found, when.today, stale=confirm),
+                "rev": found.rev,
+                "order": order_words.places_listed(c, uid, found.rows),
+            }
+
+        return write_as_caller(config, write)
+
+
+def _order_message(found: order_words.Preview, today: date, *, stale: bool) -> str:
+    """What an order's preview does and how to confirm it: first that nothing has changed yet, or
+    for a stale confirm, why nothing changed."""
+    first = (
+        f"Its first place is Monday {insights.monday_of(today).isoformat()}'s, since the "
+        "account's first order counts from this week's Monday and takes in what was done since."
+        if found.made_on is None
+        else f"Its first place is today's, {today.isoformat()}, and earlier days keep what was "
+        "planned."
+    )
+    said = (
+        "That rev doesn't confirm this order: the order changed since its preview, or the places "
+        "aren't the ones previewed. Nothing was changed. This is the order sent, previewed as "
+        "things are now."
+        if stale
+        else "Nothing has changed yet."
+    )
+    return (
+        f"{said} {first} `order` gives the seven places from today's. Show the person this "
+        "preview; to save it, call set_programme_order again with the same places, confirm true "
+        f"and rev {found.rev}."
+    )
 
 
 def _reopen_previewed(name: str, preview: dict[str, Any], *, stale: bool) -> ProgrammeReopen:

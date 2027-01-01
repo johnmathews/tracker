@@ -632,7 +632,7 @@
           "maxLength": 500
         },
         "recommendedDays": {
-          "description": "The days of the week it is best done on. The week colours their boxes until each is marked or the week's target is met. Left out: any day.",
+          "description": "The days of the week it is best done on. The week colours their boxes. Left out: any day.",
           "type": "array",
           "minItems": 1,
           "maxItems": 7,
@@ -1164,7 +1164,7 @@
           "maxLength": 500
         },
         "recommendedDays": {
-          "description": "The days of the week it is best done on. The week colours their boxes until each is marked or the week's target is met. Left out: any day.",
+          "description": "The days of the week it is best done on. The week colours their boxes. Left out: any day.",
           "type": "array",
           "minItems": 1,
           "maxItems": 7,
@@ -1602,7 +1602,7 @@
           "maxLength": 500
         },
         "recommendedDays": {
-          "description": "The days of the week it is best done on. The week colours their boxes until each is marked or the week's target is met. Left out: any day.",
+          "description": "The days of the week it is best done on. The week colours their boxes. Left out: any day.",
           "type": "array",
           "minItems": 1,
           "maxItems": 7,

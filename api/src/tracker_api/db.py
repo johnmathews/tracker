@@ -717,6 +717,26 @@ MIGRATIONS = [
     """
     ALTER TABLE settings ADD COLUMN today_columns INTEGER;
     """,
+    # 42: the order of the programmes (docs/specs/2027-01-01-programme-order.md). A row an
+    # account: the order as `base_date` begins and the changes from that day on, and a row for
+    # each planned day before it. Only new tables, so older code runs beside them.
+    """
+    CREATE TABLE IF NOT EXISTS programme_orders (
+        user_id INTEGER PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+        from_date TEXT NOT NULL,
+        base_date TEXT NOT NULL,
+        state_json TEXT NOT NULL,
+        edits_json TEXT NOT NULL,
+        spans_json TEXT NOT NULL
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS programme_order_days (
+        user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        date TEXT NOT NULL,
+        tracker_id TEXT NOT NULL,
+        items_json TEXT NOT NULL,
+        PRIMARY KEY (user_id, date)
+    ) STRICT, WITHOUT ROWID;
+    """,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 

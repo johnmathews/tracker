@@ -21,6 +21,7 @@ from . import (
     log_api,
     oauth,
     oauth_api,
+    order_api,
     programme_api,
     sessions,
     store,
@@ -276,6 +277,7 @@ def create_app(
     account_api.register(app, routing, mailer, asks=ask_client is not None)
     log_api.register(app, routing)
     programme_api.register(app, routing)
+    order_api.register(app, routing)
     ask_api.register(app, routing, ask_client)
     oauth_api.register(
         app,

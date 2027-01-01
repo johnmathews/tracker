@@ -1333,8 +1333,8 @@ def _activity_schema(kind: Kind) -> dict[str, Any]:
         "notes": _text_schema(0, MAX_DETAILS_NOTES),
         "link": _text_schema(0, MAX_FIELD),
         "recommendedDays": {
-            "description": "The days of the week it is best done on. The week colours their boxes "
-            "until each is marked or the week's target is met. Left out: any day.",
+            "description": "The days of the week it is best done on. The week colours their boxes. "
+            "Left out: any day.",
             "type": "array",
             "minItems": 1,
             "maxItems": len(WEEKDAYS),

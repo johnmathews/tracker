@@ -79,6 +79,7 @@ WRITE_TOOLS = [
     "end_programme",
     "restart_programme",
     "reopen_programme",
+    "set_programme_order",
 ]
 INITIALIZE = {
     "protocolVersion": "2025-11-25",
@@ -876,6 +877,8 @@ WRITE_HINTS = {
     "restart_programme": {"destructiveHint": False, "idempotentHint": False},
     # Like end_programme: deletes nothing, and a second confirm is refused as not ended.
     "reopen_programme": {"destructiveHint": False, "idempotentHint": True},
+    # Arranges the same seven places: the same confirm again saves nothing new.
+    "set_programme_order": {"destructiveHint": False, "idempotentHint": True},
 }
 WRITE_CALLS: dict[str, dict[str, Any]] = {
     "add_item": {"name": "Dips"},
@@ -891,6 +894,7 @@ WRITE_CALLS: dict[str, dict[str, Any]] = {
     "end_programme": {"tracker": "exercise"},
     "restart_programme": {"tracker": "exercise"},
     "reopen_programme": {"tracker": "exercise"},
+    "set_programme_order": {"places": ["rest"] * 7},
 }
 
 
@@ -3751,3 +3755,13 @@ def test_copy_programme_names_the_problems_of_a_document_the_format_no_longer_ta
 def test_the_instructions_name_the_shared_library(agent: TestClient, token: str) -> None:
     text = result(call(agent, "initialize", INITIALIZE, token=token))["instructions"]
     assert "`list_shared_programmes`" in text and "`copy_programme`" in text
+
+
+def test_the_instructions_and_tools_name_the_order(agent: TestClient, token: str) -> None:
+    text = result(call(agent, "initialize", INITIALIZE, token=token))["instructions"]
+    assert "set_programme_order" in text
+    tools = {t["name"]: t for t in result(call(agent, "tools/list", token=token))["tools"]}
+    assert "`order`" in tools["list_programmes"]["description"]
+    places = tools["set_programme_order"]["inputSchema"]["properties"]["places"]["description"]
+    for words in ("seven", '"rest"', "name", "id"):
+        assert words in places, words

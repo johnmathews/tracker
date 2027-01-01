@@ -64,6 +64,7 @@ TODAY_LAYOUT_STEP = "ADD COLUMN today_layout"
 TODAY_WIDTH_STEP = "ADD COLUMN today_width"
 RUN_SUMMARY_STEP = "ADD COLUMN summary_json"
 TODAY_COLUMNS_STEP = "ADD COLUMN today_columns"
+ORDER_STEP = "CREATE TABLE IF NOT EXISTS programme_orders"
 
 
 def migrate_through(c: sqlite3.Connection, marker: str, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -85,9 +86,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
     under the icons, 31 the header experiment's three Labs settings, 32 the text sizes, 33
     the group layout, 34 the interface's size, 35 recommended days' colour, 36 the wheel's
     clicks, 37 the trackers' colours, 38 the Today screen's layout, 39 its
-    tiles' width, 40 a finished run's summary and 41 the columns of Today's planned tile
-    (docs/api.md §2)."""
-    assert SCHEMA_VERSION == 41
+    tiles' width, 40 a finished run's summary, 41 the columns of Today's planned tile and 42
+    the programmes' order (docs/api.md §2)."""
+    assert SCHEMA_VERSION == 42
     steps = (
         TOKENS_STEP,
         DETAILS_STEP,
@@ -125,8 +126,9 @@ def test_steps_are_numbered_as_the_docs_say() -> None:
         TODAY_WIDTH_STEP,
         RUN_SUMMARY_STEP,
         TODAY_COLUMNS_STEP,
+        ORDER_STEP,
     )
-    assert [_step_of(m) + 1 for m in steps] == [*range(6, 42)]
+    assert [_step_of(m) + 1 for m in steps] == [*range(6, 43)]
 
 
 def test_section_check_step_keeps_plans_and_ticks_and_takes_cardio(
@@ -2274,7 +2276,7 @@ def test_plan_days_migration_keeps_every_row_and_reads_each_plan_the_same_all_we
     plans_before = table_rows(c, "plans")["plans"]
     assert plans_before, "the production-shaped database has plans"
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert (
         sorted(
@@ -2336,7 +2338,7 @@ def test_shade_weeks_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings"))  # noqa: S608
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert sorted(tuple(r) for r in c.execute(f"SELECT {SETTINGS_V25} FROM settings")) == (  # noqa: S608
         settings_before
@@ -2375,7 +2377,7 @@ def test_section_look_migration_leaves_saved_settings_unset(
     others = [n for n in names if n != "settings"]
     before = table_rows(c, *others)
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert ("section_look", "TEXT", 0) in columns_of(c, "settings")
     assert [r[0] for r in c.execute("SELECT section_look FROM settings")] == [None, None]
@@ -2413,7 +2415,7 @@ def test_icon_names_migration_leaves_saved_settings_unset(
     before = table_rows(c, *others)
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     # Every row and value as it was, the new column (and step 31's three after it) NULL on each.
     assert [r[: len(r) - 13] for r in table_rows(c, "settings")["settings"]] == settings_before
@@ -2478,7 +2480,7 @@ def test_header_labs_migration_keeps_every_saved_setting_and_leaves_the_new_ones
     settings_before = table_rows(c, "settings")["settings"]
     assert len(settings_before) == 2
     migrate(c)
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     # Every row and value as it was, the three new columns (then steps 32's two, 33's and 34's)
     # NULL on each.
@@ -2570,7 +2572,7 @@ def test_text_sizes_migration_keeps_every_saved_setting_and_leaves_the_sizes_uns
     settings_before = table_rows(c, "settings")["settings"]
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     # Every row and value as it was, the two new columns (then steps 33's to 35's) NULL on each.
     assert [r[:-9] for r in table_rows(c, "settings")["settings"]] == settings_before
@@ -2607,7 +2609,7 @@ def test_group_layout_migration_keeps_every_saved_setting_and_leaves_the_layout_
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-7] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-7] == ("group_layout", "TEXT", 0)
@@ -2642,7 +2644,7 @@ def test_ui_size_migration_keeps_every_saved_setting_and_leaves_the_size_unset(
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-6] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-6] == ("ui_size", "INTEGER", 0)
@@ -2675,7 +2677,7 @@ def test_recommended_colour_migration_keeps_every_saved_setting_and_leaves_it_un
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-5] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-5] == ("recommended_colour", "TEXT", 0)
@@ -2709,7 +2711,7 @@ def test_wheel_clicks_migration_keeps_every_saved_setting_and_leaves_the_clicks_
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-4] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-4] == ("wheel_clicks", "INTEGER", 0)
@@ -2741,7 +2743,7 @@ def test_tracker_colour_migration_keeps_every_tracker_and_gives_none_a_colour(
     assert len(before["trackers"]) > 3
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     after = table_rows(c, *names)
     after["settings"] = [r[:-3] for r in after["settings"]]  # steps 38, 39 and 41's
     assert after == before
@@ -2779,7 +2781,7 @@ def test_today_width_migration_keeps_every_saved_setting_and_leaves_it_unset(
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-2] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-2] == ("today_width", "INTEGER", 0)
@@ -2815,7 +2817,7 @@ def test_today_columns_migration_keeps_every_saved_setting_and_leaves_it_unset(
     assert len(settings_before) == 2
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     assert table_rows(c, *others) == before
     assert [r[:-1] for r in table_rows(c, "settings")["settings"]] == settings_before
     assert columns_of(c, "settings")[-1] == ("today_columns", "INTEGER", 0)
@@ -2866,11 +2868,33 @@ def test_run_summary_migration_keeps_every_run_and_its_log(
     before = table_rows(c, *names)
     migrate(c)
     migrate(c)  # a second run changes nothing
-    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 41
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION == 42
     after = table_rows(c, *names)
     after["settings"] = [r[:-1] for r in after["settings"]]  # step 41's column
     assert after.pop("programme_runs") == [(*r, None) for r in before.pop("programme_runs")]
     assert after == before
     assert columns_of(c, "programme_runs")[-1] == ("summary_json", "TEXT", 0)
     assert c.execute("PRAGMA foreign_key_check").fetchall() == []
+    c.close()
+
+
+def test_order_migration_adds_its_tables_beside_every_row_and_reruns(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Step 42 (docs/specs/2027-01-01-programme-order.md) only adds tables: a programme's rows stay
+    as they were, and a run over a table already there finishes."""
+    c = connect(tmp_path / "t.db")
+    migrate_through(c, TODAY_COLUMNS_STEP, monkeypatch)
+    c.execute("INSERT INTO users (username, password_hash, created_at) VALUES ('a', 'x', 0)")
+    had = [tuple(r) for r in c.execute("SELECT * FROM trackers ORDER BY id")]
+    migrate(c)
+    assert c.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    assert [tuple(r) for r in c.execute("SELECT * FROM trackers ORDER BY id")] == had
+    c.execute("PRAGMA user_version = 41")
+    migrate(c)
+    c.execute("INSERT INTO programme_orders VALUES (1, 'a', 'b', '{}', '[]', '[]')")
+    c.execute("INSERT INTO programme_order_days VALUES (1, '2027-01-01', 'x', '[]')")
+    c.execute("DELETE FROM users WHERE id = 1")
+    for table in ("programme_orders", "programme_order_days"):
+        assert c.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
     c.close()

@@ -9,6 +9,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from .db import transaction
+from .order_store import swap_restarted
 from .programme import Programme, ProgrammeError, ProgrammeInvalid, parse_programme, resolve
 from .programme_library import encode_programme, load_programme, load_shared, programme_problems
 from .programme_replay import (
@@ -849,6 +850,7 @@ def restart_run(
             make_id=make_id,
             colour=was.get("colour"),
         )
+        swap_restarted(conn, user_id, tracker_id, tracker["id"], run.start, when)
         check_growth(before, usage(conn, user_id), quota)
     old = load_tracker(conn, user_id, tracker_id)
     assert old is not None

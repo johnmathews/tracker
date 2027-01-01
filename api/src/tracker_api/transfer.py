@@ -18,6 +18,7 @@ from .db import reading, transaction
 from .export_format import EXPORT_FORMAT, EXPORT_VERSION, merge_conversations
 from .item_details import encode_details
 from .mark_values import days_to_masks, keep_counted, merge_counts, merge_summary, pack_counts
+from .order_store import export_order, import_order
 from .programme import MAX_ACTIVITIES, MAX_SPAN, parse_programme, whole_in
 from .programme_library import MAX_PROGRAMMES, encode_programme, programme_problems
 from .programme_replay import (
@@ -84,6 +85,8 @@ class ImportResult(TypedDict):
     #: Library programmes and runs the file added: present only when the file carries a list.
     programmes: NotRequired[int]
     runs: NotRequired[int]
+    #: Whether the programmes' order came in: present only when the file carries one.
+    order: NotRequired[bool]
 
 
 def _export_programmes(conn: sqlite3.Connection, user_id: int) -> list[dict[str, Any]]:
@@ -389,9 +392,9 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
     """The file Settings → Export writes, version 7: the trackers, ended ones included, each
     tracker's plans and log under `sections` and its items' details under `details`, both by
     tracker id; the settings; Ask's conversations, which only the server holds; and, when the
-    account has any, the programme library (`programmes`) and the runs (`runs`), each with its
-    log, sealed days and mark events. Seal the runs first (`seal_runs`): an export is a read, all of
-    it at one moment (`reading`).
+    account has any, the programme library (`programmes`), the runs (`runs`), each with its log,
+    sealed days and mark events, and the programmes' order (`order`). Seal the runs first
+    (`seal_runs`): an export is a read, all of it at one moment (`reading`).
 
     Version 7 holds every row of each item's details by week (`load_details`), a cleared week's
     `{}` included, without revisions."""
@@ -434,6 +437,9 @@ def export_file(conn: sqlite3.Connection, user_id: int, now: int) -> dict[str, A
             file["programmes"] = programmes
         if runs:
             file["runs"] = runs
+        order = export_order(conn, user_id)
+        if order is not None:
+            file["order"] = order
     return file
 
 
@@ -484,6 +490,9 @@ def import_data(
     takes time, and other people's writes would wait for it. A stored run has its days up to
     yesterday sealed and its weeks written here, not at the next read, so the quota counts all of
     it (K459).
+
+    The programmes' order comes in only when the account has none and this import adds every
+    programme it names (`import_order`); the result says under `order` whether it did.
 
     Details merge by item. An item with any rows keeps them all. A cleared row
     (`{}`) is the account's own, so an item whose rows are all cleared takes nothing (F6). An item
@@ -629,6 +638,7 @@ def import_data(
             result["rest"] = rest_added
         if "programmes" in full:
             result["programmes"] = _import_programmes(conn, user_id, full["programmes"])
+        stored: set[str] = set()
         if "runs" in full:
             result["runs"] = 0
             for found in ready:
@@ -645,6 +655,9 @@ def import_data(
                 set_status(conn, user_id, tracker, found.status)
                 store_weeks(conn, user_id, tracker, found.weeks)
                 result["runs"] += 1
+                stored.add(tracker)
+        if "order" in full:
+            result["order"] = import_order(conn, user_id, full["order"], stored, when)
         # Raising inside the transaction rolls the whole merge back.
         check_growth(before, usage(conn, user_id), quota)
     return result

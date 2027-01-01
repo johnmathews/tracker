@@ -349,6 +349,8 @@ class ImportData(ExportData):
 
     programmes: NotRequired[list[ProgrammeFile]]
     runs: NotRequired[list[RunFile]]
+    #: The programmes' order as the file has it; `order_store.import_order` reads it.
+    order: NotRequired[dict[str, Any]]
 
 
 class Summary(TypedDict):

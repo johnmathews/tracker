@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 from .config import DEFAULT_TIMEZONE
 from .db import reading, transaction
 from .item_sections import with_old_keys
+from .order_store import state_keys
 from .run_changes import end_run
 from .run_store import (
     run_summaries,
@@ -111,8 +112,9 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
     (`detailsByWeek`, cleared weeks included) and their revisions (`detailRevsByWeek`); settings;
     `today` in the server's time zone, which the app locks past days by (programmes spec §8); and
     each programme run's summary by its tracker's id (`runs`, `run_summaries`), every run sealed
-    up to yesterday first. `when` defaults to the system clock in the default time zone; the
-    API passes its own.
+    up to yesterday first; and the programmes' `order`, or the `orderOffer` of an account with
+    none (`order_store.state_keys`). `when` defaults to the system clock in the default time
+    zone; the API passes its own.
 
     For a tab on older code (D8), `details` holds each item's details as today's week shows them
     (`details_in`), and `detailRevs` the revision of each item's own row in today's week, 0 for an
@@ -121,12 +123,13 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
     `diet`, each `{plans, log, details, revs, detailRevs}`), and an arrangement of the strength
     kind's pages under its old key too, so a tab still running that code keeps working.
 
-    Everything but the runs is read at one moment (`reading`), so a document always comes with its
-    own revision. The runs are read before it, since the day's first read of them writes; a change
-    between the two shows in the runs at the next read."""
+    Everything but the runs and the order is read at one moment (`reading`), so a document always
+    comes with its own revision. Those two are read before it, since the day's first read
+    of them writes; a change in between shows in them at the next read."""
     when = when or When(int(time.time()), ZoneInfo(DEFAULT_TIMEZONE))
     week = this_week(when)
     runs = run_summaries(conn, user_id, when)
+    order = state_keys(conn, user_id, when)
     with reading(conn):
         trackers = load_trackers(conn, user_id)
         ids = [t["id"] for t in trackers]
@@ -171,6 +174,7 @@ def state(conn: sqlite3.Connection, user_id: int, when: When | None = None) -> d
         out["settings"] = for_older_tabs(load_settings(conn, user_id))
     out["today"] = when.today.isoformat()
     out["runs"] = runs
+    out.update(order)
     return out
 
 

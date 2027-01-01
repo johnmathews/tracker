@@ -8,7 +8,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from . import api_tokens, edits, insights
+from . import api_tokens, edits, insights, order_words
 from .config import Config
 from .mcp_tools import (
     ADDING,
@@ -17,6 +17,7 @@ from .mcp_tools import (
     SETTING,
     caller,
     dates_of,
+    now,
     read_as_caller,
     source,
     write_as_caller,
@@ -212,9 +213,10 @@ RecommendedDaysArg = Annotated[
     list[Weekday] | None,
     Field(
         description="The days of the week the item is best done on, each once: mon, tue, wed, "
-        "thu, fri, sat or sun. The app colours those days' boxes until each is marked or the "
-        "week's goal is met; they change no goal and no plan. Leave them out of the "
-        "`note`, which shows beside them. From the current week on, as a note; [] clears them."
+        "thu, fri, sat or sun. The app colours those days' boxes; they change no goal and no plan. "
+        "An activity of a programme with a place in the order is planned by its session instead: "
+        "its days say which of the programme's sessions it is in. Leave them out of the `note`, "
+        "which shows beside them. From the current week on, as a note; [] clears them."
     ),
 ]
 MARK_HELP = (
@@ -265,6 +267,12 @@ AMOUNTS_HELP = (
     "as `reps` 12 from Monday to Tuesday and 15 from Wednesday to Sunday. A stretch's `target` "
     "is the times-a-week goal those days count at, and the item's `target` is the week's, their "
     "sum over 7, rounded up. A week whose values hold all week has no `changes`."
+)
+#: What the week reads say about the days an item is for (K415, and the order's spec §8).
+DAYS_HELP = (
+    "An item's `recommended_days` are the days it is best done on. An activity of a programme in "
+    "the order the programmes take turns in (`list_programmes`) also has `planned_days`: the days "
+    "of that week the order plans it, past and to come, [] for none. Go by those when it has them."
 )
 SETS_HELP = (
     "How many sets were done that day, 1 to 20 (K198), for a strength or mobility item "
@@ -336,7 +344,8 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
         title="Week summary",
         description="How one week of one tracker went: each item's marks against its "
         "times-a-week goal, which goals were met, and which days met the daily target, as the "
-        f"app shows that week. {AMOUNTS_HELP} {COUNTS_HELP} {REST_HELP} {DAILY_GOAL_OFF} Call it "
+        f"app shows that week. {AMOUNTS_HELP} {COUNTS_HELP} {DAYS_HELP} {REST_HELP} "
+        f"{DAILY_GOAL_OFF} Call it "
         "to answer 'how is my training going this week'. A week "
         "with no plan of its own shows the plan it carries forward (`plan_week`), or the "
         "defaults (`plan_week` is null; only the first Strength and Food trackers have any). "
@@ -355,7 +364,8 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
 
         def read(c: sqlite3.Connection, uid: int, today: date) -> tuple[str, insights.WeekSummary]:
             found = insights.tracker_of(c, uid, ref)
-            return found["id"], insights.week_summary(c, uid, found["id"], shown, today)
+            order = order_words.order_planning(c, uid, found["id"], now(config))
+            return found["id"], insights.week_summary(c, uid, found["id"], shown, today, order)
 
         tracker_id, out = read_as_caller(config, read, today)
         return {**out, "tracker": tracker_id, **dates_of(today)}
@@ -365,7 +375,8 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
         description="Several weeks of one tracker side by side, oldest first, each shaped like "
         "`week_summary`: call it to compare weeks or see a trend over a month or two. At most 26 "
         "weeks. Defaults to the last 4 weeks ending this week. Weeks the tracker doesn't show in "
-        f"are left out. {AMOUNTS_HELP} {ANSWERS_HELP} {DONE_HELP} {REST_HELP} {NOTES_CUT}",
+        f"are left out. {AMOUNTS_HELP} {ANSWERS_HELP} {DONE_HELP} {DAYS_HELP} {REST_HELP} "
+        f"{NOTES_CUT}",
         annotations=READ_ONLY,
     )
     def weeks(
@@ -400,7 +411,9 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
                     - timedelta(weeks=3)
                 ).isoformat()
             )
-            return insights.weeks(c, uid, ref, first, last, today)
+            found = insights.tracker_of(c, uid, ref)["id"]
+            order = order_words.order_planning(c, uid, found, now(config))
+            return insights.weeks(c, uid, found, first, last, today, order)
 
         return {**read_as_caller(config, read, today), **dates_of(today)}
 
@@ -410,9 +423,9 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
         "in each week that shows it, and whether the goal was met. Call it for 'how are my squats "
         "going' or 'when did I go up to 15 reps'. Get `item_id` from `week_summary` or `goals`. "
         "Weeks that do not show the item, or not the tracker, have `in_plan` false and no "
-        f"amounts. {AMOUNTS_HELP} {COUNTS_HELP} `notes` is the item's whole note in the "
-        "current week, uncut (up to 20,000 characters), where the other reads cut it at 500: "
-        "read it here before writing a note back.",
+        f"amounts. {AMOUNTS_HELP} {COUNTS_HELP} {DAYS_HELP} Both are the current week's. "
+        "`notes` is the item's whole note in the current week, uncut (up to 20,000 characters), "
+        "where the other reads cut it at 500: read it here before writing a note back.",
         annotations=READ_ONLY,
     )
     def item_history(
@@ -423,12 +436,13 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
     ) -> ItemHistoryResult:
         ref = _ref(tracker, section)
         today = config.today()
-        out = read_as_caller(
-            config,
-            lambda c, uid, today: insights.item_history(c, uid, ref, item_id, weeks, today),
-            today,
-        )
-        return {**out, **dates_of(today)}
+
+        def read(c: sqlite3.Connection, uid: int, today: date) -> insights.ItemHistory:
+            found = insights.tracker_of(c, uid, ref)["id"]
+            order = order_words.order_planning(c, uid, found, now(config))
+            return insights.item_history(c, uid, found, item_id, weeks, today, order)
+
+        return {**read_as_caller(config, read, today), **dates_of(today)}
 
     @server.tool(
         title="Goals",
@@ -443,12 +457,16 @@ def add_log_reads(server: MCPServer, config: Config) -> None:
         "person's own words and '' when there is none. While Daily goal is off, `daily_goal` is "
         "false and every daily target is null: say nothing about a number a day or met days. "
         "Call it for 'what are my goals' or before comparing progress with them. Always this "
-        f"week's plan. A cardio tracker has no daily target. {NOTES_CUT}",
+        f"week's plan. A cardio tracker has no daily target. {DAYS_HELP} {NOTES_CUT}",
         annotations=READ_ONLY,
     )
     def goals() -> GoalsResult:
         today = config.today()
-        return {**read_as_caller(config, insights.goals, today), **dates_of(today)}
+
+        def read(c: sqlite3.Connection, uid: int, today: date) -> insights.Goals:
+            return insights.goals(c, uid, today, order_words.read_order(c, uid, now(config)))
+
+        return {**read_as_caller(config, read, today), **dates_of(today)}
 
     @server.tool(
         title="Consistency",

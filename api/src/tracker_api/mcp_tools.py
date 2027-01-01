@@ -12,7 +12,7 @@ from mcp.server.auth.provider import AccessToken
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
-from . import api_tokens, edits, insights
+from . import api_tokens, edits, insights, store
 from .config import Config
 from .db import connect
 
@@ -124,6 +124,12 @@ def read_as_caller[T](
         raise ToolError(str(e)) from e
     except OverflowError as e:
         raise ToolError(OUT_OF_RANGE) from e
+
+
+def now(config: Config) -> store.When:
+    """Now and the server's time zone: a programme's today, its lock and its sealing follow them
+    (programmes spec §2), and so does the order."""
+    return store.When(config.clock(), config.timezone)
 
 
 def dates_of(today: date) -> Dates:

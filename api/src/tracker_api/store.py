@@ -137,6 +137,7 @@ def usage(conn: sqlite3.Connection, user_id: int) -> int:
     details row, TICK_BYTES per tick row and REST_BYTES per rest row (K218); for the programme
     runs, the bytes of each run's document and parameters, each log entry's change and reason,
     and each sealed day's JSON, plus RUN_ROW_BYTES for each of those rows and each mark event;
+    the same for the programmes' order and each of its planned days;
     and for Ask's history the bytes of each title, question and answer, plus CONVERSATION_BYTES
     and TURN_BYTES for each row.
 
@@ -161,7 +162,12 @@ def usage(conn: sqlite3.Connection, user_id: int) -> int:
         "  + :row), 0) FROM run_changes WHERE user_id = :user)"
         " + (SELECT coalesce(sum(length(CAST(items_json AS BLOB)) + :row), 0)"
         "  FROM programme_days WHERE user_id = :user)"
-        " + (SELECT :row * count(*) FROM mark_events WHERE user_id = :user)",
+        " + (SELECT :row * count(*) FROM mark_events WHERE user_id = :user)"
+        " + (SELECT coalesce(sum(length(CAST(state_json AS BLOB))"
+        "  + length(CAST(edits_json AS BLOB)) + length(CAST(spans_json AS BLOB)) + :row), 0)"
+        "  FROM programme_orders WHERE user_id = :user)"
+        " + (SELECT coalesce(sum(length(CAST(items_json AS BLOB)) + :row), 0)"
+        "  FROM programme_order_days WHERE user_id = :user)",
         {"user": user_id, "row": RUN_ROW_BYTES},
     ).fetchone()[0]
     ticks, rests = conn.execute(

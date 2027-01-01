@@ -65,8 +65,8 @@ type TodayColumns = Literal[1, 2]
 #: Today's border (the Labs tab, K352): None, or a line round today's column in one of five
 #: colours, Orange first. Saved with the account; None until it is set. Only the app reads it.
 type TodayBorder = Literal["none", "orange", "pale-red", "ink", "violet", "sand"]
-#: Recommended days' colour (the Labs tab, K416): None, or the border of a box still to do on one
-#: of its item's recommended days. Saved with the account; Violet until it is set. Only the app
+#: Recommended days' colour (the Labs tab, K416): None, or the border of each box on
+#: one of its item's planned days. Saved with the account; Violet until it is set. Only the app
 #: reads it.
 type RecommendedColour = Literal[
     "none", "violet", "orange", "amber", "ink", "blue", "dark-green", "light-green"
