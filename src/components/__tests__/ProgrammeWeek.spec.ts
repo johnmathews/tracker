@@ -3,7 +3,7 @@
  * Work icon, by the week or on a short screen's title line, is named for "Week 4 of 8" and opens
  * the overview, and Add activity opens it with its form open (K511); a locked day has a lock by its name
  * and boxes that don't press, by the server's today; a paused activity's row reads its sentence in
- * place of its boxes; and Edit plan leaves its items alone.
+ * place of its boxes; and Edit programme leaves its items alone.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -163,12 +163,12 @@ describe('a programme tracker’s screen (K146)', () => {
     expect(other.dataset.hasAdd).toBe('true')
   })
 
-  it('has Add activity first and Edit plan next, and Add opens the overview with its form (K511)', async () => {
+  it('has Add activity first and Edit programme next, and Add opens the overview with its form (K511)', async () => {
     await mountWeek()
     showScreen('t1')
     await openSidebar()
     expect(sidebarItem('sidebar-add')!.textContent).toBe('Add activityA')
-    expect(sidebarItem('sidebar-edit-plan')!.textContent).toBe('Edit planE')
+    expect(sidebarItem('sidebar-edit-plan')!.textContent).toBe('Edit programmeE')
     sidebarItem('sidebar-add')!.click()
     await settle()
     expect(location.hash).toBe('#/programme/t1')
@@ -220,7 +220,7 @@ describe('a programme tracker’s screen (K146)', () => {
     const words = () => wrapper.get('[data-testid="edit-plan-button"]').text()
     showScreen('t1')
     await settle()
-    expect(words()).toBe('Edit plan')
+    expect(words()).toBe('Edit programme')
     showScreen('exercise')
     await settle()
     expect(words()).toBe('Edit tracker')
@@ -321,7 +321,7 @@ describe('locked days (spec §8)', () => {
 })
 
 describe('Recommended days on a programme (K415, K419)', () => {
-  const left = () =>
+  const coloured = () =>
     marks('t1', 'Deadlift')
       .filter((b) => b.find('[data-recommended]').exists())
       .map((b) => b.attributes('aria-label')!.split(' ')[1])
@@ -339,14 +339,14 @@ describe('Recommended days on a programme (K415, K419)', () => {
     await settle()
   }
 
-  it('colours every day from today on in a week it runs all through', async () => {
+  it('colours every day in a week it runs all through', async () => {
     await mountWith()
-    expect(left()).toEqual(['Thursday', 'Friday', 'Saturday', 'Sunday'])
+    expect(coloured()).toHaveLength(7)
   })
 
   it('leaves out the days the activity isn’t running', async () => {
     await mountWith(['fri', 'sat', 'sun'])
-    expect(left()).toEqual(['Thursday'])
+    expect(coloured()).toEqual(['Monday', 'Tuesday', 'Wednesday', 'Thursday'])
     expect(marks('t1', 'Deadlift')[4]!.attributes('aria-label')).not.toContain('recommended')
   })
 })
@@ -484,7 +484,7 @@ describe('a paused activity (spec §9.5)', () => {
   })
 })
 
-describe('Edit plan on a programme tracker (spec §9.5)', () => {
+describe('Edit programme on a programme tracker (spec §9.5)', () => {
   it('leaves its rows alone: each links to its activity’s own page, and Add is the programme’s', async () => {
     await mountWeek()
     await pickInSidebar('sidebar-edit-plan')

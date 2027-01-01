@@ -259,8 +259,8 @@ describe('TrackerSection: the week (K123)', () => {
   })
 
   describe('Recommended days (K415)', () => {
-    /** The days of a row whose empty box is in the colour, by their short names. */
-    const left = (name = 'Running') =>
+    /** The days of a row whose box is in the colour, by their short names. */
+    const coloured = (name = 'Running') =>
       cells('cardio', name).flatMap((c, i) =>
         c.find('[data-recommended]').exists()
           ? [['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]]
@@ -272,28 +272,23 @@ describe('TrackerSection: the week (K123)', () => {
       await settle()
     }
 
-    it('colours the recommended days from today on, and never a day that has passed', async () => {
-      // Friday: Wednesday has passed, and today and Sunday are still to do.
+    it('colours the recommended days, those that have passed too', async () => {
+      // Today is Friday.
       await mountWith(['wed', 'fri', 'sun'])
-      expect(left()).toEqual(['Fri', 'Sun'])
-      expect(left('Cycling')).toEqual([])
+      expect(coloured()).toEqual(['Wed', 'Fri', 'Sun'])
+      expect(coloured('Cycling')).toEqual([])
       expect(cells('cardio', 'Running')[6]!.attributes('aria-label')).toBe(
         'Running, Sunday 25 October, recommended',
       )
     })
 
-    it('takes the colour from a day once it is marked, and from them all once the goal is met', async () => {
+    it('keeps the colour once a day is marked, and once the goal is met', async () => {
       await mountWith(['fri', 'sat', 'sun'])
-      const press = (i: number) => cells('cardio', 'Running')[i]!.trigger('click')
-      await press(4)
-      expect(left()).toEqual(['Sat', 'Sun'])
-      // Two more on other days meet the goal of 3: the days ahead are plain too.
-      await press(0)
-      expect(left()).toEqual(['Sat', 'Sun'])
-      await press(1)
-      expect(left()).toEqual([])
-      expect(cells('cardio', 'Running')[6]!.attributes('aria-label')).toBe(
-        'Running, Sunday 25 October',
+      // Three days meet the goal of 3.
+      for (const i of [4, 0, 1]) await cells('cardio', 'Running')[i]!.trigger('click')
+      expect(coloured()).toEqual(['Fri', 'Sat', 'Sun'])
+      expect(cells('cardio', 'Running')[4]!.attributes('aria-label')).toBe(
+        'Running, Friday 23 October, today, recommended',
       )
     })
 
@@ -301,18 +296,18 @@ describe('TrackerSection: the week (K123)', () => {
       await mountWith(['sat', 'sun'])
       useTrackersStore().toggleRest('cardio', 5)
       await settle()
-      expect(left()).toEqual(['Sun'])
+      expect(coloured()).toEqual(['Sun'])
     })
 
-    it('reads each week’s own marks and days: the week ahead has them all, a past week none', async () => {
+    it('reads each week’s own days: the week ahead and a past week have them all', async () => {
       await mountWith(['wed', 'sun'])
       await wrapper.get('button[aria-label="Next week"]').trigger('click')
       await settle()
-      expect(left()).toEqual(['Wed', 'Sun'])
+      expect(coloured()).toEqual(['Wed', 'Sun'])
       await wrapper.get('button[aria-label="Previous week"]').trigger('click')
       await wrapper.get('button[aria-label="Previous week"]').trigger('click')
       await settle()
-      expect(left()).toEqual([])
+      expect(coloured()).toEqual(['Wed', 'Sun'])
     })
 
     it('shows none while Labs has the colour on None, and says the colour on the root', async () => {
@@ -322,7 +317,7 @@ describe('TrackerSection: the week (K123)', () => {
       usePlannerStore().setRecommendedColour('none')
       await settle()
       expect(root.getAttribute('data-recommended-colour')).toBe('none')
-      expect(left()).toEqual([])
+      expect(coloured()).toEqual([])
     })
   })
 

@@ -21,7 +21,7 @@ import StateExample from '../parts/StateExample.vue'
 const open = ref(false)
 /** Opened as on Today: Ask alone in the first group, and no Delete tracker. */
 const today = ref(false)
-/** Opened as on a programme's tracker (K511, K512): Add activity, Edit plan and Programme. */
+/** Opened as on a programme's tracker (K511, K512): Add activity, Edit programme and Programme. */
 const programme = ref(false)
 
 function openAs(screen: 'tracker' | 'today' | 'programme') {
@@ -71,7 +71,7 @@ function openAs(screen: 'tracker' | 'today' | 'programme') {
         /></IconButton>
       </div>
     </StateExample>
-    <StateExample state="On a programme: Add activity, Edit plan and Programme">
+    <StateExample state="On a programme: Add activity, Edit programme and Programme">
       <div id="sg-sidebar-programme" class="flex w-full">
         <IconButton
           label="Menu on a programme"
@@ -104,7 +104,7 @@ function openAs(screen: 'tracker' | 'today' | 'programme') {
       >
       <SidebarItem v-if="!today" keys="E" @select="open = false"
         ><template #icon><Pencil /></template
-        >{{ programme ? 'Edit plan' : 'Edit tracker' }}</SidebarItem
+        >{{ programme ? 'Edit programme' : 'Edit tracker' }}</SidebarItem
       >
       <SidebarItem keys="C" @select="open = false"
         ><template #icon><MessageCircle /></template>Ask</SidebarItem

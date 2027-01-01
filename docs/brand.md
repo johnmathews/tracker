@@ -69,7 +69,7 @@ Eleven project roles each mean one thing, and nothing else may use them:
 | `rest-band-<colour>` | A rest day's band down its column, behind the heading and the boxes, or on a phone a rounded box in each cell, when Rest days is Band (K218, K224, K230), and the swatch. Paired with its `rest-<colour>` | Surfaces, hover, marking today, paper |
 | `rest-hover-<colour>` | A rest day's name under the pointer, when Rest days is Band: the fill of the day's name button in place of `tile` (K229). The rest ink at 8% over its band, worked out as a hex | A band, surfaces, a day at rest |
 | `today-<colour>` and `today-<colour>-on` | Today's highlight, when Settings › Labs › Today's highlight is one of `today-orange`, `today-pale-red`, `today-ink`, `today-violet` or `today-sand`: the fill of today's day name, its words in the `-on` token, with no line anywhere (K363), and the Labs swatch | A met day, a rest day, links, buttons, paper |
-| `recommended-<colour>` | A recommended day still to do (K415), when Settings › Labs › Recommended days is one of `recommended-violet`, `recommended-orange`, `recommended-amber`, `recommended-ink`, `recommended-blue`, `recommended-dark-green` or `recommended-light-green` (K416): the border of its empty box, at the box's own weight, and the Labs swatch | A mark, text, links, buttons, paper |
+| `recommended-<colour>` | A planned day, past, marked or to come (K415, K518), when Settings › Labs › Recommended days is one of `recommended-violet`, `recommended-orange`, `recommended-amber`, `recommended-ink`, `recommended-blue`, `recommended-dark-green` or `recommended-light-green` (K416): the border of its box, at the box's own weight or 3.25 units on a phone, and the Labs swatch | A mark, text, links, buttons, paper |
 | `tracker-<colour>` | A tracker's colour, picked on Customise trackers (K434, K435): the line under its name in the band, Edit plan's bar and a short screen's title line, under its name on Today, and there under its name in the list, and the swatch. One of `tracker-blue`, `tracker-teal`, `tracker-violet`, `tracker-pink`, `tracker-orange`, `tracker-yellow` or `tracker-brown`; None, the default, uses none | A mark, text, links, buttons, paper |
 
 The primary action is `ink`, not a brand colour (K8): one colour for "act", the pens for "done".
@@ -88,13 +88,13 @@ K352's line; the fill keeps them, so it stands apart from a rest band. The app m
 Recommended days work the same way (K416): seven measured colours, Violet by default, and None. Each
 reaches 3:1 on `canvas`, `tile`, `panel` and every rest band in both themes, 49 pairs the gate
 measures. The app maps the choice to `--recommended` through `data-recommended-colour` on the root.
-The two greens differ from `pen` in lightness or hue, and only ever draw an empty box's border.
+The two greens differ from `pen` in lightness or hue, and only ever draw a box's border.
 A tracker's colour works the same way (K434): seven measured colours and None, the default. Each
 reaches 3:1 on `canvas` and `panel` in both themes, 14 pairs the gate measures. There is no green and
 no red, which a mark uses. The app sets it as `--tracker` on the element that shows it, since each
 tracker has its own. The colour is never the only cue: the name is always beside it.
 Outside the day's mark, no meaning rests on colour alone: a met day's name and a met week's count
-are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name, and a recommended day still to do adds "recommended" (K415). The day's mark is the one exception, by the
+are underlined as well as green (K60, K64), a rest day says "rest" under its name (K218), a programme's met week is a count underlined in `pen` or a filled dot beside an empty ring (K143, K145), and today adds "today" to the name, and a planned day adds "recommended" (K415, K518). The day's mark is the one exception, by the
 owner's choice (K15): its pen alone tells great, partial and missed apart on screen, and the
 accessible name says "partly done" or "too difficult".
 
@@ -157,7 +157,7 @@ Labels are sentence case, never uppercase with letter-spacing.
 | Great   | The hand-drawn box filled in `pen`, in a 64px button      | `aria-pressed="true"`                      |
 | Partial | The box filled in `pen-partial`                           | `aria-pressed="true"`, "partly done"       |
 | Missed  | The box filled in `pen-missed`                            | `aria-pressed="true"`, "too difficult"    |
-| Empty   | The empty hand-drawn box, about 45px, in `control-border`, or in the Labs colour (`recommended-violet` and the rest) on a recommended day still to do (K415) | `aria-pressed="false"`; "recommended" in the name on such a day |
+| Empty   | The empty hand-drawn box, about 45px, in `control-border`, or in the Labs colour (`recommended-violet` and the rest) on a planned day (K415, K518) | `aria-pressed="false"`; "recommended" in the name on such a day |
 | Today   | Nothing on screen (K36); with Labs › Today's highlight, its day name filled in the chosen colour, and no line (K363) | "today" in the name, `aria-current="date"` |
 | Rest day | The day's name and "rest" in the rest ink, and with Band a soft band down the column (K218) | `aria-pressed="true"` on the day's name, named "…, rest day" |
 | Note    | A 10px folded corner in `ink-secondary` (NoteMark)        | "has a note" in the name                   |
@@ -194,7 +194,7 @@ drawing's height, not half, so it reads at that size (K199).
 **Presses** (K201). A press steps a day on. A long press steps it back: one set fewer, or the mark
 before. Three quick presses empty it. On the keyboard, Enter or Space steps it on, Backspace back
 and Delete empties it. A long press on a day's box is the box's own. No long press opens Edit
-plan: the sidebar's Edit tracker does, or Edit plan on a programme (K292, K373, K512). Each box turns and tilts its scribble its own way, by its row
+plan: the sidebar's Edit tracker does, or Edit programme on a programme (K292, K373, K519). Each box turns and tilts its scribble its own way, by its row
 and day, so a week of marks looks drawn by hand rather than stamped (K203).
 
 **Mark sets** (K20, K21). Settings' **Marks** chooses how marked days are drawn on this device:
@@ -325,7 +325,7 @@ sizes there.
 The same day (K431, mockup `261228-arrange-trackers`) the sidebar got Arrange trackers (Customise trackers since K442), where the
 order of the trackers is set.
 On 2026-12-29 (K432, K433, mockup `261229-today-and-colours`) the planner got its first screen, Today:
-what is planned for today across the trackers, and what can be done any day this week, each marked
+what is planned for today across the trackers, and what was missed in the last 7 days or is for tomorrow, each marked
 with the tracker's own DayMark. The app opens on it, and H goes to it.
 Each tracker with something there has a tile, as wide as its longest row (K439, mockup
 `261229-today-tiles`). The tiles are left uneven, as notes on a whiteboard are, and fit together as bricks
@@ -339,6 +339,9 @@ in words under the name, "2 sets of 15", and each of its lists is centred by its
 the page every other activity has, its numbers saved as they are typed, with Undo. Charts end that page.
 The same day (K508, K509, mockup `261230-today-shorter`) what is planned for today lost its heading and its count,
 each plan there moved beside its name, and rows got shorter. Labs has a second column for those who want it.
+On 2027-01-01 (K513 to K519, mockup `270101-programme-order`) the Programmes page got its Order tab, where the running
+programmes take turns through seven places. Today's second list became what was missed in the last 7 days, or else tomorrow's.
+Every planned day keeps its coloured border, past and marked too, and it is thicker on a phone.
 [architecture.md](architecture.md) §6 describes the pipeline, and [development.md](development.md)
 §3 the rules for writing components.
 

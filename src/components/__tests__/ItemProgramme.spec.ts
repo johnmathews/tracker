@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
+import type { ProgrammeOrder } from '@/lib/programmeOrder'
 import type { ChangePreview, Run, Work } from '@/lib/programmes'
 import type { Tracker } from '@/lib/trackers'
 import { useDetailsStore } from '@/stores/details'
@@ -15,6 +16,7 @@ import { usePlannerStore } from '@/stores/planner'
 import { useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
+import { fridayOrder } from '@/lib/__tests__/orderCase'
 import { USER, emptySection, emptyState, signedIn } from '@/lib/__tests__/signedIn'
 import { withProgrammes, type Call, type Reply, type Route } from './programmesApi'
 import RUN_JSON from '@/lib/__tests__/programmes/run.json'
@@ -65,7 +67,11 @@ async function settle(): Promise<void> {
 }
 
 /** Alice on the page of `item` in the programme tracker t1, the server answering from `table`. */
-async function openItem(item = 'row', table: Record<string, Route> = {}): Promise<void> {
+async function openItem(
+  item = 'row',
+  table: Record<string, Route> = {},
+  order?: ProgrammeOrder,
+): Promise<void> {
   history.replaceState(null, '', `/#/item/t1/${item}`)
   const week = RUN.grid.weeks.find((w) => w.monday === WEEK)!
   const items = RUN.grid.activities.map((a) => ({
@@ -94,6 +100,7 @@ async function openItem(item = 'row', table: Record<string, Route> = {}): Promis
     },
     { today: RUN.today, runs: { t1: SUMMARY } },
   ))
+  if (order) Object.assign(extra, { order })
   const pinia = createPinia()
   setActivePinia(pinia)
   wrapper = mount(App, { global: { plugins: [pinia] }, attachTo: document.body })
@@ -168,6 +175,50 @@ describe('Recommended days on a programme’s activity (K417)', () => {
   })
 })
 
+describe('the order’s line under the recommended days (spec §3)', () => {
+  /** The order with this programme taking `count` turns, its row in the sessions of `row`. */
+  function orderWith(count: number, row: number[] | undefined, tracker = 't1'): ProgrammeOrder {
+    const items: Record<string, number[]> = row ? { row } : {}
+    return { ...fridayOrder(), sessions: { [tracker]: { count, items } } }
+  }
+  const line = () => byTestId('item-days').find('[data-slot="days-field-hint"]')
+
+  it.each<[number, number[] | undefined, string]>([
+    [2, [1], 'In the order: first session.'],
+    [2, [2], 'In the order: second session.'],
+    [2, [1, 2], 'In the order: every session.'],
+    [1, [1], 'In the order: every session.'],
+    [3, [1, 3], 'In the order: first and third sessions.'],
+    [4, [1, 2, 4], 'In the order: first, second and fourth sessions.'],
+    [2, [], 'Not in the order.'],
+    [2, undefined, 'Not in the order.'],
+  ])('of %i sessions, in %j, reads "%s"', async (count, row, words) => {
+    await openItem('row', {}, orderWith(count, row))
+    expect(line().text()).toBe(words)
+    // Read with the days, by a screen reader too.
+    expect(byTestId('item-days').get('[role="group"]').attributes('aria-describedby')).toBe(
+      line().attributes('id'),
+    )
+  })
+
+  it('says nothing without an order', async () => {
+    await openItem()
+    expect(line().exists()).toBe(false)
+  })
+
+  it('says nothing for a programme that isn’t in the order', async () => {
+    await openItem('row', {}, orderWith(2, [1], 'other'))
+    expect(line().exists()).toBe(false)
+  })
+
+  it('comes before what the goal and the days say together', async () => {
+    await openItem('row', {}, orderWith(2, [1]))
+    useDetailsStore().setRecommendedDays('t1', 'row', WEEK, ['mon'])
+    await settle()
+    expect(line().text()).toMatch(/^In the order: first session\. .*any \d+ others?\.$/)
+  })
+})
+
 describe('a programme activity’s plan (K505)', () => {
   it('has the sections of an ordinary activity’s page, the plan first and the charts last', async () => {
     await openItem()
@@ -236,7 +287,7 @@ describe('a programme activity’s plan (K505)', () => {
     await openItem('row', { 'GET /runs/t1': { body: { ...RUN, ended, canReopen: true } } })
     expect(boxes()).toEqual({})
     expect(byTestId('programme-ending').text()).toBe(
-      'The programme ends on Sun 15 Nov, so its plan can’t change. To change it, cancel the end on the programme’s page.',
+      'The programme ends on Sun 15 Nov, so it can’t change. To change it, cancel the end on the programme’s page.',
     )
     expect(foot()).toEqual(['Options', 'Save'])
   })
@@ -417,7 +468,9 @@ describe('changing an activity from its page (spec §7.3)', () => {
       body: { error: 'conflict', rev: 'fresh', preview: { ...PREVIEW, rev: 'fresh' } },
     }
     await click(inDoc('change-confirm'))
-    expect(inDoc('change-stale')!.textContent).toContain('The plan changed since this preview.')
+    expect(inDoc('change-stale')!.textContent).toContain(
+      'The programme changed since this preview.',
+    )
   })
 })
 
@@ -589,7 +642,7 @@ describe('saving a number as its box is left (K506)', () => {
     })
     await put('reps', '6')
     expect(changeCalls().filter((c) => !(c.body as { preview: boolean }).preview)).toHaveLength(2)
-    expect(byTestId('item-plan').text()).toContain('The plan changed on another device.')
+    expect(byTestId('item-plan').text()).toContain('The programme changed on another device.')
   })
 
   it('tries again on Save after the server couldn’t be reached', async () => {

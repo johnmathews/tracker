@@ -101,7 +101,7 @@ const sheet = ref<SheetStart | null>(null)
 const sheetKey = ref(0)
 const sheetOpen = ref(false)
 const sheetRef = useTemplateRef<InstanceType<typeof ChangeSheet>>('sheetRef')
-/** Show it in the plan (K148): the change's preview, shown in the grid while the sheet is away. */
+/** Show it in the programme (K148): the change's preview, shown in the grid while the sheet is away. */
 const shownChange = ref<{ preview: ChangePreview; sentence: string } | null>(null)
 const previewing = computed(() => shownChange.value !== null && !sheetOpen.value)
 const confirming = ref(false)

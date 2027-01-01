@@ -105,7 +105,7 @@ const CONTROL =
 
 <!--
   A programme activity's Pause, Resume and End (ItemPage card, K505), each previewed in the
-  ChangeSheet before anything changes. Show it in the plan (K148) puts the sheet away and shows the
+  ChangeSheet before anything changes. Show it in the programme (K148) puts the sheet away and shows the
   run's plan with the change in its cells, with the overview's bar at the foot.
 -->
 <template>

@@ -24,6 +24,8 @@ export type ConflictBody = {
   preview?: unknown
   /** A stale library programme's (`PUT /programmes/{id}`): the server's copy of it. */
   programme?: unknown
+  /** A stale order's (`PUT /order`): the server's. */
+  order?: unknown
 }
 
 /** One problem the API found with what was sent: where it is, and a sentence (spec §3.4). */

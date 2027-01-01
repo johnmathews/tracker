@@ -82,7 +82,7 @@ async function openPage(
 const page = () => wrapper.get('[data-testid="programmes-page"]')
 const byTestId = (id: string) => page().get(`[data-testid="${id}"]`)
 
-async function openTab(name: 'running' | 'library' | 'reference' | 'add'): Promise<void> {
+async function openTab(name: 'running' | 'order' | 'library' | 'reference' | 'add'): Promise<void> {
   await byTestId(`programmes-tab-${name}`).trigger('mousedown')
   await settle()
 }
@@ -107,7 +107,7 @@ afterEach(() => {
 })
 
 describe('the Programmes page (K147)', () => {
-  it('is a page of its own with no bar, Back to the week, and four tabs opening on Started', async () => {
+  it('is a page of its own with no bar, Back to the week, and five tabs opening on Started', async () => {
     await openPage()
     expect(wrapper.find('[data-slot="bar"]').exists()).toBe(false)
     expect(page().get('h1').text()).toBe('Programmes')
@@ -116,7 +116,7 @@ describe('the Programmes page (K147)', () => {
       page()
         .findAll('[role="tab"]')
         .map((t) => t.text()),
-    ).toEqual(['Started', 'Library', 'Reference', 'Add'])
+    ).toEqual(['Started', 'Order', 'Library', 'Reference', 'Add'])
     expect(page().get('[role="tab"][aria-selected="true"]').text()).toBe('Started')
   })
 
@@ -511,6 +511,17 @@ describe('a file that can’t be read', () => {
 })
 
 describe('the Programmes page offline (spec §11.2)', () => {
+  it('says on Order what can’t be done there', async () => {
+    await openPage()
+    await openTab('order')
+    window.dispatchEvent(new Event('offline'))
+    await settle()
+    expect(byTestId('programmes-offline').text()).toBe(
+      'Can’t reach the server, so the order can’t be changed now. Try again when you’re online.',
+    )
+    window.dispatchEvent(new Event('online'))
+  })
+
   it('disables what needs the server, with one line saying why, and keeps the lists', async () => {
     await openPage()
     window.dispatchEvent(new Event('offline'))

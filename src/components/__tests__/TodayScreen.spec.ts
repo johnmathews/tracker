@@ -1,5 +1,5 @@
 /**
- * The Today screen (K432, K433), mounted in the real app: its two lists by tracker, the shared
+ * The Today screen (K432; K517), mounted in the real app: its two lists by tracker, the shared
  * DayMark, when it shows, what the band, the sidebar and the keys do on it, and Home.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -8,12 +8,14 @@ import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
 import { useDetailsStore } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
+import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
 import { currentTracker } from '@/composables/screenSprint'
 import { TODAY_SCREEN } from '@/lib/screens'
 import { showScreen } from '@/lib/__tests__/showScreen'
 import { openSidebar, sidebarItem } from '@/lib/__tests__/sidebarKit'
-import { emptyState, signedIn, type CachedState } from '@/lib/__tests__/signedIn'
+import { fridayOrder } from '@/lib/__tests__/orderCase'
+import { emptySection, emptyState, signedIn, type CachedState } from '@/lib/__tests__/signedIn'
 import type { Weekday } from '@/lib/storage'
 
 // Friday 23 Oct 2026: the visible week is Mon 19 – Sun 25.
@@ -42,6 +44,15 @@ function account(): CachedState {
   return state
 }
 
+/** The same with these marked on Wednesday, so none of them was missed. */
+function marked(...items: string[]): CachedState {
+  const state = account()
+  const log = Object.fromEntries(items.map((id) => [id, [_, _, 'great' as const, _, _, _, _]]))
+  for (const section of [state.sections.exercise, state.sections.cardio])
+    section.log = { [WEEK]: log }
+  return state
+}
+
 /** The same with Push-ups in no group, so its row in the tracker isn't folded away. */
 function ungrouped(): CachedState {
   const state = account()
@@ -67,7 +78,7 @@ async function mountApp(
 const byId = (id: string) => wrapper.get(`[data-testid="${id}"]`)
 const has = (id: string) => wrapper.find(`[data-testid="${id}"]`).exists()
 /** A list's rows as "Tracker: name, its plan, a day that went by". */
-function rows(list: 'today-planned' | 'today-any-day'): string[] {
+function rows(list: 'today-planned' | 'today-next'): string[] {
   return byId(list)
     .findAll('section')
     .flatMap((group) =>
@@ -92,7 +103,189 @@ async function press(key: string): Promise<KeyboardEvent> {
   return ev
 }
 
-describe('the Today screen (K432, K433)', () => {
+/** John's trackers on Fri 1 Jan 2027, as `fridayOrder` has them, with what he had marked. */
+function friday(): CachedState {
+  const week = '2026-12-28'
+  const on = (...days: number[]) =>
+    Array.from({ length: 7 }, (_d, i) => (days.includes(i) ? ('great-solid' as const) : _))
+  const activity = (id: string, name: string, sets: number, reps: number, weight?: number) => ({
+    id,
+    name,
+    sets,
+    reps,
+    target: 2,
+    ...(weight
+      ? {
+          weight,
+          eachSide: true,
+        }
+      : {}),
+  })
+  const trackers = [
+    ['k', 'Kettlebells', 'strength'],
+    ['h', 'Heavy Clubs: two-hand basics', 'strength'],
+    ['b', 'Bodyweight', 'strength'],
+    ['e', 'Eating & Drinking', 'food'],
+  ] as const
+  const plans: Record<string, { id: string; name: string; target: number }[]> = {
+    k: [
+      activity('swing', 'Single-arm swings', 5, 5, 12),
+      activity('clean', 'Clean and press', 5, 5, 12),
+      activity('getup', 'Turkish get-up', 3, 1, 12),
+      activity('squat', 'Step-back squat', 3, 5, 12),
+    ],
+    h: [
+      activity('in', 'Two-hand inside circle', 5, 5, 5),
+      activity('out', 'Two-hand outside circle', 5, 5, 5),
+      activity('cast', 'Two-hand shield cast', 5, 5, 5),
+    ],
+    b: [
+      activity('push', 'Push-ups', 2, 15),
+      activity('hang', 'Hangs', 2, 5),
+      activity('back', 'Back extensions', 2, 5),
+      activity('fold', 'Forward fold', 2, 5),
+      activity('shin', 'Shin box get-ups', 2, 5),
+      activity('deck', 'Deck squats', 3, 5),
+    ],
+    e: ['Water', 'Fruit', 'Vegetables'].map((name) => ({ id: name, name, target: 2 })),
+  }
+  const done: Record<string, number[]> = {
+    swing: [1],
+    clean: [1],
+    squat: [1],
+    in: [3],
+    out: [3],
+    cast: [3],
+    push: [1, 2, 3],
+    hang: [2, 3],
+    back: [3],
+    fold: [2],
+    Water: [0, 1, 2, 3],
+    Fruit: [0, 1, 2],
+    Vegetables: [0, 1],
+  }
+  const sections = Object.fromEntries(
+    trackers.map(([id]) => [
+      id,
+      {
+        ...emptySection(),
+        plans: { [week]: plans[id]! },
+        log: {
+          [week]: Object.fromEntries(plans[id]!.map((a) => [a.id, on(...(done[a.id] ?? []))])),
+        },
+      },
+    ]),
+  )
+  return {
+    trackers: trackers.map(([id, name, kind], position) => ({
+      id,
+      name,
+      kind,
+      position,
+      rev: 1,
+      dailyTarget: 2,
+      startWeek: null,
+      endWeek: null,
+    })),
+    sections,
+    settings: null,
+  } as unknown as CachedState
+}
+
+describe('John’s Friday (K517)', () => {
+  const order = fridayOrder()
+  const TODAY = [
+    'Kettlebells: Single-arm swings',
+    'Kettlebells: Clean and press',
+    'Eating & Drinking: Water',
+    'Eating & Drinking: Fruit',
+    'Eating & Drinking: Vegetables',
+  ]
+  const MISSED = [
+    'Kettlebells: Turkish get-up, Planned for Tue',
+    'Bodyweight: Shin box get-ups, Planned for Thu',
+    'Bodyweight: Deck squats, Planned for Thu',
+  ]
+  const CLUBS = ['inside circle', 'outside circle', 'shield cast'].map(
+    (name) => `Heavy Clubs: two-hand basics: Two-hand ${name}`,
+  )
+  /** A list's rows without their plans. */
+  const short = (list: 'today-planned' | 'today-next') =>
+    rows(list).map((row) => {
+      const [name, ...rest] = row.split(', ')
+      return [name, ...rest.filter((words) => words.startsWith('Planned for'))].join(', ')
+    })
+  const heading = () => byId('today-next').get('h3').text()
+  async function open(change: Partial<typeof order.lists> = {}) {
+    await mountApp({}, friday())
+    useSyncStore().order = { ...order, lists: { ...order.lists, ...change } }
+    await flushPromises()
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 1, 9, 0))
+    localStorage.clear()
+  })
+  afterEach(() => {
+    wrapper.unmount()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('has the session and every day’s foods, over what was missed', async () => {
+    await open()
+    expect(short('today-planned')).toEqual(TODAY)
+    expect(heading()).toBe('Missed in the last 7 days')
+    expect(short('today-next')).toEqual(MISSED)
+  })
+
+  it('has tomorrow’s session once nothing is missed', async () => {
+    await open({ missed: [] })
+    expect(heading()).toBe('Tomorrow')
+    expect(short('today-next')).toEqual(CLUBS)
+  })
+
+  it('has no Tomorrow when today or tomorrow is a rest day', async () => {
+    for (const rest of [
+      { today: null, restToday: true },
+      { tomorrow: null, restTomorrow: true },
+    ]) {
+      await open({ missed: [], ...rest })
+      // Recommended tomorrow with its goal not met, so only the rest day keeps it out.
+      const week = '2026-12-28'
+      useTrackersStore().adoptWeek('e', week, [{ id: 'Water', name: 'Water', target: 7 }])
+      useDetailsStore().adoptItem('e', 'Water', week, { recommendedDays: ['sat'] })
+      await flushPromises()
+      expect(has('today-next')).toBe(false)
+      wrapper.unmount()
+    }
+    await open()
+  })
+
+  it('keeps every row where it is as each is marked', async () => {
+    await open()
+    for (const name of ['Single-arm swings', 'Fruit', 'Turkish get-up', 'Deck squats'])
+      await mark(byId('today-screen'), name).trigger('click')
+    expect([short('today-planned'), short('today-next')]).toEqual([TODAY, MISSED])
+    useSyncStore().order = { ...order, lists: { ...order.lists, missed: [] } }
+    await flushPromises()
+    await mark(byId('today-screen'), 'Two-hand inside circle').trigger('click')
+    expect(short('today-next')).toEqual(CLUBS)
+  })
+
+  it('moves on to Saturday’s session offline', async () => {
+    await open()
+    vi.setSystemTime(new Date(2027, 0, 2, 0, 1))
+    usePlannerStore().refreshNow()
+    await flushPromises()
+    expect(short('today-planned')).toEqual([...CLUBS, ...TODAY.slice(2)])
+    // Sunday is a rest day.
+    expect(short('today-next')).toEqual(MISSED)
+  })
+})
+
+describe('the Today screen (K432)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
@@ -115,7 +308,7 @@ describe('the Today screen (K432, K433)', () => {
       [WEEK]: { 0: before, 1: before, 2: before, 3: before },
     }
     await mountApp({ pu: ['fri'] }, state)
-    expect(rows('today-any-day')).toContain('Strength: Squats, 15 reps a set')
+    expect(rows('today-planned')).toContain('Strength: Squats, 15 reps a set')
   })
 
   it('says the plan as it stands today, in a week that changed on a day (K502)', async () => {
@@ -125,7 +318,7 @@ describe('the Today screen (K432, K433)', () => {
     const two = { pu: { sets: 2 } }
     state.sections.exercise.days = { [WEEK]: { 0: two, 1: two, 2: two, 3: two, 4: two } }
     await mountApp({ pu: ['fri'] }, state)
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
+    expect(rows('today-planned')).toContain('Strength: Push-ups, 2 sets of 12')
   })
 
   it('leaves out a tracker that ended before this week, as the planner does (K510)', async () => {
@@ -134,10 +327,10 @@ describe('the Today screen (K432, K433)', () => {
     state.settings = { ...state.settings!, weekView: 'last7' }
     await mountApp({}, state)
     expect(screens()).not.toContain('cardio')
-    expect(rows('today-any-day').filter((r) => r.startsWith('Cardio'))).toEqual([])
+    expect(rows('today-planned').filter((r) => r.startsWith('Cardio'))).toEqual([])
   })
 
-  it('comes first, with today’s plan and what can be done any day, by tracker', async () => {
+  it('comes first, with what is for today over what was missed, by tracker', async () => {
     await mountApp()
     expect(screens()).toEqual([TODAY_SCREEN, 'exercise', 'cardio', 'diet'])
     expect(byId('band-name').text()).toBe('Today')
@@ -145,12 +338,13 @@ describe('the Today screen (K432, K433)', () => {
     const heading = byId('today-planned').get('h3')
     expect(heading.text()).toBe('Planned for today')
     expect(heading.classes()).toContain('sr-only')
-    expect(byId('today-any-day').get('h3').classes()).not.toContain('sr-only')
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
-    expect(rows('today-any-day')).toEqual([
+    expect(byId('today-next').get('h3').classes()).not.toContain('sr-only')
+    expect(rows('today-planned')).toEqual([
+      'Strength: Push-ups, 2 sets of 12',
       'Strength: Squats, 15 reps a set',
-      'Cardio: Cycling, 30 minutes, Planned for Mon',
     ])
+    expect(byId('today-next').get('h3').text()).toBe('Missed in the last 7 days')
+    expect(rows('today-next')).toEqual(['Cardio: Cycling, 30 minutes, Planned for Mon'])
   })
 
   it('shows a mark made here in the tracker, and one made there here', async () => {
@@ -161,7 +355,7 @@ describe('the Today screen (K432, K433)', () => {
     await mark(byId('exercise-grid'), 'Push-ups').trigger('click')
     expect(mark(today, 'Push-ups').attributes('aria-label')).toContain('2 of 2')
     // The row stays, and says the same: no count of the week (K502).
-    expect(rows('today-planned')).toEqual(['Strength: Push-ups, 2 sets of 12'])
+    expect(rows('today-planned')[0]).toBe('Strength: Push-ups, 2 sets of 12')
     await mark(today, 'Push-ups').trigger('keydown', { key: 'Delete' })
     expect(useTrackersStore().markOf('exercise', 'pu', FRI)).toBeNull()
   })
@@ -179,22 +373,31 @@ describe('the Today screen (K432, K433)', () => {
     await mountApp()
     usePlannerStore().setRecommendedColour('none')
     await flushPromises()
-    expect(rows('today-planned')).toHaveLength(1)
+    expect(rows('today-planned')).toHaveLength(2)
     expect(mark(byId('today-screen'), 'Push-ups').attributes('aria-label')).not.toContain(
       'recommended',
     )
   })
 
-  it('says nothing is planned, and leaves out an empty Any day', async () => {
-    await mountApp({ pu: ['sat', 'sun'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
+  it('says nothing is planned, with nothing missed and nothing tomorrow', async () => {
+    await mountApp({ pu: ['sun'], sq: ['sun'], cy: ['sun'] }, marked('pu', 'sq', 'cy'))
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
-    expect(has('today-any-day')).toBe(false)
+    expect(has('today-next')).toBe(false)
   })
 
-  it('lists under Any day what its days still to come can’t finish (K478)', async () => {
-    // Push-ups needs two days, and Saturday is one.
-    await mountApp({ pu: ['sat'], sq: ['sat', 'sun'], cy: ['sat', 'sun'] })
-    expect(rows('today-any-day')).toEqual(['Strength: Push-ups, 2 sets of 12'])
+  it('has tomorrow’s only while nothing was missed', async () => {
+    const days: Record<string, Weekday[]> = { pu: ['sat'], sq: ['sat'], cy: ['mon'] }
+    await mountApp(days, marked('pu', 'sq'))
+    expect(byId('today-next').get('h3').text()).toBe('Missed in the last 7 days')
+    expect(rows('today-next')).toEqual(['Cardio: Cycling, 30 minutes, Planned for Mon'])
+    // Done on Thursday, so it isn't missed any more.
+    useTrackersStore().toggle('cardio', 'cy', 3)
+    await flushPromises()
+    expect(byId('today-next').get('h3').text()).toBe('Tomorrow')
+    expect(rows('today-next')).toEqual([
+      'Strength: Push-ups, 2 sets of 12',
+      'Strength: Squats, 15 reps a set',
+    ])
   })
 
   it('leaves out a tracker on its rest day', async () => {
@@ -202,7 +405,7 @@ describe('the Today screen (K432, K433)', () => {
     useTrackersStore().toggleRest('exercise', FRI)
     await flushPromises()
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
-    expect(rows('today-any-day')).toEqual(['Cardio: Cycling, 30 minutes, Planned for Mon'])
+    expect(rows('today-next')).toEqual(['Cardio: Cycling, 30 minutes, Planned for Mon'])
   })
 
   it('goes with another week and Edit plan, and comes back with today', async () => {
@@ -247,7 +450,6 @@ describe('the Today screen (K432, K433)', () => {
     const holder = () =>
       document.querySelector('[data-slot="banner"]')?.closest<HTMLElement>('[data-planner-screen]')
         ?.dataset.tracker
-    const { useSyncStore } = await import('@/stores/sync')
     useSyncStore().status = 'offline'
     await flushPromises()
     expect(holder()).toBe(TODAY_SCREEN)
@@ -317,7 +519,8 @@ describe('the Today screen (K432, K433)', () => {
     const state = ungrouped()
     const plan = state.sections.exercise.plans[WEEK]!
     for (const id of ['ab', 'cd', 'ef']) plan.push({ id, name: id, reps: 8, target: 3 })
-    await mountApp({ pu: ['fri'], ab: ['fri'], cd: ['fri'], ef: ['fri'], sq: ['fri'] }, state)
+    const days: Record<string, Weekday[]> = { pu: ['fri'], sq: ['fri'], cy: ['mon'] }
+    await mountApp({ ...days, ab: ['fri'], cd: ['fri'], ef: ['fri'] }, state)
     const tile = () => byId('today-planned').get('[data-testid="today-tile"]')
     const places = () =>
       tile()
@@ -331,8 +534,8 @@ describe('the Today screen (K432, K433)', () => {
     expect(tile().attributes('data-two')).toBe('')
     expect(places()).toEqual(['1', '2', '3', '1', '2'])
     expect(tile().findAll('ul')).toHaveLength(1)
-    // Any day's tiles keep one.
-    for (const other of byId('today-any-day').findAll('[data-testid="today-tile"]'))
+    // The other list's tiles keep one.
+    for (const other of byId('today-next').findAll('[data-testid="today-tile"]'))
       expect(other.attributes('data-two')).toBeUndefined()
     // Three are short as they are.
     for (const id of ['ab', 'cd'])
@@ -356,7 +559,7 @@ describe('the Today screen (K432, K433)', () => {
   })
 
   it('follows the app’s own today at midnight', async () => {
-    await mountApp({ pu: ['sat'] })
+    await mountApp({ pu: ['sat'], sq: ['sun'], cy: ['sun'] })
     expect(byId('today-planned').text()).toContain('Nothing planned for today.')
     vi.setSystemTime(new Date(2026, 9, 24, 0, 1))
     usePlannerStore().refreshNow()

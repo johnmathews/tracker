@@ -3,13 +3,14 @@ import { computed, useTemplateRef } from 'vue'
 import { ChevronDown } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
-import { useDetailsStore } from '@/stores/details'
 import { useProgrammesStore } from '@/stores/programmes'
+import { useSyncStore } from '@/stores/sync'
+import { useActivityDays } from '@/composables/activityDays'
 import { sprintToScreen } from '@/composables/screenSprint'
 import { useHugTiles } from '@/composables/hugTiles'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { SHORT } from '@/lib/folded'
-import { offDays } from '@/lib/programmes'
+import { listsOn } from '@/lib/programmeOrder'
 import { SCREEN, TODAY_NAME, TODAY_SCREEN, screenHeadingId } from '@/lib/screens'
 import { itemOn } from '@/lib/programmeEdit'
 import { todayStanding, type TodayStanding } from '@/lib/today'
@@ -28,12 +29,15 @@ defineProps<{
 
 const planner = usePlannerStore()
 const trackers = useTrackersStore()
-const details = useDetailsStore()
 const programmes = useProgrammesStore()
+const sync = useSyncStore()
+const { activity } = useActivityDays()
 
 type Row = { item: Tracked; plan: string[]; standing: TodayStanding }
 
-/** Every activity in today's week that is in a list (K433), by tracker, in the planner's order. */
+/** The order's part of the lists, as today began; null without an order. */
+const ordered = computed(() => (sync.order ? listsOn(sync.order, planner.today.key) : null))
+/** Every activity in today's week that is in a list, by tracker, in the planner's order. */
 const listed = computed(() => {
   const { week, index: today, key } = planner.today
   return trackers.shown
@@ -43,16 +47,7 @@ const listed = computed(() => {
       const run = programmes.byTracker[id]
       const onDay = new Map(trackers.dayItemsOf(id, today, week).map((it) => [it.id, it]))
       const rows = trackers.itemsOf(id, week).flatMap((item): Row[] => {
-        const standing = todayStanding({
-          kind,
-          item,
-          days: trackers.daysOf(id, week),
-          week: trackers.weekOf(id, week),
-          rest: trackers.restDays(id, week),
-          recommended: details.recommendedDaysOf(id, item.id, week),
-          off: run ? offDays(run.grid, item.id, key) : [],
-          today,
-        })
+        const standing = todayStanding(activity(id, item.id), key, ordered.value)
         if (!standing) return []
         // A programme's plan row is its week's last; its grid has today's (K502).
         const now = run ? itemOn(run.grid, item, key) : (onDay.get(item.id) ?? item)
@@ -68,7 +63,17 @@ function groupsOf(list: TodayStanding['list']) {
     .filter((g) => g.rows.length > 0)
 }
 const planned = computed(() => groupsOf('planned'))
-const anyDay = computed(() => groupsOf('any'))
+/**
+ * The second list: what was missed in the last 7 days, or with nothing missed, what tomorrow has,
+ * to do early. Not on a rest day or the day before one.
+ */
+const second = computed(() => {
+  const missed = groupsOf('missed')
+  if (missed.length) return { heading: 'Missed in the last 7 days', groups: missed }
+  if (ordered.value?.restToday || ordered.value?.restTomorrow) return null
+  const tomorrow = groupsOf('tomorrow')
+  return tomorrow.length ? { heading: 'Tomorrow', groups: tomorrow } : null
+})
 
 /** A short screen has no band, so its title is on a line of its own, after Menu (K284, K374). */
 const short = useMediaQuery(SHORT)
@@ -85,12 +90,12 @@ const TILES =
 
 <!--
   The planner's first screen (brand/design-system/project/components/TodayScreen, K432, mockup
-  261229-today-and-colours, 1A): what is planned for today across the trackers, and what can be done
-  any day this week, one list over the other (K438). Each tracker has a tile of its own (TodayGroup,
+  261229-today-and-colours, 1A): what is for today across the trackers, over (K438) what was missed in
+  the last 7 days, or else tomorrow's (K517). Each tracker has a tile of its own (TodayGroup,
   K439, mockup 261229-today-tiles, A), and they fit together as a brick wall, as short as they can be
   (K501, mockup 261229-today-brick-wall, B). Each list is centred by itself, whatever the setting (K503).
-  What is planned needs no heading in sight, only a screen reader's; Any day's is over its first tile's
-  left edge (K508, mockup 261230-today-shorter, C). The tiles stay in the trackers' order for
+  What is planned needs no heading in sight, only a screen reader's; the second list's is over its first
+  tile's left edge (K508, mockup 261230-today-shorter, C). The tiles stay in the trackers' order for
   Tab and a screen reader, wherever they stand. Settings › Labs has the most of the page they take (K440); on a small screen that
   is never less than 520u, so a tile keeps room for its rows. Folded, they are one column. It is a planner screen like the trackers'
   (`data-planner-screen`), under an id of its own, so the edge push, the wrap, the snaps, the arrows
@@ -155,16 +160,18 @@ const TILES =
         </p>
       </section>
       <section
-        v-if="anyDay.length"
+        v-if="second"
         :class="LIST"
-        aria-labelledby="today-any-day"
-        data-testid="today-any-day"
+        aria-labelledby="today-next"
+        data-testid="today-next"
         data-hug-list
       >
-        <h3 id="today-any-day" :class="HEAD"><span>Any day this week</span></h3>
+        <h3 id="today-next" :class="HEAD">
+          <span>{{ second.heading }}</span>
+        </h3>
         <div :class="TILES" data-wall>
           <TodayGroup
-            v-for="g in anyDay"
+            v-for="g in second.groups"
             :key="g.tracker.id"
             :tracker="g.tracker"
             :rows="g.rows"

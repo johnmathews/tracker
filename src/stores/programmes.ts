@@ -40,6 +40,14 @@ export type StartBody = { name?: string; start?: string; params?: Record<string,
 const NOT_JSON =
   'This isn’t JSON the app can read. Check its brackets, commas and quotes, then check it again.'
 
+/** An order changed on another device while this one was being arranged. */
+const ORDER_MOVED = 'The order changed on another device. This is the newest one.'
+/** An order arranged on a page from before midnight: its first place was yesterday's. */
+const ORDER_NEW_DAY = 'A new day has started, so the order has moved on. Make your change again.'
+
+/** A mark sent just before had moved the places on from the ones on the page. */
+const ORDER_MOVED_ON = 'The order has moved on. Make your change again.'
+
 /** Why the Programmes page couldn't load. */
 function loadText(error: ApiError): string {
   return error.kind === 'offline'
@@ -361,6 +369,36 @@ export const useProgrammesStore = defineStore('programmes', () => {
     return { ok: true, data: res.data.run }
   }
 
+  /**
+   * Save the order of the programmes (docs/specs/2027-01-01-programme-order.md §4): seven places
+   * from today's, `null` for a rest day. Another device's newer order is taken here instead, and
+   * `moved` says so.
+   */
+  async function saveOrder(
+    places: (string | null)[],
+  ): Promise<{ ok: true } | { ok: false; moved: boolean; message: string }> {
+    const standing = () => sync.order?.rows.map((r) => r.tracker).join()
+    const before = standing()
+    await sync.settleOrder()
+    if (standing() !== before) return { ok: false, moved: true, message: ORDER_MOVED_ON }
+    const res = await call<{ order: unknown }>('PUT', '/order', {
+      places,
+      rev: sync.order?.rev ?? null,
+    })
+    if (res.ok) {
+      sync.takeOrder(res.data.order)
+      void sync.refresh()
+      return { ok: true }
+    }
+    if (res.error.kind === 'conflict') {
+      const day = sync.order?.today
+      sync.takeOrder(res.error.body.order)
+      const message = day && sync.order?.today !== day ? ORDER_NEW_DAY : ORDER_MOVED
+      return { ok: false, moved: true, message }
+    }
+    return { ok: false, moved: false, message: failureText(res.error) }
+  }
+
   /** End programme from today (spec §4): its weeks, marks and log stay. */
   async function endRun(tracker: string): Promise<Outcome<Run>> {
     const res = await call<{ run: Run }>('POST', `/runs/${tracker}/end`, {})
@@ -555,6 +593,7 @@ export const useProgrammesStore = defineStore('programmes', () => {
     ensureRun,
     previewChange,
     confirmChange,
+    saveOrder,
     endRun,
     previewRestart,
     restart,

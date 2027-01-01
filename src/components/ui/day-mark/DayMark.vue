@@ -33,8 +33,8 @@ const props = withDefaults(
      */
     locked?: boolean
     /**
-     * A recommended day still to do (K415): an empty box takes the Labs colour on its border, and
-     * the name adds "recommended". The week works out which days are (`recommendedLeft`).
+     * A planned day (K415, K518): the box takes the Labs colour on its border, marked or not, and the
+     * name adds "recommended". The week works out which days are (`plannedDay`).
      */
     recommended?: boolean
     /** How the mark is drawn: the device's mark set (K20). The squiggles by default. */

@@ -156,8 +156,8 @@ export function isTodayBorder(v: unknown): v is TodayBorder {
 export const DEFAULT_TODAY_BORDER: TodayBorder = 'none'
 
 /**
- * Recommended days' colour (Settings › Labs, K416): None, or the border of a box still to do on one
- * of its activity's recommended days, Violet first. Saved with the account; the API's
+ * Recommended days' colour (Settings › Labs, K416): None, or the border of a box on one
+ * of its activity's planned days, Violet first. Saved with the account; the API's
  * RECOMMENDED_COLOURS.
  */
 export const RECOMMENDED_COLOURS = [

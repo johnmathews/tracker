@@ -48,7 +48,7 @@ export interface ItemProgrammeOptions {
 /** The change just saved, in words, with the number Undo takes back. */
 type Saved = { seq: number; lead: string; rest: string }
 
-const STALE = 'The plan changed on another device. Check the number, then save it again.'
+const STALE = 'The programme changed on another device. Check the number, then save it again.'
 /** A day's minutes, the most a cardio session can be. */
 const MOST_MINUTES = 1440
 
@@ -91,7 +91,7 @@ export function useItemProgramme({ tracker, activity, inWeek, samePerson }: Item
     const r = run.value
     if (!r?.ended || r.status === 'ended') return null
     const cancel = r.canReopen ? ' To change it, cancel the end on the programme’s page.' : ''
-    return `The programme ends on ${dayText(dayBefore(r.ended.from))}, so its plan can’t change.${cancel}`
+    return `The programme ends on ${dayText(dayBefore(r.ended.from))}, so it can’t change.${cancel}`
   })
   /** Whether the activity can still change: neither it nor its programme has ended, or will. */
   const live = computed(() => {

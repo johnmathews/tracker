@@ -143,6 +143,8 @@ export type ExportData = {
    */
   programmes?: unknown[]
   runs?: unknown[]
+  /** The order of the programmes, passed through likewise. */
+  order?: Record<string, unknown>
 }
 
 export type ExportFile = {
@@ -316,6 +318,7 @@ export function parseExport(text: string, week = dateKey(mondayOf(new Date()))):
   // The library and the runs likewise, kept as they are: the server's import checks them.
   if (Array.isArray(parsed.programmes)) data.programmes = parsed.programmes
   if (Array.isArray(parsed.runs)) data.runs = parsed.runs
+  if (isRecord(parsed.order)) data.order = parsed.order
   return { ok: true, data }
 }
 

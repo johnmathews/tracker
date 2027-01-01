@@ -109,9 +109,14 @@ refuses `recovery_days`. `add_item` and `update_item` take `measure`: `reps`, `t
 per-side, and refuses any of them given in the same call; `time` needs `seconds`.
 
 `add_item` and `update_item` take `recommended_days`, the days an item is best done on (K418): a list
-from `mon` to `sun`, or an empty list on `update_item` for none. The app colours those days' boxes until
-they are done. They are kept and dated as a note is, change no goal, and `week_summary`,
+from `mon` to `sun`, or an empty list on `update_item` for none. The app colours those days' boxes.
+They are kept and dated as a note is, change no goal, and `week_summary`,
 `weeks`, `item_history` and `goals` return them when an item has some.
+
+Those four also give `planned_days` on an activity that the order of the programmes plans (§1.1): the
+days of that week the order plans it, past and to come, from `mon` to `sun`, and `[]` for a week with
+none. `item_history` and `goals` give the current week's. An activity outside the order has only its
+`recommended_days`, and so has every week before the order began.
 
 `add_item` and `update_item` take `group` too, for a strength or mobility item (K277, K280): up
 to 40 characters. Items with the same group, case aside, fold together under its name in the
@@ -200,14 +205,16 @@ of it, and a longer note ends in "…" there. `item_history` gives the current w
 
 A programme is a plan of several weeks, written as one JSON document in the
 `tracker-programme/1` format ([programmes.md](programmes.md)). An agent can write one, save it to
-your library, start it, change it, end it, restart it and re-open it. It can also browse the
+your library, start it, change it, end it, restart it and re-open it. It can arrange the order the
+running programmes take turns in
+([the order's spec](specs/2027-01-01-programme-order.md)). It can also browse the
 shared library and copy a programme from it into your library. A started programme is a tracker of its own, a
 **programme tracker**, whose weekly plans the server writes from the programme.
 
 | Tool                     | Scope | Does                                                                                      |
 | ------------------------ | ----- | ----------------------------------------------------------------------------------------- |
 | `programme_format`       | read  | The format's JSON Schema, a worked example, each type of change, and how to use them.     |
-| `list_programmes`        | read  | Your library, and every run with its status and week.                                     |
+| `list_programmes`        | read  | Your library, every run with its status and week, and the order of the programmes.        |
 | `get_programme`          | read  | One library programme with its document, or a run: its clock, log, coming weeks and work. |
 | `list_shared_programmes` | read  | The shared library's programmes, or one shared programme with its document.               |
 | `save_programme`         | write | Checks a document and adds it to the library, or replaces one. Lists every problem.       |
@@ -217,6 +224,7 @@ shared library and copy a programme from it into your library. A started program
 | `end_programme`          | write | Previews ending a run from a day, then ends it when confirmed with the preview's `rev`.   |
 | `restart_programme`      | write | Previews a new run of a run's programme from week 1, then starts it when confirmed.       |
 | `reopen_programme`       | write | Previews carrying on a run End programme stopped, then re-opens it when confirmed.        |
+| `set_programme_order`    | write | Previews the seven places the programmes take turns in, then saves them when confirmed.   |
 
 **What each returns:**
 
@@ -225,12 +233,19 @@ shared library and copy a programme from it into your library. A started program
   `{type, keys, does}`. `notes` and edit-week's `does` say how a rest behaves: a target of 0,
   in an exception week or by edit-week, stops the progression for that week, and the week after
   picks up at the setting before it (K192).
-- `list_programmes()` returns `{programmes, runs, this_week, today}`. Each programme is
+- `list_programmes()` returns `{programmes, runs, order, this_week, today}`. Each programme is
   `{id, name, description, kind, weeks, activities, rev, createdAt, updatedAt}`, without its
   document. Each run is `{tracker, trackerName, programmeId, name, status, week, weeks, start, end,
   pausedSince, pausedUntil, pauseReason, rev}`, ended runs included. A run the server can't read
   is left out, and the others still list. `status` is `upcoming`, `running`, `paused` or
-  `ended`.
+  `ended`. `order` is the seven places the programmes take turns in, today's first, or null when
+  there is none or it can't be read. Each is `{place, tracker, activities, rest, day, date, done}`:
+  - `place` is the programme's tracker by name, or `rest`, and `tracker` its id, null for a rest day.
+  - `activities` are its session's, by name.
+  - `rest` is true for a rest day, and for a programme with nothing to do then, such as a paused one.
+  - `day` (`mon` to `sun`) and `date` are when it comes next, if each session is done on its day.
+  - `done` is the day its session was done on another programme's day, or null. That place is passed
+    over once, so its `day` and `date` are null.
 - `get_programme(programme=…)` returns `{programme, run: null}`, the programme with its `doc`.
   `get_programme(tracker=…)` returns `{programme: null, run}`, the run as
   [api.md](api.md) §3.4 describes it, with the grid's weeks from this one on. Its `work` has
@@ -308,6 +323,19 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   2026-11-18." and the run's `ended` null again. The preview's `rev` covers the run's log,
   `from_date` and `reason`. If the run changed since, or the confirm sends another day or reason,
   the result is a fresh preview with `stale: true`, and nothing changed.
+- `set_programme_order(places, confirm?, rev?)` arranges the order, as the Order tab does in the
+  app. `places` is all seven, each a programme's tracker by name (in any case) or id, or `"rest"`,
+  such as `["Kettlebells", "Heavy Clubs", "rest", "Kettlebells", "Heavy Clubs", "rest", "rest"]`.
+  The first place is today's, and earlier days keep what was planned. An account's first order
+  counts from this week's Monday instead, so its first place is Monday's. A programme that has ended
+  can keep a place it has, and can't be given one. A name that a running and an ended programme
+  share, as after a restart, is the running one's. Without `confirm` it returns a preview:
+  `{preview: true, stale: false, message, rev, order}`, and nothing changes. `order` is the places
+  as `list_programmes` would give them, from today's. Show the person the preview, then send the
+  same call with `confirm: true` and the preview's `rev`. That returns `{preview: false, stale:
+  false, message, order}`, with `message` "Saved the order.". The preview's `rev` covers the places,
+  the order they replace and the day. If the order changed since, or the confirm sends other places,
+  the result is a fresh preview with `stale: true`, and nothing changed.
 
 **Refusals** come back as tool errors whose first word names the argument:
 
@@ -335,6 +363,11 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
 | `tracker: Beginner 5×5 ran to its end, or was ended before it started, so there is nothing to re-open. restart_programme starts it again from week 1`                                      | `reopen_programme` named a run End programme didn't stop part way.                                                                                                                                                        |
 | `tracker: Beginner 5×5 was restarted from week 1 as a new tracker, which replaces this run, so there is nothing to re-open`                                                                | `reopen_programme` named a run a restart ended (K167).                                                                                                                                                                    |
 | `tracker: the re-open has 1 problem, so nothing was re-opened. …` then `- from_date: the programme re-opens today or later.`                                                               | A day before today or before the end's own day, a long reason, or a confirm without a `rev`.                                                                                                                              |
+| `places: the order has 1 problem, so nothing was saved. …` then `- rev: give the rev of the preview.`                                                                                      | `set_programme_order` was sent places the account can't have, or `confirm: true` without the preview's `rev`. Nothing changed.                                                                                            |
+| `places: the order has 1 problem, so nothing was saved. …` then `- places[0]: no programme has the id or name 'Kettlebels'; send Kettlebells or Heavy Clubs, or "rest" for a rest day.`    | A place names no programme of the account's. The line says what can have a place.                                                                                                                                         |
+| The same, then `- places[0]: Strength is a tracker without a programme, so it can't have a place; …` or `- places[0]: Kettlebells has ended, so it can't have a place; …`                  | Only a programme that is running, paused or yet to start can be given a place.                                                                                                                                            |
+| The same, then `- places[0]: 2 programmes are named Kettlebells; send the id of one: x…, x….`                                                                                              | Two programmes share the name. Send the id.                                                                                                                                                                               |
+| The same, then `- places: the order has seven places, and this has 5; …`                                                                                                                   | Send all seven places, with `"rest"` for each rest day.                                                                                                                                                                   |
 | `quota: the account is full, so nothing was saved` (or copied, started, changed, restarted or re-opened)                                                                                   | The account's 5 MiB are used.                                                                                                                                                                                             |
 | `tracker: Beginner 5×5's programme can't be read right now, so nothing was changed. The fault is the server's and is logged; the other trackers still answer. Try again later.`            | `get_programme` (without "so nothing was changed"), `change_programme` or `end_programme` met a stored run that fails to load or replay, and so did `restart_programme` or `reopen_programme`. The server logs the cause. |
 
@@ -363,6 +396,9 @@ kind, weeks, activities, updatedAt}`, the newest publish first. With `programme`
   the old run can't be re-opened afterwards.
 - `reopen_programme` carries on a run End programme stopped part way, after a preview. Days before
   the end stay as they are, and the days from the end read as a programme pause.
+
+**Ask** in the app reads the order and each activity's `planned_days` too. It only reads, so it can't
+arrange the order.
 
 ## 2. Two ways to connect
 
@@ -587,12 +623,13 @@ With a write token or a Read and change connection, ask for a change:
 - "Write me an eight-week beginner strength programme and save it to my library."
 - "Start Beginner 5×5 next Monday with the squat at 50 kg."
 - "Pause the deadlift for two weeks: my back is sore." (The agent shows the preview first.)
+- "Take turns: Kettlebells, Heavy Clubs, rest, the same again, rest." (A preview first, too.)
 
 The item, mark, rest-day and daily-target tools return what they changed as it was (`before`) and as it
 is now (`after`): a week's items with their notes in the current week, a day's mark, whether a day was a
 rest day, or each daily target. To undo such a change, ask the agent to restore the `before` values, or
-edit the plan in the app. The programme tools return no `before`: `change_programme` and
-`end_programme` show a preview first, and an agent reads a programme with `get_programme` before
+edit the plan in the app. The programme tools return no `before`: `change_programme`,
+`end_programme` and `set_programme_order` show a preview first, and an agent reads a programme with `get_programme` before
 `save_programme` replaces it. An `update_item` change is undone
 from the same day, its result's `from` (§1).
 

@@ -32,6 +32,16 @@ const failed = ref<readonly Weekday[]>(['mon'])
         />
       </LabelColumn>
     </StateExample>
+    <StateExample state="A programme’s activity, in the order">
+      <div class="w-full max-w-[28rem]">
+        <DaysField
+          id="sg-days-field-order"
+          :model-value="['mon']"
+          label="Recommended"
+          hint="In the order: first session. This day, and any 1 other."
+        />
+      </div>
+    </StateExample>
     <StateExample state="None chosen">
       <DaysField id="sg-days-field-none" v-model="none" label="Recommended" />
     </StateExample>

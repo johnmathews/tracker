@@ -280,7 +280,7 @@ function onOpenAutoFocus(event: Event): void {
               </ol>
             </section>
             <InlineMessage v-if="stale" tone="info" data-testid="run-stale"
-              >The plan changed since this preview. Check it, then confirm.</InlineMessage
+              >The programme changed since this preview. Check it, then confirm.</InlineMessage
             >
           </template>
 

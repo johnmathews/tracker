@@ -19,7 +19,7 @@ A change to a running programme in two steps on the Dialog: the change first, th
   - **What changes** (`label`, weight 600), over a rule: one line per changed week, the week in weight 600 with its dates under it in `caption` `ink-secondary` (", deload" after them for a deload week), and at the right "40 → 45 kg": the old value in `ink-secondary` at 400, the new one in `ink` at 600. Only the weeks that change are listed.
   - **A hand-edit that blocks the change** (spec §7.2, S5): Lucide `pencil` (18px, `ink-secondary`) and "Week 6 keeps the 35 kg set on 12 Dec.", with a small secondary Button, **Drop it too**. Pressed, week 6 joins the list and the line reads "The 35 kg set by hand on 12 Dec will be removed too.", with **Keep it**. Each press asks the server for a fresh preview.
   - **An activity that ends short** because of the change gets the overview's InlineMessage (info) line under the list: "Deadlift ends at its week 6 of 8, because of its pause."
-  - **Show it in the plan** (K148), a TextLink in `body` under the list. It puts the sheet away and shows the overview with the change in its cells and a bar at its foot, with Back to the change and Confirm change (ProgrammeGrid, Previewing a change). Back to the change brings the sheet back at step 2, as it was.
+  - **Show it in the programme** (K148), a TextLink in `body` under the list. It puts the sheet away and shows the overview with the change in its cells and a bar at its foot, with Back to the change and Confirm change (ProgrammeGrid, Previewing a change). Back to the change brings the sheet back at step 2, as it was.
   - **Actions:** **Back** (secondary, Lucide `chevron-left`), which returns to step 1 with everything as entered, and **Confirm change** (primary), which applies the change with the preview's `rev`.
 - **Closing** (Close, Escape, the scrim, Cancel) at either step changes nothing.
 - The sheet doesn't print.
@@ -43,7 +43,7 @@ The overview's controls on an ended run, and on one with an end set for a later 
 | Step 2                                                  | The sentence, What it does, Back and the confirm |
 | Cancel the end                                          | No step line; while its preview comes, the confirm is busy and disabled                                        |
 | A field the server refuses                              | Its TextField's error line on step 1; any other problem in an InlineMessage (error) over the actions           |
-| The run changed since the preview (409)                 | The fresh preview, with "The plan changed since this preview. Check it, then confirm." Nothing is applied      |
+| The run changed since the preview (409)                 | The fresh preview, with "The programme changed since this preview. Check it, then confirm." Nothing is applied      |
 | The run can't be re-opened any more (409 `cant-reopen`) | "This programme changed since its page opened, so it can’t be re-opened now." The overview reads the run again |
 | Offline                                                 | The sheet doesn't open: the overview's controls are disabled                                                   |
 
@@ -54,13 +54,13 @@ Accessibility as the ChangeSheet's: described by the step line, or, for Cancel t
 | State | Look |
 | --- | --- |
 | Step 1 | The fields, Cancel and Preview change |
-| Step 2 | The sentence, What changes, the hand-edit line if one blocks, Show it in the plan, Back and Confirm change |
+| Step 2 | The sentence, What changes, the hand-edit line if one blocks, Show it in the programme, Back and Confirm change |
 | Hand-edit kept | "Week 6 keeps the 35 kg set on 12 Dec." and Drop it too; week 6 not in the list |
 | Hand-edit dropped | Week 6 in the list ("35 → 47.5 kg"); "The 35 kg set by hand on 12 Dec will be removed too." and Keep it |
 | That week only | One week in the list; no hand-edit line |
 | Previewing or confirming | The pressed button keeps its label and gets `aria-busy="true"` (Dialog, Busy) |
 | A field the server refuses | The field's TextField error line, on step 1, and the sheet stays open with what was entered |
-| The plan changed since the preview (409, a stale `rev`) | Step 2 shows the fresh preview the server sent back, with an InlineMessage (info) above the actions: "The plan changed since this preview. Check it, then confirm." Nothing is applied |
+| The programme changed since the preview (409, a stale `rev`) | Step 2 shows the fresh preview the server sent back, with an InlineMessage (info) above the actions: "The programme changed since this preview. Check it, then confirm." Nothing is applied |
 | Offline | The sheet doesn't open: the controls that open it are disabled (ProgrammeGrid, Offline) |
 
 ## Accessibility
@@ -85,7 +85,7 @@ Accessibility as the ChangeSheet's: described by the step line, or, for Cancel t
 | The sentence | `change-summary` |
 | The list, a week | `change-preview`, `change-preview-week` (with `data-week`) |
 | The hand-edit | `change-hand-edit`, `change-drop-hand-edit`, `change-keep-hand-edit` |
-| Show it in the plan | `change-show-in-plan` |
+| Show it in the programme | `change-show-in-plan` |
 
 The run sheet is `RunActionSheet.vue` in the same folder (K168):
 

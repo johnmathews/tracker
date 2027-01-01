@@ -59,6 +59,7 @@
     "ChangeSheet",
     "ProgrammeChart",
     "ProgrammesPage",
+    "OrderList",
     "WorkChart",
     "ProgrammeBuilder",
     "ActivityCard",

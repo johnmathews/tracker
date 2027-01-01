@@ -8,6 +8,9 @@
 **Status:** approved by John on 2026-12-28, on the mockup
 [`261228-recommended-days`](../../brand/design-system/mockups/261228-recommended-days/README.md).
 
+**Amended by** [the order of the programmes](2027-01-01-programme-order.md) (K517, K518): which days keep the colour, and what
+Today lists.
+
 ## 1. The problem
 
 A programme's notes say "Wed and Sat." on each activity. A reader has to match the words to the

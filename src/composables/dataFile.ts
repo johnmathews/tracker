@@ -7,6 +7,7 @@ import { request } from '@/lib/api'
 import { useImportSummary } from '@/composables/importSummary'
 import { APP_NAME } from '@/lib/app'
 import { pickedText } from '@/lib/pickedFile'
+import { isRecord } from '@/lib/storage'
 import { downloadExport, parseExport, type ExportData, type ParseError } from '@/lib/transfer'
 
 const IMPORT_ERRORS: Record<ParseError | 'read', string> = {
@@ -32,6 +33,9 @@ const IMPORT_FAILED: Record<
 const EXPORT_WITHOUT_HISTORY =
   'Exported without your Ask conversations and programmes, because the server couldn’t be reached.'
 
+const IMPORTED_WITHOUT_ORDER =
+  'Imported, without the file’s order of programmes. It comes in only when you have no order and every programme in it is new.'
+
 /** Settings › Your data: saving everything to a file, and adding a file to the account. */
 export function useDataFile() {
   const ask = useAskStore()
@@ -46,8 +50,8 @@ export function useDataFile() {
 
   /**
    * The plans, marks, item details and settings as this device has them, unsynced changes included, plus Ask's
-   * conversations, the programme library and the runs, which only the server keeps: its own export
-   * carries them (docs/api.md §3), so one read fetches them all. Without a server the file still
+   * conversations, the programme library, the runs and their order, which only the server keeps: its
+   * own export carries them (docs/api.md §3), so one read fetches them all. Without a server the file still
    * downloads, without them, and says so.
    */
   async function exportData(): Promise<void> {
@@ -61,7 +65,8 @@ export function useDataFile() {
       const list = res.ok ? res.data[key] : undefined
       return Array.isArray(list) && list.length ? [[key, list]] : []
     })
-    downloadExport({ ...file, ...(Object.fromEntries(lists) as object) })
+    const order = res.ok && isRecord(res.data.order) ? { order: res.data.order } : {}
+    downloadExport({ ...file, ...(Object.fromEntries(lists) as object), ...order })
     if (!res.ok) notice.value = { tone: 'info', text: EXPORT_WITHOUT_HISTORY }
   }
 
@@ -102,7 +107,11 @@ export function useDataFile() {
     importing.value = false
     if (outcome.ok) {
       pending.value = null
-      notice.value = { tone: 'success', text: 'Imported.' }
+      // The server leaves out an order whose programmes didn't all come in with it.
+      notice.value =
+        outcome.added.order === false
+          ? { tone: 'info', text: IMPORTED_WITHOUT_ORDER }
+          : { tone: 'success', text: 'Imported.' }
     } else {
       notice.value = { tone: 'error', text: IMPORT_FAILED[outcome.code] }
     }

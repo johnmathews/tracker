@@ -230,6 +230,8 @@ export function useCarry<Key extends string, Order>(o: CarryOptions<Key, Order>)
   function onPointerDown(ev: PointerEvent): void {
     const grip = (ev.target as Element | null)?.closest<HTMLElement>(GRIP)
     if (!grip || !o.root()?.contains(grip) || ev.button > 0 || carried.value || stop) return
+    // A press on the icon in a button that is off still gets here.
+    if (grip.matches(':disabled')) return
     // No text selection, no focus ring from a press, and no scroll from a finger on the grip.
     ev.preventDefault()
     const at = { x: ev.clientX, y: ev.clientY }

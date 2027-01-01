@@ -52,7 +52,7 @@ const props = defineProps<{
    * day's own, so a change from a day of the week and each week of a rolling window read right.
    */
   setsFor?: (item: Tracked) => readonly number[]
-  /** The recommended days an item is still to be done on (K415), Monday first; none when not given. */
+  /** The days an item is planned on (K415), Monday first; none when not given. */
   recommendedFor?: (item: Tracked) => readonly boolean[]
   /** Whether an item is a run on each day, whose counted days are days of recovery (K240). */
   recoveryFor?: (item: Tracked) => readonly boolean[]
@@ -350,7 +350,7 @@ function summaries(group: GroupBlock<Tracked>): (GroupDay | null | undefined)[] 
   })
 }
 
-/** The days a folded group has an item still to do on a recommended day (K415). */
+/** The days a folded group has an item planned (K415). */
 function groupRecommended(group: GroupBlock<Tracked>): boolean[] | undefined {
   if (!props.recommendedFor) return undefined
   const members = group.members.map((m) => props.recommendedFor!(m))

@@ -30,6 +30,7 @@ import { InlineMessage } from '@/components/ui/inline-message'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import AddProgramme from '@/components/programmes/AddProgramme.vue'
+import OrderTab from '@/components/programmes/OrderTab.vue'
 import StartProgramme from '@/components/programmes/StartProgramme.vue'
 import { META, NAME } from '@/components/programmes/styles'
 import { useProgrammeAdd } from '@/composables/programmeAdd'
@@ -39,6 +40,7 @@ import { useReferenceLibrary } from '@/composables/referenceLibrary'
 
 const TABS = [
   ['running', 'Started'],
+  ['order', 'Order'],
   ['library', 'Library'],
   ['reference', 'Reference'],
   ['add', 'Add'],
@@ -47,6 +49,8 @@ type Tab = (typeof TABS)[number][0]
 
 const OFFLINE =
   'Can’t reach the server, so programmes can’t be added or started now. Try again when you’re online.'
+const ORDER_OFFLINE =
+  'Can’t reach the server, so the order can’t be changed now. Try again when you’re online.'
 
 const store = useProgrammesStore()
 const session = useSessionStore()
@@ -189,8 +193,9 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
 <!--
   The Programmes page (brand/design-system/project/components/ProgrammesPage, K147, spec §9.1), at
   #/programmes, in the page's centred column (K176) under the tracker's own top line (AppPageHead,
-  K397), at the tracker's sizes (`data-page-sizes`, K402): four tabs. Started (K161: "Running" is also an activity's name) lists each live run as a
-  link to its overview. Library lists the account's programmes; Preview and start opens one in
+  K397), at the tracker's sizes (`data-page-sizes`, K402): five tabs. Started (K161: "Running" is also an activity's name) lists each live run as a
+  link to its overview. Order (OrderTab, the OrderList card) is the order the programmes and rest days
+  take turns in. Library lists the account's programmes; Preview and start opens one in
   place, framed in ink, with its name, start day and parameters and the server's plan as a live
   preview. Reference (K177) lists the shared library: each shared programme with Preview (K173) and
   Copy to library (asked first, K172), after which the copy lands first in Library (K174). An
@@ -216,7 +221,7 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
     }}</InlineMessage>
 
     <Tabs v-model="openTab">
-      <TabsList :aria-labelledby="headingId" class="gap-x-[calc(var(--u)*32)]">
+      <TabsList :aria-labelledby="headingId" class="gap-x-[calc(var(--u)*32)] folded:gap-x-4">
         <TabsTrigger
           v-for="[key, label] in TABS"
           :key="key"
@@ -231,7 +236,7 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
         tone="info"
         class="mt-4"
         data-testid="programmes-offline"
-        >{{ OFFLINE }}</InlineMessage
+        >{{ tab === 'order' ? ORDER_OFFLINE : OFFLINE }}</InlineMessage
       >
 
       <TabsContent value="running" class="pt-2">
@@ -267,6 +272,10 @@ async function unpublish(p: ProgrammeSummary): Promise<void> {
         <p v-else-if="store.library" :class="META" class="py-3.5" data-testid="programmes-running">
           No programme is running. Start one from the Library.
         </p>
+      </TabsContent>
+
+      <TabsContent value="order" class="pt-2">
+        <OrderTab />
       </TabsContent>
 
       <TabsContent value="library" class="pt-2">

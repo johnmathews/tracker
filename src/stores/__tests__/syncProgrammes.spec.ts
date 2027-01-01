@@ -224,7 +224,7 @@ describe('a mark the server refuses as too late (spec §8)', () => {
     await settle()
     expect(sync.pending).toBe(0)
     expect(sync.notice).toBe(
-      'Your change to Beginner 5×5’s plan wasn’t saved: a programme’s plan changes only through its own controls, so it was undone here.',
+      'Your change to Beginner 5×5 wasn’t saved: a programme changes only through its own controls, so it was undone here.',
     )
     expect(trackers.plansOf('t1')[WEEK]).toEqual([SQUAT, BENCH])
   })

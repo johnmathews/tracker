@@ -23,7 +23,7 @@ const CASES = [
   {
     id: 'sg-change-sheet-stale-open',
     state:
-      'The plan changed since the preview: the first Confirm change shows the fresh preview with a line saying so, and applies nothing. The second goes through.',
+      'The programme changed since the preview: the first Confirm change shows the fresh preview with a line saying so, and applies nothing. The second goes through.',
     staleOnce: true,
   },
 ] as const
@@ -142,7 +142,7 @@ const RUN_DONE: Record<RunAction, string> = {
       @done="answer = 'Confirm change: the change is applied, and the sheet closes.'"
       @show-in-plan="
         answer =
-          'Show it in the plan: the overview shows the change in its cells, as the ProgrammeGrid section’s Previewing a change.'
+          'Show it in the programme: the overview shows the change in its cells, as the ProgrammeGrid section’s Previewing a change.'
       "
     />
     <RunActionSheet

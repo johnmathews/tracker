@@ -184,7 +184,7 @@ useShortcuts(() => ({
 <!--
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
   opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
-  name (Add exercise, or a programme's Add activity, K511; Edit tracker, or a programme's Edit plan, K512, or Finish editing; Ask, Progress); "Manage trackers" (New tracker,
+  name (Add exercise, or a programme's Add activity, K511; Edit tracker, or a programme's Edit programme, K512, or Finish editing; Ask, Progress); "Manage trackers" (New tracker,
   Customise trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
   no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
   Picking an item closes it. Ask shows only once the API answers questions; Add on every

@@ -16,7 +16,7 @@ export const REFUSED_NOTICE =
   'The server refused a change, so it was undone here. Reload to see what was saved.'
 /** What a programme's plan write refused (409 `programme-tracker`) says, naming the tracker. */
 export function programmeNotice(tracker: string): string {
-  return `Your change to ${tracker}’s plan wasn’t saved: a programme’s plan changes only through its own controls, so it was undone here.`
+  return `Your change to ${tracker} wasn’t saved: a programme changes only through its own controls, so it was undone here.`
 }
 
 /**

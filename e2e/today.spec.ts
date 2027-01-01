@@ -1,6 +1,6 @@
-// The Today screen (K432, K433): the planner's first screen, before the trackers. What is planned
-// for today and what can be done any day this week, by tracker, each marked with the tracker's own
-// DayMark. It joins the screens' machinery: the push past an edge, the wrap, the arrows, the keys
+// The Today screen (K432; docs/specs/2027-01-01-programme-order.md §5): the planner's first screen,
+// before the trackers. What is for today over what was missed in the last 7 days, or else tomorrow's,
+// by tracker, each marked with the tracker's own DayMark. John's own Friday is in today-order.spec.ts. It joins the screens' machinery: the push past an edge, the wrap, the arrows, the keys
 // and the snaps on a phone. The clock is fixed to Wednesday 21 October 2026.
 import { expect, test, type Page } from '@playwright/test'
 import {
@@ -18,8 +18,10 @@ import {
 
 const MONDAY = '2026-10-19'
 
+type Id = 'exercise' | 'cardio' | 'diet'
+
 /** Gives an item recommended days this week (K415). */
-function recommend(s: MockState, tracker: 'exercise' | 'cardio', item: string, days: string[]) {
+function recommend(s: MockState, tracker: Id, item: string, days: string[]) {
   const { details, detailRevs } = s[tracker] as unknown as {
     details: Record<string, Record<string, object>>
     detailRevs: Record<string, Record<string, number>>
@@ -27,15 +29,32 @@ function recommend(s: MockState, tracker: 'exercise' | 'cardio', item: string, d
   details[item] = { [MONDAY]: { ...details[item]?.[MONDAY], recommendedDays: days } }
   detailRevs[item] = { [MONDAY]: 1 }
 }
+const FOODS = ['veg', 'fruit', 'fish', 'nuts']
+/** Plans items for Tuesday alone, which went by without a mark: each was missed. */
+function missOn(s: MockState, tracker: Id, items: string[]): void {
+  const log = s[tracker].log[MONDAY] as Record<string, (string | null)[]>
+  for (const item of items) {
+    recommend(s, tracker, item, ['tue'])
+    if (log[item]) log[item][1] = null
+  }
+}
 /**
  * Push-ups, Back extensions and Running are planned for today, the first and the last marked already.
- * Cycling's last day, Tuesday, went by with its goal not met.
+ * Every other activity was missed on Tuesday.
  */
 function planToday(s: MockState): void {
   recommend(s, 'exercise', 'pu', ['mon', 'wed', 'fri', 'sun'])
   recommend(s, 'exercise', 'be', ['mon', 'wed', 'sat'])
   recommend(s, 'cardio', 'ru', ['wed', 'fri', 'sun'])
-  recommend(s, 'cardio', 'cy', ['mon', 'tue'])
+  missOn(s, 'exercise', ['pl', 'sq', 'kh'])
+  missOn(s, 'cardio', ['cy'])
+  missOn(s, 'diet', FOODS)
+}
+/** Every activity was missed on Tuesday, and nothing is planned for today. */
+function missAll(s: MockState): void {
+  planToday(s)
+  missOn(s, 'exercise', ['pu', 'be'])
+  missOn(s, 'cardio', ['ru'])
 }
 
 /** Leaves these items alone in the plans, and no Food, which an empty plan gives its first foods. */
@@ -61,12 +80,12 @@ function sixPlanned(s: MockState): void {
   const names = ['Hangs', 'Forward fold', 'Shin box get-ups', 'Deck squats', 'Rows', 'Bridges']
   plans[MONDAY] = names.map((name, i) => ({ ...plan[0]!, id: `x${i}`, name, sets: 2, reps: 5 }))
   for (let i = 0; i < names.length; i++) recommend(s, 'exercise', `x${i}`, ['wed', 'fri'])
-  recommend(s, 'cardio', 'ru', [])
+  missOn(s, 'cardio', ['ru'])
 }
 
 const today = (page: Page) => page.locator('[data-planner-screen][data-tracker=":today"]')
 const planned = (page: Page) => today(page).getByTestId('today-planned')
-const anyDay = (page: Page) => today(page).getByTestId('today-any-day')
+const second = (page: Page) => today(page).getByTestId('today-next')
 const row = (page: Page, name: string) =>
   today(page)
     .getByTestId('today-row')
@@ -85,34 +104,34 @@ const layout = (page: Page) =>
     }
     const tiles = (list: string) =>
       [...screen.querySelectorAll(`[data-testid="${list}"] [data-testid="today-tile"]`)].map(box)
-    const lists = ['today-planned', 'today-any-day'].flatMap((id) => {
+    const lists = ['today-planned', 'today-next'].flatMap((id) => {
       const el = screen.querySelector(`[data-testid="${id}"]`)
       return el ? [box(el)] : []
     })
     return {
       block: box(screen.querySelector('[data-testid="today-lists"]')!),
-      /** Each list on show, Planned first, and Any day's heading, the one in sight. */
+      /** Each list on show, Planned first, and the second's heading, the one in sight. */
       lists,
-      anyHeading: [...screen.querySelectorAll('[data-testid="today-any-day"] h3 > span')].map(box),
+      heading: [...screen.querySelectorAll('[data-testid="today-next"] h3 > span')].map(box),
       planned: tiles('today-planned'),
-      anyDay: tiles('today-any-day'),
+      second: tiles('today-next'),
       week: box(document.querySelector('[data-testid="exercise-grid"]')!),
     }
   })
 type Layout = Awaited<ReturnType<typeof layout>>
 /**
- * Each list is in the middle by itself, as wide as its tiles reach, with no blank strip in it, and Any
- * day's heading over its first tile's left edge (K439, K503, K508).
+ * Each list is in the middle by itself, as wide as its tiles reach, with no blank strip in it, and the
+ * second's heading over its first tile's left edge (K439, K503, K508).
  */
-function expectHugged({ lists, anyHeading, planned, anyDay, week }: Layout): void {
-  for (const [i, tiles] of [planned, anyDay].entries()) {
+function expectHugged({ lists, heading, planned, second, week }: Layout): void {
+  for (const [i, tiles] of [planned, second].entries()) {
     if (!tiles.length) continue
     const list = lists[i]!
     expect(Math.abs(list.left + list.right - (week.left + week.right))).toBeLessThan(2)
     expect(Math.abs(list.right - Math.max(...tiles.map((t) => t.right)))).toBeLessThan(2)
     expect(Math.abs(Math.min(...tiles.map((t) => t.left)) - list.left)).toBeLessThan(1)
   }
-  for (const h of anyHeading) expect(Math.abs(h.left - lists[1]!.left)).toBeLessThan(1)
+  for (const h of heading) expect(Math.abs(h.left - lists[1]!.left)).toBeLessThan(1)
 }
 const bandName = (page: Page) => page.locator('[data-slot="band-name"]')
 /** How far the top of a screen is from the band's foot. */
@@ -133,7 +152,7 @@ async function push(page: Page, dy: number): Promise<void> {
 test.describe('a laptop, 1280×800', () => {
   test.use({ viewport: { width: 1280, height: 800 } })
 
-  test('the app opens on it: today’s plan over any day, a tile for each tracker (K432, K433, K438, K439)', async ({
+  test('the app opens on it: today’s plan over what was missed, a tile for each tracker (K432, K438, K439)', async ({
     page,
   }) => {
     await openApp(page, { today: true, seed: planToday })
@@ -155,7 +174,9 @@ test.describe('a laptop, 1280×800', () => {
       'Running',
     ])
     await expect(row(page, 'Push-ups').getByTestId('today-detail')).toHaveText(['3 sets of 12'])
-    await expect(anyDay(page).getByRole('heading', { level: 3 })).toHaveText('Any day this week')
+    await expect(second(page).getByRole('heading', { level: 3 })).toHaveText(
+      'Missed in the last 7 days',
+    )
     await expect(row(page, 'Cycling').getByTestId('today-missed')).toHaveText('Planned for Tue')
     // The week's count is the tracker's own to say (K502).
     expect((await today(page).getByTestId('today-row').allInnerTexts()).join()).not.toMatch(
@@ -163,7 +184,7 @@ test.describe('a laptop, 1280×800', () => {
     )
     expectHugged(await layout(page))
     await expectNoSidewaysScroll(page)
-    // Side by side on a wide window, the plan's over any day's.
+    // Side by side on a wide window, the plan's over what was missed.
     await page.setViewportSize({ width: 2000, height: 800 })
     await settle(page)
     const at = await layout(page)
@@ -172,7 +193,7 @@ test.describe('a laptop, 1280×800', () => {
     expect(at.planned).toHaveLength(2)
     expect(cardio!.top).toBeCloseTo(strength!.top, 0)
     expect(cardio!.left).toBeGreaterThan(strength!.right)
-    expect(Math.min(...at.anyDay.map((t) => t.top))).toBeGreaterThan(strength!.bottom)
+    expect(Math.min(...at.second.map((t) => t.top))).toBeGreaterThan(strength!.bottom)
     await expectNoSidewaysScroll(page)
   })
 
@@ -232,7 +253,7 @@ test.describe('a laptop, 1280×800', () => {
         return range.getBoundingClientRect().width
       })
     expect(short.width).toBeLessThan(words + 2)
-    // Any day this week, a plan is under its name, on its left edge.
+    // In the second list, a plan is under its name, on its left edge.
     const title = await at('Cycling', 'today-name')
     const plan = await at('Cycling', 'today-detail')
     expect(plan.y).toBeGreaterThanOrEqual(title.y + title.height - 1)
@@ -335,7 +356,7 @@ test.describe('a laptop, 1280×800', () => {
     await expectNoAxeViolations(page)
   })
 
-  test('six planned and three for any day fit a big window at 90%, with no scrolling (K508)', async ({
+  test('six planned and three missed fit a big window at 90%, with no scrolling (K508)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 2576, height: 1303 })
@@ -346,11 +367,12 @@ test.describe('a laptop, 1280×800', () => {
         s.trackers = s.trackers.filter((t) => t.id !== 'diet')
         const { plans } = s.cardio as { plans: Record<string, { id: string }[]> }
         plans[MONDAY]!.push({ ...plans[MONDAY]![0]!, id: 'x7' })
+        missOn(s, 'cardio', ['x7'])
         s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, uiSize: 90 }
       },
     })
     await expect(planned(page).getByTestId('today-row')).toHaveCount(6)
-    await expect(anyDay(page).getByTestId('today-row')).toHaveCount(3)
+    await expect(second(page).getByTestId('today-row')).toHaveCount(3)
     expect((await layout(page)).block.bottom).toBeLessThan(1303)
   })
 
@@ -387,12 +409,12 @@ test.describe('a laptop, 1280×800', () => {
       today: true,
       seed: (s) => {
         withWidth(100)(s)
-        recommend(s, 'cardio', 'ru', [])
+        missOn(s, 'cardio', ['ru'])
       },
     })
     const at = await layout(page)
     expect(at.planned).toHaveLength(1)
-    expect(at.anyDay.length).toBeGreaterThan(1)
+    expect(at.second.length).toBeGreaterThan(1)
     const tile = at.planned[0]!
     expect(Math.abs(tile.left + tile.right - (at.week.left + at.week.right))).toBeLessThan(2)
     expectHugged(at)
@@ -424,32 +446,33 @@ test.describe('a laptop, 1280×800', () => {
     await openApp(page, {
       today: true,
       seed: (s) => {
+        missAll(s)
         s.settings = { accent: '#30d158', dailyPick: 3, foodPick: 2, todayWidth: 50 }
       },
     })
     const at = await layout(page)
     expectHugged(at)
-    expect(at.anyDay.length).toBeGreaterThan(2)
+    expect(at.second.length).toBeGreaterThan(2)
     const gap = 20 * Math.min(2304 / 1280, 1145 / 800, 1.6)
     // No two overlap, and the closest stand the gap apart.
     const apart = (a: Layout['block'], b: Layout['block']) =>
       Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom)
-    for (const [i, a] of at.anyDay.entries())
-      for (const b of at.anyDay.slice(i + 1)) expect(apart(a, b)).toBeGreaterThan(gap - 1)
+    for (const [i, a] of at.second.entries())
+      for (const b of at.second.slice(i + 1)) expect(apart(a, b)).toBeGreaterThan(gap - 1)
     // One starts beside a taller tile's side, where a new line would have put it under its foot.
-    const first = Math.min(...at.anyDay.map((t) => t.top))
-    const tucked = at.anyDay.filter(
-      (t) => t.top > first + 1 && at.anyDay.some((o) => o.top < t.top && o.bottom > t.top + 1),
+    const first = Math.min(...at.second.map((t) => t.top))
+    const tucked = at.second.filter(
+      (t) => t.top > first + 1 && at.second.some((o) => o.top < t.top && o.bottom > t.top + 1),
     )
     expect(tucked.length).toBeGreaterThan(0)
     // The list is as tall as its lowest tile, so nothing after it runs into one.
-    const foot = Math.max(...at.anyDay.map((t) => t.bottom))
+    const foot = Math.max(...at.second.map((t) => t.bottom))
     expect(Math.abs(at.block.bottom - foot)).toBeLessThan(2)
-    const names = await anyDay(page).locator('h4').allTextContents()
+    const names = await second(page).locator('h4').allTextContents()
     const trackers = await page
       .locator('[data-planner-screen]')
       .evaluateAll((all) => all.map((s) => (s as HTMLElement).dataset.tracker))
-    const shown = await anyDay(page)
+    const shown = await second(page)
       .locator('h4 button')
       .evaluateAll((all) =>
         all.map((b) => (b as HTMLElement).dataset.testid!.replace('today-go-', '')),
@@ -488,10 +511,10 @@ test.describe('a laptop, 1280×800', () => {
     expect([...new Set(seen)]).toEqual([from])
   })
 
-  test('nothing planned says so, over what can be done any day', async ({ page }) => {
-    await openApp(page, { today: true })
+  test('nothing planned says so, over what was missed', async ({ page }) => {
+    await openApp(page, { today: true, seed: missAll })
     await expect(planned(page)).toContainText('Nothing planned for today.')
-    await expect(anyDay(page).getByTestId('today-row').first()).toBeVisible()
+    await expect(second(page).getByTestId('today-row').first()).toBeVisible()
   })
 
   test('nothing at all: the words stay on one line, in the middle (K439)', async ({ page }) => {
@@ -502,7 +525,7 @@ test.describe('a laptop, 1280×800', () => {
       },
     })
     await expect(today(page).getByTestId('today-row')).toHaveText([])
-    await expect(anyDay(page)).toHaveCount(0)
+    await expect(second(page)).toHaveCount(0)
     const words = planned(page).getByText('Nothing planned for today.')
     expect(await words.evaluate((w) => w.getClientRects().length)).toBe(1)
   })
@@ -749,7 +772,7 @@ test.describe('a phone', () => {
     expect(Math.abs(run.x - tracker.x)).toBeLessThan(6)
     await expect(bandName(page)).toHaveText('Today')
     const top = (await planned(page).boundingBox())!
-    const below = (await anyDay(page).boundingBox())!
+    const below = (await second(page).boundingBox())!
     expect(below.y).toBeGreaterThanOrEqual(top.y + top.height)
     expect(below.width).toBeCloseTo(top.width, 0)
     const name = (await row(page, 'Running').getByTestId('today-name').boundingBox())!

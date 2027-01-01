@@ -247,11 +247,11 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   offers Habits, with no sideways scroll and no axe violation. The week's chip says "5 cups a day". At six
   widths from 320px to 2240px the goal's sentence sits under Measure, each half on one line inside
   the tile (K428).
-- `today.spec.ts`: the Today screen (K432, K433). At 1280 × 800 the app opens on it, today's plan
-  over any day, with a tile for each tracker, each as wide as its longest row, in a centred block (K439).
+- `today.spec.ts`: the Today screen (K432, K517). At 1280 × 800 the app opens on it, today's plan
+  over what was missed, with a tile for each tracker, each as wide as its longest row, in a centred block (K439).
   At 2000, 1280 and 1024px wide the block keeps within 50%, 75% or 100% of the page and cuts nothing
   off. Labs › Width of Today changes it, and a reload keeps the pick (K440). Planned for today, each plan is beside its
-  name, and six planned over three for any day fit a 2576 × 1303 window at 90% (K508). Labs › Columns of Today gives
+  name, and six planned over three missed fit a 2576 × 1303 window at 90% (K508). Labs › Columns of Today gives
   the six two columns, read down and then across, one in a window too narrow for two, and a reload keeps it (K509). A tile that no longer fits
   beside another in a narrower window goes under it. At 2304 × 1145 a tile stands under a shorter one, 20u
   from the others, in the trackers' order for Tab, and closing Edit plan on a tracker goes there at once, with
@@ -270,11 +270,19 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   a cardio item a day and Save don't move under the button held down, and both the press and the new
   goal are kept. The same for Change day after the reps or the sets. A goal over its limit still says
   so, and a press on the scrim still saves a good one.
-- `recommended-days.spec.ts`: recommended days (K415 to K417). In both themes each of the seven
-  colours draws an empty box's border on today and the days ahead, at the plain box's weight and at
-  3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; a day that
-  has passed and paper keep the plain box. A mark clears its day, and the week's goal clears them
-  all. Labs saves a colour and a reload keeps it. On the activity's page at 1280px and 375px the
+- `today-order.spec.ts`: Today with an order of programmes (K517). The lists are the session, every
+  day's foods and what was missed, or tomorrow's session, and marking a row moves none. On Monday it
+  still has what was missed on Saturday, and offline it has Monday's session. Planned borders are 3:1
+  on the page and on a tile, and axe passes in both themes.
+- `programme-order.spec.ts`: the Order tab (K520). A drag, the keys and a pick each save once, and
+  Escape puts a place back. It shows an order changed on another device, and goes back to the saved one
+  when a move can't be saved. Use this order starts the offer from Monday. A finger drags by the grip while the page
+  stays put, each grip and name has 44px, and the five tabs fit one line on a phone. axe passes in both themes.
+- `recommended-days.spec.ts`: recommended days (K415 to K417, K518). In both themes each of the seven
+  colours draws the border of every planned day's box, past days too, at the plain box's weight and at
+  3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; paper keeps
+  the plain box. A marked day keeps the colour, and so does a week whose goal is met; None has none. On a
+  phone the border is 3.25 units, marked or not. Labs saves a colour and a reload keeps it. On the activity's page at 1280px and 375px the
   seven days sit in one row, save as pressed and colour the week; on the phone each has a touch area
   of 44px or more. A line under the days says what they and the goal mean together while the two
   differ, on an exercise and on a food, starting level with the first day (K429).
@@ -442,7 +450,7 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   copying from the shared library, the copy landing in view with focus on its name (K174), and seeing no publishing;
   the page's sizes on a laptop (K402): a name as big as the week's, and every button on a line the same
   height; the sidebar's Programme on a programme tracker, named "Week 1 of 8. Open the programme", with
-  Add activity (K511) and Edit plan (K512) before it (K372); back from an overview it opened, the week on that tracker, or from one opened by its
+  Add activity (K511) and Edit programme (K519) before it (K372); back from an overview it opened, the week on that tracker, or from one opened by its
   address, focus on Menu (K302, K373); Esc (K323) from an overview the sidebar's Programme opened
   back to the week, from an overview opened on the Programmes page back there and then on to the
   week, focus on Menu, and an open More menu taking the first Esc; Preview on
@@ -1025,6 +1033,11 @@ listed in [api.md](api.md) §10):
   the axis, a shorter series laid on the grid's weeks, a long programme scrolling with the axis
   fixed and opening on this week, week numbers thinned and never touching this week's, the hidden
   table, and the panel under the pointer and the arrows.
+- The order of the programmes: `src/lib/__tests__/programmeOrder.spec.ts` (reading the server's order,
+  and what it plans on a day), `src/lib/__tests__/orderRows.spec.ts` (the tab's rows and their words),
+  `src/stores/__tests__/syncOrder.spec.ts` (the order kept, re-read after a mark and saved),
+  `src/components/__tests__/OrderTab.spec.ts`, `src/composables/__tests__/dayMarks.spec.ts` (which
+  boxes are planned) and `src/styleguide/__tests__/orderSection.spec.ts`.
 - `src/stores/__tests__/programmes.spec.ts`: the programmes store against a fake API: the page's
   data and why it couldn't load, offline, the library (add, problems, duplicate, delete), a start
   and its preview, a run's overview, a change's preview and confirm (a stale `rev` handing back a
@@ -1100,9 +1113,9 @@ listed in [api.md](api.md) §10):
   on the list untightened, so a tightened list that fits stays tight, and one that fits again at
   today's sizes is unmarked; nothing decided in Edit plan or for a screen with no grid or height;
   and `useTightList` deciding as it mounts, when its rows change and when the window changes size.
-- `src/lib/__tests__/today.spec.ts`: the Today screen's rule (K433): which list an activity is in, or
-  neither, through a met goal, a goal of 0, a rest day, a day its programme isn't running it, days
-  gone by and days left; today's own mark never moving a row; when a row is done for each kind; and
+- `src/lib/__tests__/today.spec.ts`: the Today screen's rule (K517): which days are planned, and
+  whether an activity is for today, missed in the last 7 days, for tomorrow or on no list, by its own
+  days or by the order; the words for the day it was missed; today's own mark never moving a row; when a row is done for each kind; and
   the words of the count and of how a week stands.
 - `src/lib/__tests__/trackers.spec.ts`: a tracker's colour (K434): one of seven, none of them green or
   red, each a token.
@@ -1359,7 +1372,7 @@ listed in [api.md](api.md) §10):
   between equal ends (each keeping its own least width, K358) with nothing at the right one and
   View current week after the name, the dots under it in order with its own filled, pressed only
   with a mouse, down the margin folded, and gone in Edit plan and on a short screen (K443), the week kept as its h1 for a screen reader, and on a
-  programme tracker Edit plan in the sidebar, with no Add until its run is known (K511, K512); the screen's title line goes but on a short
+  programme tracker Edit programme in the sidebar, with no Add until its run is known (K511, K512); the screen's title line goes but on a short
   screen, its h2 kept, no title field and no arrow back, Edit plan's daily target in the grid's
   corner on a laptop and on a short line of its own folded; on a short screen (K374) each line
   Menu alone, the name and the week, the bar holding only the week, and a line's Menu opening the

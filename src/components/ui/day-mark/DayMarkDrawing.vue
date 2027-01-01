@@ -36,7 +36,7 @@ const props = withDefaults(
      * drawing centred in it (DayMark's button, a folded group's box).
      */
     chipCount?: boolean
-    /** A recommended day still to do (K415): the empty box's border takes the Labs colour. */
+    /** A planned day (K415), marked or not: the box's border takes the Labs colour. */
     recommended?: boolean
   }>(),
   {
@@ -79,9 +79,10 @@ const look = computed(() =>
   turns and tilts as that box's own (K203). A food's or a habit's day (`measure`, K424) is the
   solid fill in any set, with a paper tick for yes and a paper cross for no. The box, the count and a tick, cross or face stay upright.
   The rest, being the drawing, scales with it. Not pressable: DayMark puts it in its button, and the Marks setting shows
-  each set with it. An empty box darkens on hover of the enclosing `group`. An empty
-  box on a recommended day still to do has its border in the account's colour, at the same weight
-  (K415, K416); paper keeps the plain one.
+  each set with it. An empty box darkens on hover of the enclosing `group`. A planned day's box has
+  its border in the account's colour (K415, K416), marked or not. Folded, that border is 3.25 units:
+  at a phone's size 1.75 was too thin to tell the colour by (K518, mockup
+  270101-programme-order, 2A). Paper keeps the plain one.
 -->
 <template>
   <svg
@@ -143,12 +144,12 @@ const look = computed(() =>
     <path
       :d="BOX_PATH"
       data-slot="day-mark-outline"
-      :data-recommended="recommended && mark === null ? '' : undefined"
+      :data-recommended="recommended ? '' : undefined"
       stroke-width="1.75"
       :class="
         cn(
           'stroke-control-border motion-safe:transition-[stroke] motion-safe:duration-120 motion-safe:ease-out',
-          recommended && mark === null && 'stroke-recommended print:stroke-control-border',
+          recommended && 'stroke-recommended print:stroke-control-border folded:stroke-[3.25]',
           mark === null && 'group-hover:stroke-ink',
         )
       "

@@ -1,4 +1,4 @@
-<!-- @dsCard group="Overlays" height=5000 subtitle="A programme change in two steps on the Dialog: the change and Preview change, then what it does to each week, with Back and Confirm change; a hand-edit that blocks it, kept or dropped; Show it in the plan (K144, K148); Re-open, Restart and Cancel the end on an ended run (K168)" -->
+<!-- @dsCard group="Overlays" height=5000 subtitle="A programme change in two steps on the Dialog: the change and Preview change, then what it does to each week, with Back and Confirm change; a hand-edit that blocks it, kept or dropped; Show it in the programme (K144, K148); Re-open, Restart and Cancel the end on an ended run (K168)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -474,7 +474,7 @@
     <div class="gap"></div>
     <p class="variant label">
       Step 2: the change in a sentence, then what it does to each week. Week 6's hand-edit blocks it
-      and is kept; Drop it too puts week 6 in the change. Show it in the plan (K148) puts the sheet
+      and is kept; Drop it too puts week 6 in the change. Show it in the programme (K148) puts the sheet
       away and shows the overview with the change in its cells. Back keeps what was entered. Confirm
       change applies it
     </p>
@@ -801,7 +801,7 @@
             s.scope === 'once'
               ? 'Weight 45 kg in week 5 only.'
               : 'Weight 45 kg from Mon 21 Dec, from then on.'
-          return `<p class="steps" id="${id}-step" data-testid="change-step">Step 2 of 2</p>${head}<p class="summary" tabindex="-1" data-testid="change-summary">${what} <i>Rows feel light.</i></p>${preview(s, id)}<p class="showplan"><a class="link" href="#" data-testid="change-show-in-plan">Show it in the plan</a></p><div class="actions"><button type="button" class="btn" data-step="1" data-testid="change-back">${ic('left')}Back</button><button type="button" class="btn primary" data-testid="change-confirm">Confirm change</button></div>`
+          return `<p class="steps" id="${id}-step" data-testid="change-step">Step 2 of 2</p>${head}<p class="summary" tabindex="-1" data-testid="change-summary">${what} <i>Rows feel light.</i></p>${preview(s, id)}<p class="showplan"><a class="link" href="#" data-testid="change-show-in-plan">Show it in the programme</a></p><div class="actions"><button type="button" class="btn" data-step="1" data-testid="change-back">${ic('left')}Back</button><button type="button" class="btn primary" data-testid="change-confirm">Confirm change</button></div>`
         }
 
         document.querySelectorAll('[data-sheet]').forEach((host, k) => {

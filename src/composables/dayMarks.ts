@@ -1,10 +1,9 @@
 import { computed } from 'vue'
 import { usePlannerStore, type Day } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
-import { useDetailsStore } from '@/stores/details'
-import { useProgrammesStore } from '@/stores/programmes'
-import { countedSets, isRecovery, recommendedLeft, type Press, type Tracked } from '@/lib/tracker'
-import { WEEKDAYS, type Exercise, type Mark } from '@/lib/storage'
+import { useActivityDays } from '@/composables/activityDays'
+import { countedSets, isRecovery, type Press, type Tracked } from '@/lib/tracker'
+import type { Exercise, Mark } from '@/lib/storage'
 import {
   TRACKER_TYPES,
   changedDetails,
@@ -14,7 +13,7 @@ import {
   type Item,
 } from '@/lib/trackerTypes'
 import { planChanges } from '@/lib/plans'
-import { offDays } from '@/lib/programmes'
+import { plannedDay } from '@/lib/today'
 import { durationText } from '@/lib/words'
 
 /**
@@ -26,8 +25,7 @@ import { durationText } from '@/lib/words'
 export function useDayMarks(id: () => string, days: () => readonly Day[]) {
   const planner = usePlannerStore()
   const trackers = useTrackersStore()
-  const details = useDetailsStore()
-  const programmes = useProgrammesStore()
+  const { activity } = useActivityDays()
 
   const kind = computed(() => trackers.kindOf(id()))
   const food = computed(() => trackers.typeOf(id()).plan === 'food')
@@ -74,35 +72,14 @@ export function useDayMarks(id: () => string, days: () => readonly Day[]) {
   }
 
   /**
-   * The recommended days an item is still to be done on (K415), by day: today or later, in a week
-   * whose goal isn't met, each week by its own plan, marks and days. A programme's activity has none
-   * on a day it isn't running: before the start, paused, ended (K419). None while Settings › Labs ›
+   * The days an item is planned on, whose border takes the recommended colour (K518): the order's
+   * days, or its recommended days, past, marked and to come. None while Settings › Labs ›
    * Recommended days is None (K416).
    */
   function recommendedFor(item: Tracked): boolean[] {
     if (planner.recommendedColour === 'none') return days().map(() => false)
-    const left = new Map(
-      weeks.value.map((w) => {
-        const planned = trackers.itemsOf(id(), w).find((it) => it.id === item.id)
-        return [
-          w,
-          planned &&
-            recommendedLeft(
-              kind.value,
-              planned,
-              trackers.weekOf(id(), w),
-              trackers.daysOf(id(), w),
-              details.recommendedDaysOf(id(), item.id, w),
-              trackers.restDays(id(), w),
-            ),
-        ]
-      }),
-    )
-    const run = programmes.byTracker[id()]
-    return days().map((d) => {
-      if (!(d.isToday || d.isFuture) || !left.get(d.week)?.[d.index]) return false
-      return !run || !offDays(run.grid, item.id, d.key).includes(WEEKDAYS[d.index]!)
-    })
+    const a = activity(id(), item.id)
+    return days().map((d) => plannedDay(a, d.key))
   }
 
   /** Each week's changes in its plan (K287), by item: none for a week the same every day. */

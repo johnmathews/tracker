@@ -230,7 +230,7 @@ describe('RunActionSheet (the ChangeSheet card, K168)', () => {
     await click('run-preview-button')
     await click('run-confirm')
     expect(q('run-stale').textContent).toBe(
-      'The plan changed since this preview. Check it, then confirm.',
+      'The programme changed since this preview. Check it, then confirm.',
     )
     expect(wrapper.emitted('done')).toBeUndefined()
     await click('run-confirm')

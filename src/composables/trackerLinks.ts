@@ -26,7 +26,7 @@ export type WorkLink = { href: string; label: string; name: string }
  *   open (K511), since its items change through the programme. None once it has ended.
  * - `addWords`: the kind's words, "Add exercise", which start `addLabel` and an empty tracker's
  *   Add says (K338).
- * - `editWords`: "Edit plan" on a programme's tracker and "Edit tracker" on any other (K512), so the
+ * - `editWords`: "Edit programme" on a programme's tracker and "Edit tracker" on any other (K512), so the
  *   two kinds are told apart.
  * - `work.name`: "Work", or "Programme" on a programme's tracker ("…Open the programme").
  *
@@ -78,7 +78,7 @@ export function useTrackerLinks(id: () => string | null): {
   const isProgramme = computed(
     () => !!tracker.value && (!!summary.value || trackers.isProgramme(tracker.value.id)),
   )
-  const editWords = computed(() => (isProgramme.value ? 'Edit plan' : 'Edit tracker'))
+  const editWords = computed(() => (isProgramme.value ? 'Edit programme' : 'Edit tracker'))
 
   /** The kind's words, "Add exercise", or a programme's "Add activity": Add's accessible name starts with them (K368). */
   const addWords = computed(() => {

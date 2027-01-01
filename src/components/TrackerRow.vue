@@ -115,7 +115,7 @@ const props = defineProps<{
    * or one per day in a rolling window (K243), where each paused week's days read its own.
    */
   paused?: PausedLine | null | (PausedLine | null)[]
-  /** The recommended days still to do (K415), Monday first: their empty boxes take the colour. */
+  /** The days it is planned on (K415), Monday first: their boxes' borders take the colour. */
   recommended?: readonly boolean[]
   /** The days' rest flags (K218), Monday first: their cells carry the band (main.css, K224). */
   rest?: boolean[]

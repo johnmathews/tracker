@@ -263,7 +263,7 @@ describe('ChangeSheet, step 2: nothing applies before Confirm (spec P2, §7.3)',
     expect(wrapper.emitted('done')).toBeUndefined()
     expect(sheet().dataset.step).toBe('2')
     expect(q('change-stale').textContent).toContain(
-      'The plan changed since this preview. Check it, then confirm.',
+      'The programme changed since this preview. Check it, then confirm.',
     )
     expect(has('change-hand-edit')).toBe(false)
     await click('change-confirm')
@@ -284,6 +284,9 @@ describe('ChangeSheet, step 2: nothing applies before Confirm (spec P2, §7.3)',
 
   it('puts the sheet away to show the change in the plan', async () => {
     const { wrapper } = await toStep2()
+    expect(document.querySelector('[data-testid="change-show-in-plan"]')!.textContent!.trim()).toBe(
+      'Show it in the programme',
+    )
     await click('change-show-in-plan')
     expect(wrapper.emitted('show-in-plan')![0]).toEqual([
       PREVIEW,

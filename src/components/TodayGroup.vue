@@ -41,7 +41,7 @@ const shown = computed(() =>
   props.rows.map(({ item, plan, standing }) => ({
     item,
     plan,
-    missed: missedText(standing),
+    missed: missedText(standing, today.value.key),
     mark: marks.marksFor(item.id)[0] ?? null,
     count: marks.countsFor(item.id)[0]!,
     sets: marks.setsFor(item)[0]!,
@@ -58,7 +58,7 @@ const shown = computed(() =>
   longest row: the tracker's name, a button that goes to its screen, over its colour's line (K434)
   while it has one; then a row for each activity: today's DayMark, the name, and its plan in words,
   "2 sets of 15" (K502). The plan is under the name, or `beside` it with every plan starting on one line
-  (K508, mockup 261230-today-shorter, C). One whose recommended day went by says which after its plan.
+  (K508, mockup 261230-today-shorter, C). One that was missed says its day after its plan.
   The week's count is the tracker's own to say.
 
   With two columns (Labs, K509, the mockup's B) the tile asks for them with `data-two`, and

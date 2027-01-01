@@ -1,6 +1,6 @@
-// Recommended days (K415 to K417, docs/specs/2026-12-28-recommended-days.md): an activity's empty box
-// on a recommended day still to do has its border in the colour from Settings › Labs, at the box's
-// own weight. axe doesn't measure an SVG's stroke, so this reads the painted colour and works out
+// Recommended days (K415 to K417, docs/specs/2026-12-28-recommended-days.md; programme order spec §6):
+// an activity's box on a planned day, past, marked or to come, has its border in the colour from
+// Settings › Labs. It is at the box's own weight, and thicker on a phone. axe doesn't measure an SVG's stroke, so this reads the painted colour and works out
 // its WCAG ratio, in every colour and both themes. The days are picked on the activity's page, on a
 // laptop and on a phone. Today is Wednesday 21 October.
 import { expect, test, type Page } from '@playwright/test'
@@ -9,6 +9,7 @@ import {
   canvasToken,
   expectNoAxeViolations,
   expectNoSidewaysScroll,
+  leaveSettings,
   openApp,
   settle,
   touchArea,
@@ -77,8 +78,8 @@ test.describe('in the week (K415, K416)', () => {
     }) => {
       await openApp(page, { theme, seed: recommend })
       await expect(page.locator('html')).toHaveAttribute('data-recommended-colour', 'violet')
-      // Monday has passed; today and Saturday are to do.
       expect(await coloured(page)).toEqual([
+        'Back extensions, Monday 19 October, recommended',
         'Back extensions, Wednesday 21 October, today, recommended',
         'Back extensions, Saturday 24 October, recommended',
       ])
@@ -94,11 +95,13 @@ test.describe('in the week (K415, K416)', () => {
         await settle(page)
         const drawn = await border(page, 'Saturday')
         expect(drawn.width).toBe(plain.width)
+        // A day that has passed is drawn the same.
+        expect(await border(page, 'Monday')).toEqual(drawn)
         expect(drawn.stroke).not.toBe(plain.stroke)
         seen.add(drawn.stroke)
         const ratio = contrast(drawn.stroke, canvas)
         expect(ratio, `${colour}, ${theme}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(3)
-        expect(await border(page, 'Monday')).toEqual(plain)
+        expect(await border(page, 'Friday')).toEqual(plain)
       }
       expect(seen.size).toBe(COLOURS.length)
       // Paper keeps the plain box.
@@ -107,18 +110,57 @@ test.describe('in the week (K415, K416)', () => {
     })
   }
 
-  test('a marked day loses the colour, and so does Saturday once the week’s goal is met', async ({
+  test('a marked day keeps the colour, and so does the week once its goal is met; None has none', async ({
     page,
   }) => {
     await openApp(page, { seed: recommend })
-    const saturday = 'Back extensions, Saturday 24 October, recommended'
-    await box(page, 'Wednesday').click()
-    await expect.poll(() => coloured(page)).toEqual([saturday])
-    await box(page, 'Monday').click()
-    await expect.poll(() => coloured(page)).toEqual([saturday])
-    await box(page, 'Tuesday').click()
+    const planned = ['Monday 19 October', 'Wednesday 21 October, today', 'Saturday 24 October'].map(
+      (day) => `Back extensions, ${day}, recommended`,
+    )
+    for (const day of ['Wednesday', 'Monday', 'Tuesday']) await box(page, day).click()
+    await expect(box(page, 'Tuesday')).toHaveAttribute('aria-pressed', 'true')
+    expect(await coloured(page)).toEqual(planned)
+    await page.goto('/#/settings/labs')
+    await page
+      .getByRole('radiogroup', { name: 'Recommended days' })
+      .getByRole('radio', { name: 'None' })
+      .click()
+    await leaveSettings(page)
     await expect.poll(() => coloured(page)).toEqual([])
+    // The border fades from the colour to the plain one.
+    await page.mouse.move(0, 0)
+    await settle(page)
+    expect(await border(page, 'Saturday')).toEqual(await border(page, 'Friday'))
   })
+
+  for (const theme of THEMES) {
+    test(`on a phone a planned day’s border is 3.25 units, marked or not, ${theme}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 812 })
+      await openApp(page, { theme, seed: recommend })
+      await box(page, 'Wednesday').click()
+      await page.mouse.move(0, 0)
+      await settle(page)
+      const plain = await border(page, 'Friday')
+      expect(plain.width).toBe('1.75px')
+      const canvas = await canvasToken(page)
+      for (const day of ['Monday', 'Wednesday', 'Saturday']) {
+        const drawn = await border(page, day)
+        expect(drawn.width, day).toBe('3.25px')
+        expect(contrast(drawn.stroke, canvas), day).toBeGreaterThanOrEqual(3)
+      }
+      // 3.7px as drawn.
+      const scale = await box(page, 'Saturday')
+        .locator('[data-slot="day-mark-box"]')
+        .evaluate((svg) => svg.getBoundingClientRect().width / 36)
+      expect(3.25 * scale).toBeGreaterThan(3.3)
+      await expectNoSidewaysScroll(page)
+      // Paper has the plain box, at its own weight.
+      await page.emulateMedia({ media: 'print' })
+      expect(await border(page, 'Monday')).toEqual(await border(page, 'Friday'))
+    })
+  }
 })
 
 test('Labs saves a colour for Recommended days, and a reload keeps it (K416)', async ({ page }) => {

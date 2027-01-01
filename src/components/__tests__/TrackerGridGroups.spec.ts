@@ -510,9 +510,8 @@ describe('renaming a group in Edit plan (K282)', () => {
 })
 
 describe('a folded group’s recommended days (K415)', () => {
-  it('colours an empty box while one of its items is still to do that day, and none once open', async () => {
+  it('colours a box while one of its items is planned that day, marked or not, and none once open', async () => {
     const on = (...days: number[]) => Array.from({ length: 7 }, (_, i) => days.includes(i))
-    // Monday has marks, so its box is never in the colour.
     mountGrid({
       recommendedFor: (item: { id: string }) =>
         item.id === 'pu' ? on(0, 3) : item.id === 'sw' ? on(5) : on(),
@@ -521,7 +520,8 @@ describe('a folded group’s recommended days (K415)', () => {
       wrapper!
         .findAll('[data-testid="group-day"]')
         .flatMap((d, i) => (d.find('[data-recommended]').exists() ? [i] : []))
-    expect(coloured()).toEqual([3, 5])
+    // Monday has marks.
+    expect(coloured()).toEqual([0, 3, 5])
     await toggle().trigger('click')
     expect(coloured()).toEqual([])
   })

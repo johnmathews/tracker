@@ -105,7 +105,7 @@ function chose(what: string, key: string, week: GridWeek): void {
 
     <ExampleGroup title="Previewing a change">
       <StateExample
-        state="Show it in the plan, from the change sheet's step 2: Barbell row at 45 kg from Mon 21 Dec. Each changed cell reads before → after, and week 6 keeps its hand-edit. Not saved yet."
+        state="Show it in the programme, from the change sheet's step 2: Barbell row at 45 kg from Mon 21 Dec. Each changed cell reads before → after, and week 6 keeps its hand-edit. Not saved yet."
         class="w-full"
       >
         <ProgrammeGrid

@@ -2,7 +2,6 @@ import { DAY_NAMES } from '@/lib/dates'
 import {
   MAX_SETS,
   RECOVERY_MAX,
-  WEEKDAYS,
   markKind,
   type Counts,
   type Days,
@@ -10,7 +9,6 @@ import {
   type Log,
   type Mark,
   type MarkSet,
-  type Weekday,
 } from '@/lib/storage'
 import { TRACKER_TYPES, logMeasureOf, type Item, type TrackerTypeId } from '@/lib/trackerTypes'
 import type { PlanDays } from '@/lib/plans'
@@ -104,26 +102,6 @@ export function weekGoal(item: Tracked, days: Readonly<PlanDays>): number {
     return typeof target === 'number' ? target : item.target
   })
   return weekGoalFrom([...targets, item.target])
-}
-
-/**
- * The days of a week an item is still to be done on (K415), Monday first: its recommended days
- * without a mark, that aren't rest days, while the week's goal isn't met. Other days that count
- * towards the goal (`markCounts`) clear a recommended day too. A goal of 0 has none. The caller leaves
- * out the days that have passed.
- */
-export function recommendedLeft(
-  kind: TrackerTypeId,
-  item: Tracked,
-  week: WeekLog,
-  days: Readonly<PlanDays>,
-  recommended: readonly Weekday[],
-  rest: readonly boolean[] = [],
-): boolean[] {
-  const open = recommended.length > 0 && totalFor(kind, week, item.id) < weekGoal(item, days)
-  return WEEKDAYS.map(
-    (day, i) => open && recommended.includes(day) && !rest[i] && !isDone(week, item.id, i),
-  )
 }
 
 /**

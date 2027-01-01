@@ -129,15 +129,16 @@ describe('export and import with Ask’s history', () => {
     expect(doc().find('[data-testid="import-notice"]').exists()).toBe(false)
   })
 
-  it('exports the server’s programmes and runs, which this device doesn’t keep', async () => {
+  it('exports the server’s programmes, runs and order, which this device doesn’t keep', async () => {
     const file = captureDownload()
     await openSettings()
     const programmes = [{ id: 'p1', doc: { name: 'Beginner 5×5' }, createdAt: 1, updatedAt: 1 }]
     const runs = [{ tracker: 'xrun', programmeId: 'p1' }]
-    api.failNext('GET', '/export', 200, { programmes, runs })
+    const order = { first: '2026-12-28' }
+    api.failNext('GET', '/export', 200, { programmes, runs, order })
     await button('Export').trigger('click')
     await settle()
-    expect(await file()).toMatchObject({ programmes, runs })
+    expect(await file()).toMatchObject({ programmes, runs, order })
   })
 
   it('leaves the list out when there are no conversations', async () => {
@@ -206,6 +207,21 @@ describe('export and import with Ask’s history', () => {
     expect(doc().get('[data-testid="import-summary"]').text()).toBe(
       'Adds zero weekly plans and zero marked days, plus one programme. Existing plans and marks stay as they are.',
     )
+  })
+
+  it.each([
+    [true, 'Imported.'],
+    [
+      false,
+      'Imported, without the file’s order of programmes. It comes in only when you have no order and every programme in it is new.',
+    ],
+  ])('says whether the file’s order came in (%s)', async (order, said) => {
+    await openSettings()
+    await choose({ ...EMPTY, order: { first: '2026-12-28' } })
+    api.failNext('POST', '/import', 200, { order })
+    await button('Import').trigger('click')
+    await settle()
+    expect(doc().get('[data-testid="import-notice"]').text()).toBe(said)
   })
 
   it('counts the conversations it would add, leaving out the ones already here', async () => {

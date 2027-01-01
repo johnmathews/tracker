@@ -16,6 +16,7 @@ import {
 import { Check, CircleMinus, CircleStop, List, Pause, Play, Plus, Trash2 } from '@lucide/vue'
 import { usePlannerStore } from '@/stores/planner'
 import { useTrackersStore } from '@/stores/trackers'
+import { useSyncStore } from '@/stores/sync'
 import { useDetailsStore } from '@/stores/details'
 import { useSamePerson } from '@/composables/samePerson'
 import { useItemSource } from '@/composables/itemSource'
@@ -26,6 +27,7 @@ import { usePlanForm } from '@/composables/planForm'
 import { useItemProgramme } from '@/composables/itemProgramme'
 import { dayMonth } from '@/lib/dates'
 import { itemHistory, latestPlanWith, weekMonday } from '@/lib/history'
+import { sessionsLine } from '@/lib/programmeOrder'
 import { renderNote } from '@/lib/markdown'
 import { detailsIdProblem } from '@/lib/problems'
 import { itemHref, leaveForWeek, webHost } from '@/lib/routes'
@@ -131,6 +133,7 @@ const planner = usePlannerStore()
  */
 const sectionLook = computed(() => planner.sectionLook)
 const trackers = useTrackersStore()
+const sync = useSyncStore()
 const details = useDetailsStore()
 const source = useItemSource()
 const heading = useTemplateRef<HTMLHeadingElement>('heading')
@@ -712,8 +715,15 @@ const recommended = computed<readonly Weekday[]>(() =>
 const goalNow = computed(
   () => prog.target.value ?? (planItem.value ?? ownItem.value)?.target ?? newTarget.value,
 )
-/** What the goal in the plan's fields and those days mean together, when they differ (K429). */
-const daysHint = computed(() => goalDaysText(goalNow.value, recommended.value.length) || undefined)
+/**
+ * The line under the days: the sessions the order puts a programme's activity in, then what the goal
+ * in the plan's fields and those days mean together, when they differ (K429).
+ */
+const daysHint = computed(() => {
+  const inOrder = itemId.value ? sessionsLine(sync.order, props.section, itemId.value) : undefined
+  const goal = goalDaysText(goalNow.value, recommended.value.length)
+  return [inOrder, goal].filter(Boolean).join(' ') || undefined
+})
 function onDays(days: readonly Weekday[]): void {
   if (itemId.value === null) {
     newDays.value = days

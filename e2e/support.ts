@@ -191,6 +191,8 @@ function state() {
       detailRevs: {},
     },
     settings: null as Settings | null,
+    /** The order of the programmes as the API works it out (docs/api.md §3); null for none. */
+    order: null as object | null,
   }
 }
 
@@ -232,6 +234,7 @@ function stateReply(s: MockState) {
     detailsByWeek: by((d) => d.details),
     detailRevsByWeek: by((d) => d.detailRevs),
     settings: s.settings,
+    ...(s.order ? { order: s.order } : {}),
   }
 }
 

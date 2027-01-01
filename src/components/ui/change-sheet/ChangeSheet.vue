@@ -64,7 +64,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   /** The change is made: the run as the server sent it back. */
   done: [run: Run]
-  /** Show it in the plan (K148): the sheet goes away, and the plan shows the preview. */
+  /** Show it in the programme (K148): the sheet goes away, and the plan shows the preview. */
   'show-in-plan': [preview: ChangePreview, sentence: string]
 }>()
 
@@ -274,7 +274,7 @@ const ADD_FIELDS = computed<Field[]>(() => fieldsOf(props.run.kind))
   to a running programme in two steps on the Dialog card's panel. Step 1 is the change: what to
   change, its value, from which day, for how long and why, then Preview change. Step 2 is what the
   server says it does: the change in a sentence, each week it changes before → after, a hand-edit
-  it would meet with Drop it too, what stays, and Show it in the plan; then Back and Confirm
+  it would meet with Drop it too, what stays, and Show it in the programme; then Back and Confirm
   change. Nothing is written until Confirm change (spec P2), which sends the preview's rev; a
   stale rev brings the fresh preview with a line saying so. Closing at either step changes
   nothing. It is the Dialog card's panel, scrim and focus rules, with the step line above the
@@ -522,11 +522,11 @@ const ADD_FIELDS = computed<Field[]>(() => fieldsOf(props.run.kind))
             </section>
             <p class="text-(length:--set-text)">
               <TextLink href="#" data-testid="change-show-in-plan" @click.prevent="showInPlan"
-                >Show it in the plan</TextLink
+                >Show it in the programme</TextLink
               >
             </p>
             <InlineMessage v-if="stale" tone="info" data-testid="change-stale"
-              >The plan changed since this preview. Check it, then confirm.</InlineMessage
+              >The programme changed since this preview. Check it, then confirm.</InlineMessage
             >
           </template>
 

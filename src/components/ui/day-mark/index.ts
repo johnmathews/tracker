@@ -216,7 +216,7 @@ export interface DayMarkDay {
   note?: boolean
   /** A programme tracker's day before yesterday (programmes spec §8): its marks are evidence. */
   locked?: boolean
-  /** A recommended day still to do (K415), said only while the day has no mark. */
+  /** A planned day (K415), marked or not: the name says what the border's colour shows. */
   recommended?: boolean
   mark?: Mark | null
   /** The sets counted on a marked day (K198); 0 or absent for none. */
@@ -287,7 +287,7 @@ export function dayMarkLabel({
     `${name}, ${date}`,
     today && 'today',
     locked && 'locked',
-    recommended && !mark && 'recommended',
+    recommended && 'recommended',
     note && 'has a note',
     mark &&
       (count <= 0

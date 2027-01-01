@@ -21,6 +21,7 @@ import type { KnownSettings } from '@/lib/accountSettings'
 import { normalisePlanDays, withPlanDays, type Plans } from '@/lib/plans'
 import { sameDetails } from '@/lib/weekDetails'
 import { addDays, dateKey } from '@/lib/dates'
+import { offerFrom, orderFrom, type OrderOffer, type ProgrammeOrder } from '@/lib/programmeOrder'
 import { dayText, runsFromState, type RunSummary } from '@/lib/programmes'
 import { fingerprint } from '@/lib/fingerprint'
 import { TRACKER_TYPES, logMeasureOf, type Item } from '@/lib/trackerTypes'
@@ -128,6 +129,8 @@ export type ImportAdded = {
   rest?: number
   settings: boolean
   conversations: number
+  /** Whether the file's order of the programmes came in, only when it has one. */
+  order?: boolean
 }
 export type ImportOutcome =
   | { ok: true; added: ImportAdded }
@@ -141,6 +144,8 @@ const MAX_RETRY = 60_000
  * to pause sends one write rather than one per key.
  */
 export const DETAILS_DELAY = 1_000
+/** How long after the last mark sent the order is read again: a session's marks come together. */
+export const ORDER_DELAY = 1_000
 
 /** The earlier of two end weeks; null is no end. */
 function earlier(a: string | null, b: string | null): string | null {
@@ -181,6 +186,10 @@ export const useSyncStore = defineStore('sync', () => {
   const today = ref<string | null>(null)
   /** Each run's summary by its tracker's id, as `/api/state` last listed them. */
   const runs = ref<Record<string, RunSummary>>({})
+  /** The order of the programmes, as the server last worked it out; null for none. */
+  const order = ref<ProgrammeOrder | null>(null)
+  /** An order to start from, for an account with programmes and none. */
+  const orderOffer = ref<OrderOffer | null>(null)
 
   let base: Snapshot | null = null
   /**
@@ -215,6 +224,13 @@ export const useSyncStore = defineStore('sync', () => {
    * server's pins for an edit weren't this device's (JOH-9).
    */
   let reread = false
+  /** Running while the order waits to be read again after a mark (ORDER_DELAY). */
+  let orderTimer: ReturnType<typeof setTimeout> | undefined
+  /** The writes sent that may have moved the order, and how many of them the last read had. */
+  let orderWrites = 0
+  let orderRead = 0
+  /** Bumped when a saved order is taken, so a read from before it doesn't bring the old one back. */
+  let orderSaves = 0
   /** Bumped on every local change, so a read that raced one is discarded. */
   let changes = 0
   /** True while `adopt` replaces the stores' state, which is not a local change. */
@@ -228,19 +244,67 @@ export const useSyncStore = defineStore('sync', () => {
   const runsKey = () => RUNS_PREFIX + user.value
 
   /**
-   * Take the server's today and runs, and tell the trackers store which trackers are programmes.
-   * `persist` keeps them for the next start; an account with neither keeps nothing.
+   * Take the server's today, runs and order from its state or this device's copy of them, and tell
+   * the trackers store which trackers are programmes.
    */
-  function adoptRuns(
-    read: { today: string | null; runs: Record<string, RunSummary> },
-    persist: boolean,
-  ) {
+  function adoptRuns(from: unknown) {
+    const read = runsFromState(from)
     today.value = read.today
     runs.value = read.runs
+    order.value = orderFrom(isRecord(from) ? from.order : null)
+    orderOffer.value = offerFrom(isRecord(from) ? from.orderOffer : null)
     trackers.setProgrammes(Object.keys(read.runs))
-    if (!persist) return
-    if (read.today === null && !Object.keys(read.runs).length) removeKey(runsKey())
-    else writeKey(runsKey(), read)
+  }
+
+  /** Keep them for the next start; an account with none keeps nothing. */
+  function keepRuns() {
+    if (today.value === null && !Object.keys(runs.value).length) return removeKey(runsKey())
+    writeKey(runsKey(), {
+      today: today.value,
+      runs: runs.value,
+      ...(order.value && { order: order.value }),
+      ...(orderOffer.value && { orderOffer: orderOffer.value }),
+    })
+  }
+
+  /** Take an order the server just sent: a save's, or the newer one a save met. */
+  function takeOrder(v: unknown): void {
+    const taken = orderFrom(v)
+    if (!taken) return
+    orderSaves++
+    shown = null
+    order.value = taken
+    orderOffer.value = null
+    keepRuns()
+  }
+
+  /**
+   * The server works the order out from the marks, rest days and recommended days it has, so a
+   * programme's write sent to it may have moved the order: read it again once the marking pauses.
+   */
+  function orderMayMove(op: Queued): boolean {
+    return (
+      order.value !== null &&
+      (op.kind === 'tick' || op.kind === 'rest' || op.kind === 'details') &&
+      Object.hasOwn(runs.value, op.section)
+    )
+  }
+
+  function readOrderSoon(): void {
+    orderWrites++
+    clearTimeout(orderTimer)
+    orderTimer = setTimeout(() => {
+      orderTimer = undefined
+      void settleOrder()
+    }, ORDER_DELAY)
+  }
+
+  /** Read the order now when a write may have moved it. A read that began before the write hasn't
+   * got it, so once that one is in, there is another. */
+  async function settleOrder(): Promise<void> {
+    const gen = generation
+    if (orderRead !== orderWrites) await refreshing
+    if (gen === generation && orderRead !== orderWrites) await refresh()
   }
 
   /**
@@ -916,7 +980,10 @@ export const useSyncStore = defineStore('sync', () => {
         status.value = 'syncing'
         const outcome = await send(op, gen)
         if (gen !== generation || outcome === 'stop') return
-        if (outcome === 'done') outbox.dequeue(op)
+        if (outcome === 'done') {
+          outbox.dequeue(op)
+          if (orderMayMove(op)) readOrderSoon()
+        }
         retryDelay = FIRST_RETRY
         // A new revision, or the server's copy after a conflict, belongs in the cache. A mark, the
         // settings and a rest day bring neither.
@@ -953,7 +1020,12 @@ export const useSyncStore = defineStore('sync', () => {
         return
       }
       readPending = false
+      // This read shows the order after everything sent so far.
+      clearTimeout(orderTimer)
+      orderTimer = undefined
       const before = changes
+      const savesBefore = orderSaves
+      const writesBefore = orderWrites
       const res = await call<unknown>('GET', '/state')
       if (gen !== generation) return
       if (!res.ok) {
@@ -965,6 +1037,7 @@ export const useSyncStore = defineStore('sync', () => {
       retryDelay = FIRST_RETRY
       fresh.value = true
       reads.value++
+      orderRead = writesBefore
       // Most reads bring the answer already on show. Taking it again would redraw the
       // page and compare the whole account for nothing, once a minute.
       const answer = JSON.stringify(res.data)
@@ -973,7 +1046,11 @@ export const useSyncStore = defineStore('sync', () => {
         return
       }
       // The server's today and the runs are its own, whatever this device has queued.
-      adoptRuns(runsFromState(res.data), true)
+      const saved = orderSaves === savesBefore ? null : order.value
+      adoptRuns(res.data)
+      // An order saved while the read was in flight is newer than the reply's.
+      if (saved) [order.value, orderOffer.value] = [saved, null]
+      keepRuns()
       const state = stateFromApi(res.data, planner.currentWeekKey)
       blank.value = state !== null && state.settings === null
       // A change made while the read was in flight is newer than the reply: keep it.
@@ -981,7 +1058,7 @@ export const useSyncStore = defineStore('sync', () => {
       if (changes !== before || outbox.read().length) return
       if (state) {
         adopt(state)
-        if (!cacheFailed.value) shown = answer
+        if (!cacheFailed.value && !saved) shown = answer
       }
       // The account's settings, read now, have no press animation: this device's pick from
       // before K206 goes up once (K206). Only after a read: a cache can't say the account has none.
@@ -1044,6 +1121,7 @@ export const useSyncStore = defineStore('sync', () => {
       // them (§8.6), so a run imported here keeps its log and its locked days.
       ...(data.programmes ? { programmes: data.programmes } : {}),
       ...(data.runs ? { runs: data.runs } : {}),
+      ...(data.order ? { order: data.order } : {}),
     }
     const res = await call<ImportAdded>('POST', '/import', file)
     if (gen !== generation) return { ok: false, code: 'error' }
@@ -1077,7 +1155,7 @@ export const useSyncStore = defineStore('sync', () => {
     moveOldKeys({ name, week: planner.currentWeekKey, cacheKey: cacheKey(), outbox })
     const cached = normaliseState(parseJson(readKey(cacheKey())))
     if (cached) adopt(cached)
-    adoptRuns(runsFromState(parseJson(readKey(runsKey()))), false)
+    adoptRuns(parseJson(readKey(runsKey())))
     outbox.count()
     stopWatch = watch(contents(), capture)
     void refresh()
@@ -1115,6 +1193,9 @@ export const useSyncStore = defineStore('sync', () => {
     clearTimeout(retryTimer)
     clearTimeout(detailsTimer)
     detailsTimer = undefined
+    clearTimeout(orderTimer)
+    orderTimer = undefined
+    orderRead = orderWrites
     readPending = false
     retryDelay = FIRST_RETRY
     base = null
@@ -1132,6 +1213,8 @@ export const useSyncStore = defineStore('sync', () => {
     notice.value = null
     today.value = null
     runs.value = {}
+    order.value = null
+    orderOffer.value = null
     late = []
     lateRest = []
     reread = false
@@ -1232,6 +1315,10 @@ export const useSyncStore = defineStore('sync', () => {
     blank,
     today,
     runs,
+    order,
+    orderOffer,
+    takeOrder,
+    settleOrder,
     locked,
     start,
     stop,

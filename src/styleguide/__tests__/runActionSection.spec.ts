@@ -72,7 +72,7 @@ describe('ChangeSheetSection, the run sheet', () => {
       await step()
       await press(q('run-confirm'))
       await step()
-      expect(q('run-stale')!.textContent).toContain('The plan changed since this preview.')
+      expect(q('run-stale')!.textContent).toContain('The programme changed since this preview.')
       wrapper.unmount()
     } finally {
       vi.useRealTimers()

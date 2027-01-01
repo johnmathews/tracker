@@ -2,6 +2,7 @@ import { useAskStore } from '@/stores/ask'
 import { useDetailsStore } from '@/stores/details'
 import { usePlannerStore } from '@/stores/planner'
 import { useProgrammesStore } from '@/stores/programmes'
+import { useSyncStore } from '@/stores/sync'
 import { useTrackersStore } from '@/stores/trackers'
 import { isRecord, restToMasks } from '@/lib/storage'
 import { SECTIONS, isSection } from '@/lib/trackerTypes'
@@ -27,6 +28,8 @@ export type Additions = {
   conversations: number
   /** Library programmes whose id the account doesn't have yet. */
   programmes: number
+  /** The file's order of the programmes applies: the account has none (the API drops a bad one). */
+  order: boolean
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -49,6 +52,7 @@ export function useImportSummary() {
   const ask = useAskStore()
   const details = useDetailsStore()
   const library = useProgrammesStore()
+  const sync = useSyncStore()
 
   function additions(data: ExportData): Additions {
     const kinds = new Map(data.trackers.map((t) => [t.id, t.kind]))
@@ -92,6 +96,7 @@ export function useImportSummary() {
       programmes: (data.programmes ?? []).filter(
         (p) => isRecord(p) && typeof p.id === 'string' && !saved.has(p.id),
       ).length,
+      order: data.order !== undefined && sync.order === null,
     }
   }
 
@@ -107,7 +112,8 @@ export function useImportSummary() {
       a.goals ||
       a.limits ||
       a.conversations > 0 ||
-      a.programmes > 0
+      a.programmes > 0 ||
+      a.order
     )
   }
 
@@ -123,6 +129,7 @@ export function useImportSummary() {
       limits,
       conversations,
       programmes,
+      order,
     } = additions(data)
     // An item gains notes and fields only when it has no rows and the file brings a document for
     // it, so they count by item, not by week. The settings as Edit plan names them: Exercises a
@@ -136,6 +143,7 @@ export function useImportSummary() {
     if (goals) extras.push('your goals')
     if (limits) extras.push('your limits')
     if (programmes) extras.push(countOf(programmes, 'programme'))
+    if (order) extras.push('the order of your programmes')
     if (conversations) extras.push(`${countOf(conversations, 'conversation')} from Ask`)
     const extra = extras.length ? `, plus ${listed(extras)}` : ''
     return `Adds ${countOf(plans, 'weekly plan')} and ${countOf(ticks, 'marked day')}${extra}. Existing plans and marks stay as they are.`

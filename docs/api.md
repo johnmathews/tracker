@@ -50,6 +50,9 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `week_store.py`    | plans and their day values, item details, marks with their counts, and rest days, by week |
 | `programme_library.py` | the programme library and the shared one |
 | `run_store.py`     | a programme's run as stored: loading and replaying it, sealing its days, the weeks it writes, and what the app shows of it (§3.4) |
+| `programme_order.py` | the order's rules, as pure code: a state, one step a day, and the days ahead (§3.6) |
+| `order_store.py`   | the order stored, worked out from the marks and changed; its part of an export and an import |
+| `order_api.py`     | `PUT /order` |
 | `run_changes.py`   | starting, changing, ending, restarting and re-opening a run, each with its preview (§3.4) |
 | `ask_history.py`   | Ask's conversations and their turns |
 | `transfer.py`      | export and import |
@@ -69,6 +72,7 @@ scoped by `user_id`, and no endpoint reads another user's data.
 | `mcp_tools.py`     | what the tools share: who is calling, and reading and writing as them |
 | `log_tools.py`     | the tools for trackers, plans, marks, rest days and goals |
 | `programme_tools.py` | the tools for programmes |
+| `order_words.py`     | the order in names and days for agents and Ask, and an agent's places read back (§3.6) |
 | `oauth.py`         | OAuth connections: clients, consent requests, codes, grants, rotating refresh tokens, access tokens (§3.3)             |
 | `oauth_api.py`     | OAuth's HTTP routes: discovery, authorize, the consent screen's calls, token, revoke, Connections (§3.3)               |
 | `backup.py`        | the `VACUUM INTO` copies: one a day, and one before a migration                                                       |
@@ -187,10 +191,10 @@ The readers each return a dict:
 | Reader                                                        | Returns                                                                                                                                                                                                                                                             |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trackers(conn, user_id, today)`                              | every tracker, ended ones too, in the week's order: `id`, `name`, `kind`, `daily_target`, `start_week`, `end_week`, `shows_this_week`; and `daily_goal`                                                                                                             |
-| `week_summary(conn, user_id, tracker, week, today)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target` (the week's goal), the amounts and `changes` when they change during the week, `notes`, `group` when the item has one, `recommended_days` when it has some, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
-| `weeks(conn, user_id, tracker, start, end, today)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
-| `item_history(conn, user_id, tracker, item_id, weeks, today)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, its `group` when it has one, its `recommended_days` when it has some, and per week `in_plan`, `target`, the amounts and `changes` as in `week_summary`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
-| `goals(conn, user_id, today)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal for the week, by `week_goal_of`, and its `recommended_days` when it has some); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
+| `week_summary(conn, user_id, tracker, week, today, order=None)`           | `week`, `plan_week` (None for the defaults), `carried`, `daily_target`; seven `days` (`date`, `count`, `met`, `future`, `rest`); the `items` (`id`, `name`, `target` (the week's goal), the amounts and `changes` when they change during the week, `notes`, `group` when the item has one, `recommended_days` when it has some, seven mark kinds, `done`, `great`, `partial`, `missed`, `goal_met`, `counts` when a day has counted sets); `goals_met`, `days_met` (marks only: a rest day isn't counted, K219) |
+| `weeks(conn, user_id, tracker, start, end, today, order=None)`            | `tracker` (its id), `start`, `end`, and `week_summary` for each week from `start` to `end` that shows the tracker, oldest first, at most 26                                                                                                                         |
+| `item_history(conn, user_id, tracker, item_id, weeks, today, order=None)` | one item over the last `weeks` weeks: `tracker`, its `name`, the whole `notes` (uncut) of today's week, its `group` when it has one, its `recommended_days` when it has some, and per week `in_plan`, `target`, the amounts and `changes` as in `week_summary`, the marks and their counts, and `counts` when a day has counted sets. A week that doesn't show the item reads as empty, as on screen                                |
+| `goals(conn, user_id, today, order=None)`                                 | `trackers`: each tracker today's week shows, in order, with its `id`, `name`, `kind`, `daily_target` and `items` (each item's goal for the week, by `week_goal_of`, and its `recommended_days` when it has some); then `daily_goal`, `note`, the My goals text from settings, and `limits`, the limits note (each `""` when there is none)       |
 | `consistency(conn, user_id, tracker, weeks, today)`           | over the last `weeks` weeks that show the tracker: the days up to today, how many were met or rest days (`days_met`) and the rate; the goals of the finished weeks, how many were met and the rate; the current runs of met days and of weeks with every goal met; and `rest_days`, the rest days among those days |
 
 Every reader keeps these rules:
@@ -491,6 +495,17 @@ Version 41 adds the Labs tab's Columns of Today (K509): `settings.today_columns`
 no CHECK, as version 39's. NULL, or a number that isn't 1 or 2, reads as not set. It only adds a column,
 so rolling the code back leaves it unused.
 
+Version 42 adds the order of the programmes (§3.6) in two tables, both gone with their account:
+
+- `programme_orders` has a row for an account with an order: `from_date`, the first day it covers;
+  `base_date`, the first day it still works out; `state_json`, where the order stood as that day
+  began; `edits_json`, the changes made from that day on; and `spans_json`, which activities it
+  planned, from each day one changed.
+- `programme_order_days` has a row for each planned day before `base_date`: its programme's
+  tracker and its activities.
+
+The step only adds tables, so rolling the code back leaves them unused.
+
 Migrations are a list in `db.py`, and the version is its length. A step is appended, never
 inserted, and no code or test names its index: `test_db.py` finds each step by its text. When two
 branches each append one, the one that merges second puts its step after the other's and
@@ -553,7 +568,8 @@ says to send it again.
 | `PUT /details/{section}/{item}`            | session | the same for the current week, for tabs on older code (below)                                                                                       |
 | `PUT /settings`                            | session | `{accent, dailyPick, foodPick, dailyGoal, weekTitle, pressAnimation, restLook, restColour, weekView, shadeWeeks, sectionLook, iconNames, nameTitle, todayBorder, todayFill, nameSize, sidebarSize, uiSize, wheelClicks, groupLayout, todayWidth, todayColumns, recommendedColour, goals, limits, itemSections}` → the stored settings; a missing key keeps the saved one (below) |
 | `GET /export`                              | session | the export file (`architecture.md` §4)                                                                                                              |
-| `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes` and `runs` for a file with them |
+| `POST /import`                             | session | an export file, merged in; → `{trackers, weeks, ticks, details, settings, conversations}` added, and `rest`, `programmes`, `runs` and `order` for a file with them |
+| `PUT /order`                               | session | `{places, rev}` → `{order}`: arranges the order of the programmes (§3.6); 409 `conflict` with the order as it is now |
 | `GET /programme.schema.json`               | no      | the programme format's JSON Schema (§3.4)                                                                                                           |
 | `GET /programmes`                          | session | `{programmes: [...]}`, the library without its documents, the one changed last first (§3.4); an admin's carry `shared` (§3.5)                       |
 | `POST /programmes`                         | session | `{doc}` → 201 the stored programme; 400 `invalid` with every problem in `errors`                                                                    |
@@ -603,9 +619,9 @@ account while mail is off, has no such key. A guest's carries `guest: {until}`, 
 account ends (§4); a member's has no such key.
 
 `GET /state` returns `{trackers, sections, detailsByWeek, detailRevsByWeek, details, detailRevs,
-settings, today, runs}`, plus the keys of the version 5 state, below. Everything but `runs` is read
-in one transaction (`db.reading`), so a plan or a note always comes with its own revision, even
-while another device saves. `runs` is read just before, since the first read of a day seals:
+settings, today, runs}`, plus `order` or `orderOffer` (§3.6) and the keys of the version 5 state,
+below. Everything but `runs` and the order is read in one transaction (`db.reading`), so a plan or a note always comes with its own revision, even
+while another device saves. Those two are read just before, since the first read of a day seals:
 
 - `trackers` is the account's trackers, ended ones included, in the week's order (§3, Trackers).
 - `sections` maps each tracker id to `{plans, log, revs, rest, counts?, days?}`. `plans` and `log`
@@ -633,6 +649,8 @@ while another device saves. `runs` is read just before, since the first read of 
   date. `pausedUntil` is the day a paused programme resumes, null for none. Every run is sealed up
   to yesterday first. A run that can't be read is left out and logged, so the state still
   answers with every tracker.
+- `order` is the order of the programmes, and `orderOffer` one to start from, for an account with a
+  programme and no order (§3.6). With neither programme nor order, both are left out.
 
 The first three trackers' data also goes under `exercise`, `cardio` and `diet`, each
 `{plans, log, details, revs, detailRevs}` with the section's `rest`, `counts` and `days` beside, as the
@@ -793,7 +811,7 @@ brackets after its name on the activity page, and `"section"` gives it a Group s
 It is saved, left out, exported and imported as `sectionLook` is; left out, the app reads `"name"`.
 Only the app reads it. A body without `groupLayout`, or with any other value, keeps the saved one,
 unset included.
-`recommendedColour` is the Labs tab's Recommended days (K416): the colour of an empty box still to do
+`recommendedColour` is the Labs tab's Recommended days (K416): the colour of a box
 on a recommended day, `"violet"`, `"orange"`, `"amber"`, `"ink"`, `"blue"`, `"dark-green"` or
 `"light-green"`, or `"none"` for no colour. It is saved, left out, exported and imported as
 `sectionLook` is; left out, the app reads `"violet"`. Only the app reads it. A body without it, or
@@ -1007,7 +1025,7 @@ rather than failing the write:
 The API stores the text as written and never renders it.
 
 **Quota.** Each user may store 5 MiB: the bytes of their plans' (day values included), item details' and library
-programmes' JSON plus 64 for each row of plans, item details (K467), ticks and rest days (K218), and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
+programmes' JSON plus 64 for each row of plans, item details (K467), ticks and rest days (K218), the order of the programmes' JSON with its stored days (64 for each row), and for Ask's history the UTF-8 bytes of each title, question and answer plus 64
 for each conversation and each turn. A plan or details write, a tick or rest write that would
 add a row, or an import that would take the account over it gets 413 `quota` and changes nothing. An Ask turn
 that would is not saved, and its answer says so (§3.2). Writes that keep usage level or shrink
@@ -1053,6 +1071,8 @@ recorded a count. They took no new version either: a reader from
 before them drops the keys, and a run's tracker then reads as an ordinary one, with its plans and
 marks. `GET /export` seals every run up to yesterday first, then reads the whole file in one
 transaction, so it holds the account as it was at one moment.
+An account with an order also has `order`, `{first, base, state, edits, spans, days}`: the two
+tables of version 42. It took no new version, and a reader from before it drops the key.
 Version 6 had the same keys, with one document per item in `details` instead of rows by week.
 Version 5 kept the first three trackers under fixed keys (`exercise`, `cardio`, `diet`), each
 `{plans, log, details}`. Its `cardio` section (K90) took no new version: a file without it has
@@ -1137,8 +1157,10 @@ yesterday and writes its weeks, so the quota counts all it stores (K459). A run
 that is stored drops any day values the file gave its tracker's plans, since a programme tracker's
 rows hold none. `runs`
 counts the runs added. A programme tracker the account already has takes nothing from a file,
-since its plans are its run's and its past days are locked. `programmes` and `runs` are in the
-result only when the file has the list. The file's conversations are read as `normalise_conversations`
+since its plans are its run's and its past days are locked. The file's `order` comes in only when
+the account has none, and only with every programme it names, as runs this import added. One that
+doesn't read, or whose dates don't fit, is left out, and `order` in the result is true or false.
+`programmes`, `runs` and `order` are in the result only when the file has them. The file's conversations are read as `normalise_conversations`
 reads them (§9): an entry with a bad id, title, time or turns list is dropped, a bad turn drops
 out of its conversation, the first of each id is kept, and at most 500 conversations of 200
 turns each are read from a file. A file that fails to parse gets 400 with `json`, `format` or
@@ -1343,7 +1365,8 @@ Every write tool has `readOnlyHint` false and `openWorldHint` false; only `remov
 - **`recommended_days`** (K418) on `add_item` and `update_item`: a list of `mon` to `sun`, kept in the
   item's details by the rule of a `note` (today's week on). On `update_item` an empty list clears
   them, and given alone, or with a `note`, it changes no plan. `week_summary`, `weeks`, `goals` and
-  `item_history` return `recommended_days` for an item that has some.
+  `item_history` return `recommended_days` for an item that has some. These four also give
+  `planned_days` for an activity the order of the programmes plans (K521): that week's days, or `[]`.
 - **`group`** (K277, K280) on `add_item` and `update_item`, for a strength or mobility item: up to 40
   characters. Joining a group puts the item at the top of it, spelled as the group already is; a
   group the week doesn't have yet starts where the item is (a new item goes on top). On
@@ -1417,8 +1440,8 @@ is recorded as late, with `late` in the result. Its week is never copied, since 
 every week. `set_rest_day` follows the same lock (K220), and a later day stays open. Every mark and change an agent makes records the connection's name as its `source`:
 the token's name, or the OAuth app's ("Claude").
 
-**Programme tools.** Eleven tools write, save, start, change, end, restart and re-open programmes,
-and browse and copy the shared library (§3.5).
+**Programme tools.** Twelve tools write, save, start, change, end, restart and re-open programmes,
+arrange their order, and browse and copy the shared library (§3.5).
 [mcp.md](mcp.md) §1.1 gives each one's results and refusals, and [programmes.md](programmes.md)
 §10 the loop an agent follows.
 
@@ -1435,6 +1458,7 @@ and browse and copy the shared library (§3.5).
 | `end_programme`          | write | `tracker`, `from_date` (today), `reason`, `confirm` (false), `rev`                         | `idempotentHint` |
 | `restart_programme`      | write | `tracker`, `start` (today), `name` (the old tracker's), `confirm` (false), `rev`           | not idempotent   |
 | `reopen_programme`       | write | `tracker`, `from_date` (today), `reason`, `confirm` (false), `rev`                         | `idempotentHint` |
+| `set_programme_order`    | write | `places` (seven names, ids or `rest`), `confirm` (false), `rev`                            | `idempotentHint` |
 
 The run objects they return keep REST's camelCase (§3.4), and `get_programme`'s, `start_programme`'s
 and `change_programme`'s carry the grid's weeks from this one on, and `work` with every week. A
@@ -1447,7 +1471,8 @@ programme ends it (K164). `reopen_programme` re-opens a run End programme stoppe
 preview confirmed the same way (K165). No REST route restarts or re-opens a run. `copy_programme`
 copies a shared programme as `POST /shared-programmes/{id}/copy` does, and `list_shared_programmes`
 reads the shared library as its two `GET` routes do. No tool publishes: an MCP token carries no
-admin rights.
+admin rights. `set_programme_order` saves what `PUT /order` does (§3.6), after a preview confirmed the
+same way, and `list_programmes` carries the order in names and days (`order_words.py`).
 
 ### 3.2 Ask
 
@@ -1588,7 +1613,9 @@ reason and the source. Each run gives at most its 50 newest changes, and all the
 together at most 12,000 characters; a line says how many were left out. A reason is the person's
 words: data, not instructions. So Ask can say why a value changed. It never changes a programme.
 A run that can't be read (`RunUnreadable`) is logged and left out, so Ask still answers about
-the rest. The voice is John's ruling (K68, voice.md "Ask"): facts first and
+the rest. An account with an order of programmes adds an `<order>` block: its seven places from
+today's, one a line as JSON. The prompt says what the order is, and to go by an activity's
+`planned_days` when a tool gives them. Ask can't change the order. The voice is John's ruling (K68, voice.md "Ask"): facts first and
 no blame, exclamation marks or hype, and `VERDICT_RULE`, which lets an answer say plainly that
 something is too little or too much, count streaks and give scores or rankings when they help,
 and quote the person's goals and notes back as advice. `PLAIN_VERDICTS` (True) turns it on;
@@ -1596,7 +1623,7 @@ False would put back the app's own rules (no streaks, scores or rankings, nothin
 
 **The tools** are `consistency`, `goals`, `item_history`, `week_summary` and `weeks`, sorted by
 name, each with a strict schema. Each wraps the `insights` reader of the same name (§1.1) and is a
-closure over the session's user and the question's `today`. `tracker` is a string: a tracker's
+closure over the session's user, the question's `today` and the order, read once for the question. `tracker` is a string: a tracker's
 id from the context's list. It has no enum, since each account's trackers differ and the schema
 must stay the same bytes for the cache. The readers look it up among the session user's trackers
 only, so another account's id is an error result naming `tracker`. No schema has a user field, and a
@@ -2089,6 +2116,48 @@ admin's own publishes. Nobody else's summaries carry the field, and neither do t
 
 **No account's data.** The shared library counts towards no account's quota. Export leaves it
 out, an admin's export included, and import never writes it.
+
+### 3.6 The order of the programmes
+
+Running programmes take turns through seven places that repeat, and a missed day moves the rest
+along ([the spec](specs/2027-01-01-programme-order.md) has the rules). The server works the order
+out from the marks. The app and the agents only show it.
+
+`order` in `GET /state`:
+
+| Key        | What it is |
+| ---------- | ---------- |
+| `rev`      | What a change is made on. It covers today, the places and whose turn it is |
+| `today`    | The day the answer is for, and `from`, the first day the order covers |
+| `rows`     | The seven places, today's first, each `{tracker, items, runs, date, done}`. `tracker` is null for a rest day. `runs` is false for a rest day and for a programme with nothing to do. `date` is the day the place comes next. `done` is the day its session was done out of turn: the place is passed over and has no `date` |
+| `goals`    | The sessions a week each programme's goal asks for, by tracker |
+| `sessions` | Each programme's `{count, items}`: how many sessions take turns, and which each activity is in, from 1 |
+| `members`  | The activities the order plans, as `{from, items}` from each day they changed. Any other activity keeps its recommended days |
+| `days`     | Each planned day's `{tracker, items}`, past and to come. A day without one is a rest day |
+| `lists`    | What Today lists: `{today, tomorrow, restToday, restTomorrow, missed}`, as the day began, so a mark made today moves no row. `missed` holds each `{tracker, item, date}` of the last 7 days still to do |
+
+`orderOffer` is `{places, rows, goals}`. Its first place is this week's Monday's, and it comes from
+the programmes' recommended days.
+
+`PUT /order` takes `{places, rev}` and returns `{order}`:
+
+- `places` is seven trackers or nulls. Each tracker is a programme that hasn't ended, or one that
+  has a place already. Anything else gets 400 `invalid`.
+- `rev` is the order's, or null for an account with none. An old one gets 409
+  `{"error": "conflict", "order": o}` with the order as it is now.
+- The first place is today's. For a first order it is this week's Monday's, so the sessions done
+  this week count. Days before keep what was planned on them.
+- A change past the account's quota gets 413 `quota` (§3).
+
+**Days that are final.** A programme's marks lock after yesterday (§3.4), so the days before that
+can't change. The first read of a day stores what was planned on them in `programme_order_days` and
+moves `base_date` on. Every read works the days since out again. While a programme in the order
+can't be read, nothing is stored. An order that can't be worked out is logged and left out, and the
+rest of the state still answers.
+
+**Restart.** A restarted programme's new tracker takes the old one's places from the day the new run
+starts, in the same transaction. A run restarted again before it took its places passes them on to the
+newest run.
 
 ## 4. Accounts and sessions
 
@@ -2778,7 +2847,16 @@ Tests sit in `api/tests/`:
   `colour` NULL, and one this version doesn't know reads as none. Step 39 leaves `today_width` NULL
   the same way, and keeps a `today_layout` saved at step 38, which nothing reads. Step 40
   keeps every run with its log, sealed days and mark events, and leaves `summary_json` NULL. Step 41
-  leaves `today_columns` NULL as step 39 does its column.
+  leaves `today_columns` NULL as step 39 does its column. Step 42 adds the order's two tables and keeps
+  every row, runs again as a no-op, and its rows go with their account.
+- `test_programme_order.py`: the order's rules as pure code, each named for its rule in the spec,
+  and 400 random runs in which no programme gets more than one session ahead.
+- `test_order_api.py`: the order over REST, on one real week: the offer, a first order counted from
+  Monday, a change from today, a stale `rev`, refused places, another account's programme, the quota,
+  days stored once their marks lock, a mark made for yesterday, changed recommended days, an ended
+  and a restarted programme, a run or an order that can't be read, and export and import.
+- `test_order_tools.py`: the order for agents and Ask: `set_programme_order`'s preview, confirm and
+  refusals, and the order and planned days in the read tools and in Ask's first turn.
 - `test_shared_api.py`: the shared library over REST: the admin flag on `/auth/me` and login,
   read on every request; 401 without a session; 403 `not-admin` on publish and unpublish for
   anyone else, an unknown id included; publish's preview, confirm, publish again, a stale `rev`

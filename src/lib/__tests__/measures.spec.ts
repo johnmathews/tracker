@@ -11,7 +11,6 @@ import {
   markCounts,
   nextMark,
   prevMark,
-  recommendedLeft,
   totalFor,
 } from '@/lib/tracker'
 import {
@@ -84,23 +83,6 @@ describe('what counts (K425)', () => {
     const week = { w: ['great-solid', 'partial-solid', 'missed-solid', _, _, _, _] as Mark[] }
     expect(goalsMet('food', [FISH], week)).toBe(0)
     expect(goalsMet('strength', [FISH], week)).toBe(1)
-  })
-
-  it('leaves an answered day out of the days still to do, green or not', () => {
-    const left = (marks: (Mark | null)[]) =>
-      recommendedLeft('food', VEG, { w: marks }, {}, ['mon', 'wed', 'sat'])
-    // Bad on Monday: answered, but it doesn't count, so the others are still to do.
-    expect(left(['missed-solid', _, _, _, _, _, _])).toEqual([
-      false,
-      false,
-      true,
-      false,
-      false,
-      true,
-      false,
-    ])
-    expect(left(['great-solid', 'partial-solid', _, _, _, _, _]).some(Boolean)).toBe(true)
-    expect(left(['great-solid', 'great-solid', _, _, _, _, _]).some(Boolean)).toBe(false)
   })
 })
 

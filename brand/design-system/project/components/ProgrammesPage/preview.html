@@ -1,4 +1,4 @@
-<!-- @dsCard group="Screens" height=7600 subtitle="The Programmes page: tabs for Started, Library and Add; a run running and one paused; the library, with a programme opened in place to start, the plan as its preview, then the shared library; the admin's More menu and Publish; a pasted programme with its problems listed (K147, K171); Edit on each Library row, Build a programme on Add, and the empty Library's line (spec R2, R3)" -->
+<!-- @dsCard group="Screens" height=8300 subtitle="The Programmes page: tabs for Started, Order, Library, Reference and Add; a run running and one paused; the library, with a programme opened in place to start, the plan as its preview, then the shared library; the admin's More menu and Publish; a pasted programme with its problems listed (K147, K171); Edit on each Library row, Build a programme on Add, and the empty Library's line (spec R2, R3)" -->
 <!doctype html>
 <html lang="en">
   <head>
@@ -216,6 +216,88 @@
         width: 22px;
         height: 22px;
         color: var(--ink-secondary);
+      }
+      /* The order (the OrderList card): seven places, each moved by its grip. */
+      .ord {
+        display: grid;
+        grid-template-columns: auto fit-content(300px) minmax(0, 1fr) auto;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .ord li {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: center;
+        min-height: 76px;
+        padding: 8px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .ogrip {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: 0 8px 0 -10px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--ink-secondary);
+        cursor: grab;
+      }
+      .ogrip:hover {
+        background: var(--tile);
+        color: var(--ink);
+      }
+      .ogrip svg {
+        width: 24px;
+        height: 24px;
+      }
+      .opick {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-self: start;
+        gap: 8px;
+        min-height: 44px;
+        margin-right: 24px;
+        border-radius: var(--radius-sm);
+        font-size: 22px;
+        line-height: 29px;
+        font-weight: 600;
+      }
+      .opick.orest {
+        font-weight: 400;
+      }
+      .opick svg {
+        width: 18px;
+        height: 18px;
+        color: var(--ink-secondary);
+      }
+      .opick select {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+      .opick option {
+        background: var(--panel);
+        color: var(--ink);
+      }
+      .opick:has(select:focus-visible) {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+      .owhen {
+        padding-left: 24px;
+        white-space: nowrap;
+      }
+      .onow {
+        color: var(--ink);
+        font-weight: 600;
       }
       /* A library programme: its name, kind, weeks and activities, a line about it, its actions. */
       .lib {
@@ -759,6 +841,31 @@
         }
         .tabs {
           margin-top: 20px;
+          column-gap: 16px;
+        }
+        .ord {
+          grid-template-columns: auto minmax(0, 1fr) auto;
+        }
+        .ogrip {
+          grid-row: 1 / span 2;
+          margin-right: 2px;
+        }
+        .opick {
+          grid-column: 2;
+          margin-right: 0;
+          font-size: 18px;
+          line-height: 24px;
+        }
+        .ord .pm {
+          grid-column: 2 / -1;
+          grid-row: 2;
+          font-size: 16px;
+          line-height: 22px;
+        }
+        .ord .owhen {
+          grid-column: 3;
+          grid-row: 1;
+          padding-left: 12px;
         }
         .tabs button {
           font-size: 18px;
@@ -914,6 +1021,13 @@
 
     <div class="gap"></div>
     <p class="variant label">
+      Order: the places the programmes and rest days take turns in, today's first. The OrderList
+      card has its states
+    </p>
+    <div class="stage" data-page data-tab="order"></div>
+
+    <div class="gap"></div>
+    <p class="variant label">
       Library: three programmes, each with Preview and start, Edit, Duplicate and Remove. Edit
       opens the programme in the builder (the ProgrammeBuilder card). Press Preview and start
     </p>
@@ -977,6 +1091,8 @@
           left: '<path d="m15 18-6-6 6-6"/>',
           back: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
           right: '<path d="m9 18 6-6-6-6"/>',
+          down: '<path d="m6 9 6 6 6-6"/>',
+          grip: '<circle cx="9" cy="12" r="1"/><circle cx="9" cy="5" r="1"/><circle cx="9" cy="19" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="15" cy="5" r="1"/><circle cx="15" cy="19" r="1"/>',
           play: '<polygon points="6 3 20 12 6 21 6 3"/>',
           copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
           trash:
@@ -1117,6 +1233,19 @@
         const runs = () =>
           `<ul class="plist" aria-label="Started" data-testid="programmes-running">${RUNS.map((r) => `<li data-testid="programme-run" data-state="${r.state}"><a class="rl" href="#/programme/${r.tracker}"><span class="pn">${r.name}</span><span class="pm">${r.meta}</span>${ic('right')}</a></li>`).join('')}</ul>`
 
+        // The order (the OrderList card has its states): a grip, the programme, its session, its day.
+        const PLACES = [
+          ['Beginner 5×5', 'Squat, Bench press, Barbell row', 'Today'],
+          ['Couch to 5K', 'Walk and run', 'Tomorrow'],
+          ['Rest', '', 'Fri 18 Dec'],
+          ['Beginner 5×5', 'Squat, Overhead press, Deadlift', 'Sat 19 Dec'],
+          ['Couch to 5K', 'Walk and run', 'Sun 20 Dec'],
+          ['Beginner 5×5', 'Squat, Bench press, Barbell row', 'Mon 21 Dec'],
+          ['Rest', '', 'Tue 22 Dec'],
+        ]
+        const order = () =>
+          `<ol class="ord" aria-label="Order" data-testid="programmes-order">${PLACES.map(([name, acts, when], i) => `<li data-testid="order-row"><button type="button" class="ogrip" aria-label="Move ${name}">${ic('grip')}</button><span class="opick${name === 'Rest' ? ' orest' : ''}"><span>${name}</span>${ic('down')}<select aria-label="Place ${i + 1}">${['Beginner 5×5', 'Couch to 5K', 'Rest'].map((n) => `<option${n === name ? ' selected' : ''}>${n}</option>`).join('')}</select></span><span class="pm">${acts}</span><span class="pm owhen${i ? '' : ' onow'}">${when}</span></li>`).join('')}</ol>`
+
         const grid = (id) => {
           const head = `<tr><th class="act" scope="col"><span class="vh">Activity</span></th>${WEEKS.map((w) => `<th class="wk" scope="col" data-week="${w.n}"><span class="wn">Week ${w.n}</span><span class="wd">${w.d}</span>${w.deload ? '<span class="wt">Deload</span>' : ''}</th>`).join('')}</tr>`
           const rows = ACTS.map(
@@ -1182,6 +1311,7 @@
 
         const TABS = [
           ['running', 'Started'],
+          ['order', 'Order'],
           ['library', 'Library'],
           ['reference', 'Reference'],
           ['add', 'Add'],
@@ -1200,7 +1330,9 @@
             const body =
               s.tab === 'running'
                 ? runs()
-                : s.tab === 'library'
+                : s.tab === 'order'
+                  ? order()
+                  : s.tab === 'library'
                   ? library(s, id)
                   : s.tab === 'reference'
                     ? reference(s.copied)

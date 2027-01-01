@@ -35,6 +35,7 @@ import ChipSection from './sections/ChipSection.vue'
 import SectionHeaderSection from './sections/SectionHeaderSection.vue'
 import WeekGridSection from './sections/WeekGridSection.vue'
 import RowGripSection from './sections/RowGripSection.vue'
+import OrderListSection from './sections/OrderListSection.vue'
 import GroupRowSection from './sections/GroupRowSection.vue'
 import GroupFieldSection from './sections/GroupFieldSection.vue'
 import RecentWeeksSection from './sections/RecentWeeksSection.vue'
@@ -343,6 +344,13 @@ export const SECTIONS: readonly StyleGuideSection[] = [
     summary:
       'A row’s grip in Edit plan: a 44px button that moves its row up and down the week’s plan, by pointer or by keyboard.',
     component: RowGripSection,
+  },
+  {
+    id: 'sg-order-list',
+    title: 'OrderList',
+    summary:
+      'The order of the programmes: seven places that repeat, today’s first, each moved by its grip and each holding a running programme or a rest day.',
+    component: OrderListSection,
   },
   {
     id: 'sg-group-row',

@@ -300,7 +300,7 @@ describe('the words around problems and failures', () => {
     )
     expect(failureText({ kind: 'auth' })).toBe('Your session has ended. Sign in again.')
     expect(failureText({ kind: 'conflict', body: { rev: 1 } })).toBe(
-      'The plan changed on another device. Check it, then try again.',
+      'The programme changed on another device. Check it, then try again.',
     )
     expect(failureText({ kind: 'refused', status: 413, code: 'quota' })).toBe(
       'Your account is full, so nothing was saved.',

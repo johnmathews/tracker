@@ -26,6 +26,7 @@ import StateExample from '../parts/StateExample.vue'
 const marks = reactive<Record<string, Mark | null>>({
   empty: null,
   recommended: null,
+  recommendedGreat: 'great',
   great: 'great',
   partial: 'partial',
   missed: 'missed',
@@ -168,15 +169,26 @@ const SCRIBBLES: { day: string; date: string; mark: Mark; count: number }[] = [
           @toggle="(p: Press) => step('empty', p)"
         />
       </StateExample>
-      <StateExample state="Empty, on a recommended day still to do (K415)">
+      <StateExample
+        v-for="[key, state, date] in [
+          [
+            'recommended',
+            'Empty, on a planned day (K415): its border is thicker folded',
+            'Saturday 24',
+          ],
+          ['recommendedGreat', 'Great, on a planned day: it keeps the colour', 'Monday 19'],
+        ]"
+        :key="key"
+        :state="state!"
+      >
         <DayMark
-          id="sg-day-mark-recommended"
+          :id="`sg-day-mark-${key}`"
           data-recommended-colour="violet"
           name="Push-ups"
-          date="Saturday 24 October"
-          :mark="marks.recommended!"
+          :date="`${date} October`"
+          :mark="marks[key!] ?? null"
           recommended
-          @toggle="(p: Press) => step('recommended', p)"
+          @toggle="(p: Press) => step(key!, p)"
         />
       </StateExample>
       <StateExample state="Great">

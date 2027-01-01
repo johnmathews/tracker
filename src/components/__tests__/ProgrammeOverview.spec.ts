@@ -317,7 +317,7 @@ describe('Re-open, Restart and Cancel the end (K168)', () => {
     expect(inDoc('run-stale')).toBeNull()
     await click(inDoc('run-confirm'))
     expect(inDoc('run-sheet')!.dataset.step).toBe('2')
-    expect(inDoc('run-stale')!.textContent).toContain('The plan changed since this preview.')
+    expect(inDoc('run-stale')!.textContent).toContain('The programme changed since this preview.')
     expect(rows()[0]![2]).toBe('Fri 13 Nov, week 4')
     await click(inDoc('run-confirm'))
     expect(reopenCalls().at(-1)!.body).toMatchObject({ preview: false, rev: 'o2' })
@@ -595,7 +595,7 @@ describe('opened by the sidebar’s Add activity, or A (K511)', () => {
   })
 })
 
-describe('Show it in the plan (K148)', () => {
+describe('Show it in the programme (K148)', () => {
   async function showInPlan() {
     await openOverview()
     await press(cell('row', 6).querySelector('button')!)
@@ -658,7 +658,9 @@ describe('Show it in the plan (K148)', () => {
     }
     await click(inDoc('change-preview-confirm'))
     expect(inDoc('change-sheet')!.dataset.step).toBe('2')
-    expect(inDoc('change-stale')!.textContent).toContain('The plan changed since this preview.')
+    expect(inDoc('change-stale')!.textContent).toContain(
+      'The programme changed since this preview.',
+    )
     expect(inDoc('change-preview-bar')).toBeNull()
   })
 })

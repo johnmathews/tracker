@@ -699,8 +699,8 @@
 
 /*
  * Recommended days' colour (K416). App sets `data-recommended-colour` on <html> from Settings › Labs
- * › Recommended days, Violet by default, and these rules point `--recommended` (the border of an
- * empty box still to do on a recommended day, K415) at the colour's token. A Labs swatch sets its
+ * › Recommended days, Violet by default, and these rules point `--recommended` (the border of a
+ * planned day's box, K415) at the colour's token. A Labs swatch sets its
  * own. None sets nothing: the week then marks no day as recommended.
  */
 [data-recommended-colour='violet'] {
@@ -1894,7 +1894,7 @@ table[data-slide-copy] > tbody > tr > th {
      the nearest `data-today-border` (the root's, or a Labs swatch's own). */
   --color-today: var(--today-line);
   --color-today-on: var(--today-on);
-  /* A recommended day still to do (K415): its box's border, from the nearest
+  /* A planned day (K415): its box's border, from the nearest
      `data-recommended-colour` (the root's, or a Labs swatch's own). */
   --color-recommended: var(--recommended);
   /* A tracker's colour (K434): the element that shows it sets `--tracker` (trackerTint). */

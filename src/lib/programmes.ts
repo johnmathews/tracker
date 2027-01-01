@@ -597,7 +597,7 @@ export function failureText(error: ApiError, making?: 'run' | 'programme'): stri
   }
   if (error.kind === 'auth') return 'Your session has ended. Sign in again.'
   if (error.kind === 'conflict') {
-    return 'The plan changed on another device. Check it, then try again.'
+    return 'The programme changed on another device. Check it, then try again.'
   }
   switch (error.code) {
     case 'quota':

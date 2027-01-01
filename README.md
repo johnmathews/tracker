@@ -9,11 +9,10 @@
 
 ## 1. What it does
 
-- **Today.** The app opens on Today, the screen before your trackers. First come
-  the activities with today among their recommended days, each with its plan beside it. **Any day
-  this week** lists those with no recommended days, and those with fewer recommended days left than
-  the goal still needs. An activity whose goal the other days already meet is on neither list. Each
-  row has today's box, the same one as in the tracker. A press on a tracker's name goes to that
+- **Today.** The app opens on Today, the screen before your trackers. First comes
+  what is for today, each with its plan beside it: the session the order of your programmes gives
+  today, the activities recommended today, and those with no days of their own. Under it is **Missed
+  in the last 7 days** or, when nothing was missed, **Tomorrow**, which a rest day leaves out. Each row has today's box, the same one as in the tracker. A press on a tracker's name goes to that
   tracker.
 - **Trackers.** The week holds your trackers, one screen each. A new account has three:
   Strength, Cardio and Food. Each tracker has a name and a kind, set when it is made: Strength,
@@ -62,12 +61,14 @@
 - **Programmes.** A programme is a multi-week plan, written in a formal format an agent can push
   or built in the app's form, and kept in a library. Start one and it becomes a tracker of its own. Change it on any day,
   with a preview first; the days before yesterday stay locked, so the record of the past never
-  moves. See [docs/programmes.md](docs/programmes.md).
+  moves. On the **Order** tab you arrange your programmes and rest days into seven places, and a day
+  you miss moves the rest along, so no programme falls behind. See
+  [docs/programmes.md](docs/programmes.md).
 - **Normal mode and config mode.** The app opens in normal mode, where you only mark cells. The
   line at the top stays put and names the screen on show, and Today and the trackers move under it,
   one screen at a time.
   **Edit tracker** in the sidebar (or **E**) turns on config mode, called Edit plan in these documents. On a
-  programme's tracker the item says **Edit plan**: a tracker stays as it is, and a programme ramps up or down. Its line
+  programme's tracker the item says **Edit programme**: a tracker stays as it is, and a programme ramps up or down. Its line
   keeps Menu at the start, the tracker's name in the middle and a green **Save** at the end (a tick on a phone);
   Save, **Finish editing** in the sidebar, **E** or **Esc** goes back:
   - while **Daily goal** is on, a counter after the title of each tracker with a daily target,
@@ -116,8 +117,8 @@
   the right. Each section sits on a tile, under a divider or under a header band, as Settings › Labs
   picks. First comes
   the week's plan for the item, with a line saying which day a change counts from. **Recommended**
-  picks the days it is best done on: the week colours their boxes until each is done or the week's
-  goal is met. On a tracker
+  picks the days it is best done on: the week colours the border of each planned day's box, past and marked days too. An
+  activity in the order of your programmes is planned on its session's days. On a tracker
   without a programme, the plan also shows the activity's Work chart, week by week, and the tracker
   has a Work page for its total. Then the notes, up to 20,000 characters of markdown, which save as
   you type. The Notes heading has a **Show in the week** switch: off, the week hides that activity's note line and keeps a small mark that opens it. Then the details: equipment, what it works and a link for an exercise or a mobility
@@ -138,13 +139,13 @@
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
   the page. On the week it has three groups: the tracker on show's (Add exercise, Edit tracker, Ask,
-  Progress; on a programme Add activity, Edit plan, Ask, Programme), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
+  Progress; on a programme Add activity, Edit programme, Ask, Programme), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
   foot (Print…, Settings, Profile). On Today the first group has Ask alone, and on every other page **Home** and Ask;
   what acts on a tracker is left out there. Manage trackers is at the same height on every screen. **M** or **Q** opens and closes it, and **?** lists every
   keyboard shortcut: **C** for Ask, **T** for a new tracker, **R** to customise them, **D** to remove the tracker on show and
   the rest. The week's line names the tracker on show, centred;
   `←` / `→` and a sideways swipe move between weeks for every tracker, and past weeks persist.
-  From the keyboard, the second Tab stop is a hidden **Edit tracker**, or **Edit plan** on a programme (**Save** while editing). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
+  From the keyboard, the second Tab stop is a hidden **Edit tracker**, or **Edit programme** on a programme (**Save** while editing). **Print…** (or the browser's ⌘P) produces a page for each tracker, with the week at the top of each, in
   the light theme's colours on white paper.
 - **Keys** on the week: **E** goes into Edit plan and out again, **Esc** leaves full screen or Edit
   plan, **F** is full screen, **A** adds to the tracker on show, in Edit plan too, and **D** removes it.
@@ -184,7 +185,7 @@
   they are, Activity names and Sidebar text set the size of each there, Scrolling sets how
   much a mouse or trackpad scrolls before the next tracker comes (Normal or Sensitive), Today screen puts each tracker's name beside its
   activities there or above them, Activity sections
-  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, Today's highlight fills today's day name in a colour of your choice, and Recommended days picks the colour of the boxes on an activity's recommended days, or none. Each has a tab of its own, with its own address:
+  picks how the activity page sets its sections apart (Tiles, Dividers or Bands), Activity group puts an activity's group in brackets after its name or in a section of its own, and Names under the icons shows each icon's name beneath it in the band and the bar, Today's highlight fills today's day name in a colour of your choice, and Recommended days picks the border colour of the boxes on an activity's planned days, or none. Each has a tab of its own, with its own address:
   `#/settings/appearance`, `#/settings/daily-goal`, `#/settings/data`,
   `#/settings/connections` and `#/settings/labs`.
 - **The top of every other page** is the week's own line: Menu, an arrow with the name of the tracker
@@ -200,7 +201,7 @@
   It reads your plans, marks, weekly goals, daily targets, Your goals and Your limits, and the answer streams in
   as it is written, with a Stop button. It may say plainly that something is too little or too
   much, quote your goals and notes back, and count streaks. It sees each exercise's sets, reps and
-  weight, and the days a plan changed during the week. Each account may ask 30 questions in
+  weight, the days a plan changed during the week, and the order of your programmes. Each account may ask 30 questions in
   any 24 hours by default; a chip under the box says how many are left. **History**, a panel down the left
   (a drawer on a phone), keeps every conversation on the server, synced across devices and in the
   export: pick one to carry on, start a **New conversation**, or remove one or all. Each
@@ -222,7 +223,7 @@
   stored on the server and sync across devices; the theme and the marks stay with each device. The app opens from a cached
   copy and keeps working offline, sending changes once the connection is back.
 - **Export and import.** Settings → **Export** downloads your plans, marks, notes, details, daily
-  targets, goals and Ask conversations as a JSON file; **Import…** merges such a file into your
+  targets, goals, the order of your programmes and Ask conversations as a JSON file; **Import…** merges such a file into your
   account. An import only adds: weeks you already have keep their plan, an item with notes or
   details on any week keeps all of them, no mark is ever cleared or changed, goals fill yours only when they
   are empty, and a conversation you already have stays as it is. The export is your own copy of
@@ -235,7 +236,7 @@
   endpoint (`/api/mcp`) by URL and an OAuth sign-in. Claude Code, Claude Desktop and scripts can use a personal token
   instead, which you create in Settings › Connections. The agent reads how your weeks are going,
   as the app shows them, with each exercise's amounts and any change during the week. With write
-  access it can edit plans, marks and rest days, and a plan change counts from a day, today by
+  access it can edit plans, marks, rest days and the order of your programmes, and a plan change counts from a day, today by
   default. It can also write a
   programme in the `tracker-programme/1` format, save it to your library, start it and change it,
   showing each change's preview first ([docs/programmes.md](docs/programmes.md)).
@@ -397,6 +398,7 @@ end to end.
 | [docs/specs/2026-12-16-plan-changes-from-a-day.md](docs/specs/2026-12-16-plan-changes-from-a-day.md) | Plan changes that count from a day: day values, the week's goal, the screens, the readers, the Work page (K286–K291) |
 | [docs/specs/2026-12-28-recommended-days.md](docs/specs/2026-12-28-recommended-days.md) | Recommended days: which boxes take the colour, where the days are kept, programmes and MCP (K415–K418) |
 | [docs/specs/2026-12-29-today-and-tracker-colours.md](docs/specs/2026-12-29-today-and-tracker-colours.md) | Today and a tracker's colour: what Today lists, its rows, and where the colour shows (K432–K435, K438–K440) |
+| [docs/specs/2027-01-01-programme-order.md](docs/specs/2027-01-01-programme-order.md) | The order of the programmes: seven places, missed days, Today's lists and the week's borders (K513–K521) |
 | [design_handoff_exercise_planner/](design_handoff_exercise_planner/README.md)          | The original design spec and HTML prototype                                                                                  |
 
 Development history lives in [`journal/`](journal/).

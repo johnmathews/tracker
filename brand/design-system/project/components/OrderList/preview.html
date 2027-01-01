@@ -1,0 +1,122 @@
+<!-- @dsCard group="Planner" height=3300 subtitle="The order of the programmes: seven places from today, each moved by its grip and picked by its name; carried, offered, changed on another device, offline, and on a phone" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OrderList — preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: var(--space-6); background: var(--canvas); color: var(--ink); font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  .variant { margin: 0 0 var(--space-3); color: var(--ink-secondary); }
+  .gap { height: var(--space-8); }
+  .stage { max-width: 960px; }
+  .phone { width: 358px; max-width: 100%; }
+  .order { display: grid; grid-template-columns: auto fit-content(380px) minmax(0, 1fr) auto; margin: 0; padding: 0; list-style: none; }
+  .order li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 76px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .order li.up { position: relative; z-index: 1; margin: 0 -8px; padding-inline: 8px; border-color: transparent; border-radius: var(--radius-sm); outline: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow-overlay); }
+  .grip { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 8px 0 -10px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-secondary); cursor: grab; touch-action: none; }
+  .grip:hover:not(:disabled), .grip[aria-pressed="true"] { background: var(--tile); color: var(--ink); }
+  .grip:disabled { opacity: 0.4; cursor: not-allowed; }
+  .grip svg { width: 24px; height: 24px; }
+  .pick { position: relative; display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 44px; margin-right: 24px; border-radius: var(--radius-sm); font-size: 22px; line-height: 29px; font-weight: 600; }
+  .pick.rest { font-weight: 400; }
+  .pick .n { border-bottom: 3px solid var(--t, transparent); overflow-wrap: anywhere; }
+  .pick svg { flex: none; width: 18px; height: 18px; color: var(--ink-secondary); }
+  .pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font: 400 16px var(--font-sans); cursor: pointer; }
+  .pick select:disabled { cursor: not-allowed; }
+  .pick:has(select:disabled) svg { opacity: 0.4; }
+  .pick option { background: var(--panel); color: var(--ink); }
+  .pick:has(select:focus-visible), .grip:focus-visible, .btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .acts, .when { color: var(--ink-secondary); font-size: 19px; line-height: 27px; }
+  .when { padding-left: 24px; white-space: nowrap; text-align: right; }
+  .when.now { color: var(--ink); font-weight: 600; }
+  .tell, .none { margin: 16px 0 0; font-size: 19px; line-height: 27px; }
+  .tell + .tell { margin-top: 4px; }
+  .none { color: var(--ink-secondary); }
+  .im { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; color: var(--ink); font-size: 16px; line-height: 22px; }
+  .im svg { flex: none; width: 16px; height: 16px; margin-top: 3px; }
+  .btn { height: 44px; margin-top: 20px; padding: 0 16px; border: 1px solid transparent; border-radius: var(--radius-md); background: var(--ink); color: var(--on-ink); font: 600 16px/22px var(--font-sans); cursor: pointer; }
+  .phone .order { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .phone .order li { min-height: 80px; }
+  .phone .grip { grid-row: 1 / span 2; margin-right: 2px; background: transparent; }
+  .phone .pick { grid-column: 2; margin-right: 0; font-size: 18px; line-height: 24px; }
+  .phone .acts { grid-column: 2 / -1; grid-row: 2; font-size: 16px; line-height: 22px; }
+  .phone .when { grid-column: 3; grid-row: 1; padding-left: 12px; font-size: 16px; line-height: 22px; }
+  .phone .bare .grip { grid-row: 1; }
+  .phone .offer { grid-template-columns: minmax(0, 1fr) auto; }
+  .phone .offer .pick { grid-column: 1; }
+  .phone .offer .acts { grid-column: 1 / -1; }
+  .phone .offer .when { grid-column: 2; }
+  .offer { grid-template-columns: fit-content(380px) minmax(0, 1fr) auto; }
+  @media (max-width: 639px) { body { padding: var(--space-4); } .none { font-size: 18px; } }
+</style>
+</head>
+<body>
+<p class="variant label">An order, on Fri 1 Jan. Bodyweight’s next place was done on Thursday</p>
+<div class="stage" data-order></div>
+<div class="gap"></div>
+<p class="variant label">A phone: the activities under the name</p>
+<div class="stage phone" data-order></div>
+<div class="gap"></div>
+<p class="variant label">Heavy Clubs picked up</p>
+<div class="stage" data-order="up"></div>
+<div class="gap"></div>
+<p class="variant label">Places that don’t match a goal, and a programme with none</p>
+<div class="stage" data-order="goals"></div>
+<div class="gap"></div>
+<p class="variant label">Offered, before there is an order</p>
+<div class="stage" data-order="offer"></div>
+<div class="gap"></div>
+<p class="variant label">Changed on another device</p>
+<div class="stage" data-order="moved"></div>
+<div class="gap"></div>
+<p class="variant label">Offline</p>
+<div class="stage" data-order="offline"></div>
+<div class="gap"></div>
+<p class="variant label">No programme</p>
+<div class="stage"><p class="none">No programme is running. Start one from the Library.</p></div>
+<script>
+  ;(() => {
+  const T = {
+    K: ['Kettlebells', 'teal', ['Swings, Clean and press, Squat', 'Swings, Clean and press, Get-up']],
+    H: ['Heavy Clubs', 'violet', ['Inside circle, Outside circle, Shield cast']],
+    B: ['Bodyweight', 'blue', ['Push-ups, Hangs and 4 more']],
+    R: ['Rest', '', ['']],
+  }
+  const svg = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`
+  const GRIP = svg([9, 15].flatMap((x) => [12, 5, 19].map((y) => `<circle cx="${x}" cy="${y}" r="1"/>`)).join(''))
+  const DOWN = svg('<path d="m6 9 6 6 6-6"/>')
+  const INFO = svg('<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>')
+  const DAYS = ['Today', 'Tomorrow', 'Sun 3 Jan', 'Mon 4 Jan', 'Tue 5 Jan', 'Wed 6 Jan', 'Thu 7 Jan']
+  const USUAL = [['K', 0], ['H', 0], ['B', 0, 'Done Thu 31 Dec'], ['R', 0], ['K', 1], ['H', 0], ['B', 0]]
+  const SAID = {
+    moved: 'The order changed on another device. This is the newest one.',
+    offline: 'Can’t reach the server, so the order can’t be changed now. Try again when you’re online.',
+  }
+  // Every list is the phone's on a phone.
+  const narrow = matchMedia('(max-width: 639px)').matches
+  for (const stage of document.querySelectorAll('[data-order]')) {
+    if (narrow) stage.classList.add('phone')
+    const state = stage.dataset.order
+    const places = state === 'goals' ? [['K', 0], ['B', 0], ['R', 0], ['K', 1], ['R', 0], ['R', 0], ['R', 0]] : USUAL
+    const off = state === 'offline' ? ' disabled' : ''
+    let day = 0
+    const row = ([p, part, done], i) => {
+      const [name, tint, acts] = T[p]
+      const when = done ?? DAYS[day++]
+      const up = state === 'up' && i === 1
+      const grip = `<button type="button" class="grip" aria-label="Move ${name}" aria-pressed="${up}"${off}>${GRIP}</button>`
+      const pick = `${DOWN}<select aria-label="Place ${i + 1}"${off}>${Object.entries(T).map(([k, [n]]) => `<option${k === p ? ' selected' : ''}>${n}</option>`).join('')}</select>`
+      const offer = state === 'offer'
+      return `<li class="${up ? 'up ' : ''}${p === 'R' ? 'bare' : ''}">${offer ? '' : grip}<span class="pick${p === 'R' ? ' rest' : ''}"${tint ? ` style="--t: var(--tracker-${tint})"` : ''}><span class="n">${name}</span>${offer ? '' : pick}</span><span class="acts">${acts[part]}</span><span class="when${when === 'Today' ? ' now' : ''}">${when}</span></li>`
+    }
+    stage.innerHTML =
+      (SAID[state] ? `<p class="im" role="status">${INFO}<span>${SAID[state]}</span></p>` : '') +
+      `<ol class="order${state === 'offer' ? ' offer' : ''}" aria-label="Order">${places.map(row).join('')}</ol>` +
+      (state === 'goals' ? '<p class="tell">Bodyweight has one session here. Its goal is two a week.</p><p class="tell">Heavy Clubs isn’t in the order.</p>' : '') +
+      (state === 'offer' ? '<button type="button" class="btn">Use this order</button>' : '')
+  }
+  })()
+</script>
+</body>
+</html>

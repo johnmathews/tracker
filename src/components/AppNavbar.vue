@@ -351,7 +351,8 @@ function skipToToday(): void {
   >
     <!-- The first two Tab stops, out of sight until each has focus, then shown over the start
          of the bar with the focus ring: "Skip to today" (F15), and "Edit tracker" or a
-         programme's "Edit plan" (K512), "Save" in Edit plan (K82, K91), so the keyboard reaches Edit plan and leaves it from the bar. -->
+         programme's "Edit programme" (K512), "Save" in Edit plan (K82, K91), so the keyboard reaches
+         Edit plan and leaves it from the bar. -->
     <div class="absolute top-1.5 left-2 z-30">
       <!-- not-sr-only zeroes the link's padding, so the span carries it. -->
       <a

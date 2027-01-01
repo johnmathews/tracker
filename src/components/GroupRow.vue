@@ -26,7 +26,7 @@ const props = defineProps<{
    */
   summaries: (GroupDay | null | undefined)[]
   markSet?: MarkSet
-  /** The days one of its items is still recommended on (K415): their empty boxes take the colour. */
+  /** The days one of its items is planned on (K415): their boxes' borders take the colour. */
   recommended?: readonly boolean[]
   /** The days' rest flags (K218): their cells carry the band (main.css, K224). */
   rest?: boolean[]

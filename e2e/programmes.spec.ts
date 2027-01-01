@@ -393,7 +393,7 @@ test('pauses an activity from its page, then the overview and the week show the 
   await expect(week(page).getByTestId('paused-row')).toHaveText('Paused until Thu 26 Nov. Knee.')
 })
 
-test('keeps focus on the preview bar after Show it in the plan', async ({ page }) => {
+test('keeps focus on the preview bar after Show it in the programme', async ({ page }) => {
   await openStory(page, { hash: `#/programme/${TRACKER}` })
   await page.locator('td[data-activity="bench"][data-week="3"] button').click()
   await page.getByRole('menuitem', { name: 'Change from here' }).click()
@@ -867,7 +867,7 @@ test.describe('at phone width', () => {
   })
 })
 
-// A phone on its side (K284): Edit plan keeps the view's screen. With the programme tracker first,
+// A phone on its side (K284): Edit programme keeps the view's screen. With the programme tracker first,
 // its first row stands where the view's does, as many rows wholly in view, and its chips ("5 × 5",
 // "60 kg") and notes are hidden in both.
 for (const viewport of [
@@ -878,7 +878,9 @@ for (const viewport of [
   test.describe(`a phone on its side, ${viewport.width}×${viewport.height}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true })
 
-    test('Edit plan keeps a programme tracker’s rows where the view has them', async ({ page }) => {
+    test('Edit programme keeps a programme tracker’s rows where the view has them', async ({
+      page,
+    }) => {
       await openStory(page, { phase: 'paused', programmeFirst: true })
       // The screen itself, not the copy the screens wrap round to.
       const grid = page.locator(`[data-planner-screen] [data-testid="${TRACKER}-grid"]`)
@@ -1008,7 +1010,7 @@ async function expectProgrammeWork(page: Page): Promise<void> {
   await expect(work).toHaveAccessibleName('Week 1 of 8. Open the programme')
   await expect(work).toHaveAttribute('href', `#/programme/${TRACKER}`)
   await expect(sidebar.getByTestId('sidebar-add')).toHaveText(/^Add activity/)
-  await expect(sidebar.getByTestId('sidebar-edit-plan')).toHaveText(/^Edit plan/)
+  await expect(sidebar.getByTestId('sidebar-edit-plan')).toHaveText(/^Edit programme/)
   await page.keyboard.press('Escape')
   await expect(sidebar).toHaveCount(0)
 }

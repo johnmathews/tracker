@@ -52,13 +52,13 @@ describe('useTrackerLinks: the short names (K336)', () => {
     expect([links.addWords.value, links.addLabel.value]).toEqual([null, null])
   })
 
-  it('says Edit plan on a programme’s tracker and Edit tracker on any other (K512)', () => {
+  it('says Edit programme on a programme’s tracker and Edit tracker on any other (K512)', () => {
     const trackers = useTrackersStore()
     const food = trackers.createTracker({ name: 'Eating & Drinking', kind: 'food' })!
     const run = trackers.createTracker({ name: 'Beginner 5×5', kind: 'strength' })!
     trackers.setProgrammes([run])
     expect(useTrackerLinks(() => food).editWords.value).toBe('Edit tracker')
-    expect(useTrackerLinks(() => run).editWords.value).toBe('Edit plan')
+    expect(useTrackerLinks(() => run).editWords.value).toBe('Edit programme')
     expect(useTrackerLinks(() => null).editWords.value).toBe('Edit tracker')
   })
 

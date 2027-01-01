@@ -101,7 +101,7 @@ Each activity has a `key` and a `name`, then the plan fields of its kind:
 | `name`     | 1 to 80 characters.                                                                            |
 | `notes`    | Optional markdown, up to 20,000 characters. It becomes the item's notes. Leave out the days of the week: `recommendedDays` shows them (K504). |
 | `link`     | Optional, up to 500 characters. It becomes the item's Link field.                              |
-| `recommendedDays` | Optional: the days it is best done on, such as `["wed", "sat"]`, from `mon` to `sun`, each once (K418). The week colours their boxes until they are done. They have no effect on the goal. |
+| `recommendedDays` | Optional: the days it is best done on, such as `["wed", "sat"]`, from `mon` to `sun`, each once (K418). The week colours their boxes. In the order of the programmes they say which sessions the activity is in (§13). They have no effect on the goal. |
 | `target`   | Sessions a week, 0 to 7. Left out, 3.                                                          |
 | `sets`     | 1 to 20.                                                                                       |
 | `reps`     | 1 to 1,000. An activity has `reps` or `duration`, not both.                                    |
@@ -500,7 +500,8 @@ Past days are a record, and evidence for later decisions. They never change (spe
 ## 10. For agents: the MCP tools
 
 An agent connected over MCP ([mcp.md](mcp.md)) writes, saves, starts, changes, ends, restarts and
-re-opens a programme with nine tools, and reaches the shared library with two more (below):
+re-opens a programme, and sets the order programmes take turns in, with ten tools. It reaches the shared
+library with two more (below):
 
 1. `programme_format` gives the schema, a worked example
    (`fixtures/programmes/valid/format-example.json`), each change type with its keys and what
@@ -527,8 +528,10 @@ re-opens a programme with nine tools, and reaches the shared library with two mo
    returns a preview of a re-open (§7): its day, the programme week it resumes at, the paused days
    from the end, and the new last day and week. Confirm it as above. The result is the tracker and
    its run, running again.
+8. `set_programme_order` with the seven places returns a preview of the order (§13). Confirm it as
+   above.
 
-`list_programmes` lists the library and every run, and `get_programme` reads one library
+`list_programmes` lists the library, every run and the order, and `get_programme` reads one library
 programme or one run with its clock, its log and its weeks from this one on.
 
 ```text
@@ -623,3 +626,23 @@ K191).
 - **Runs are untouched.** The builder never reads or writes a run. Each run keeps its own copy of
   the document (§7), so a saved edit reaches only runs started after it. A programme with a run
   says so under its title: "Programmes already started don’t change."
+
+## 13. The order of the programmes
+
+Running programmes can take turns through the days (K513 to K521). The design and its example are in
+[specs/2027-01-01-programme-order.md](specs/2027-01-01-programme-order.md), and the HTTP contract in [api.md](api.md) §3.6.
+
+- **Seven places repeat.** Each is a programme or a rest day. Each day has the first place, and it moves on once its session
+  is done. A day with nothing done keeps it, so every later place comes a day later.
+- **A session is done** when half its activities are marked since the programme's last session (K514). One done on another
+  programme's day counts, and that programme's next place is passed over once.
+- **Recommended days say which sessions an activity is in** (K515). In a programme on Mon and Thu, an activity on Mon only is in
+  the first session. An activity with another day stays out of the order and keeps its weekdays.
+- **A place rests** while its programme hasn't started, is paused, is in a rest week or has ended. A restart gives its places
+  to the new run.
+- **A change counts from today.** Earlier days keep what was planned on them. Goals and programme weeks don't move: a session
+  that slides past Sunday has the next week's sets and reps.
+
+**In the code.** `programme_order.py` holds the rules with no database: a state, one `step` a day, and `project` for the days
+ahead. `order_store.py` loads the marks, replays the days whose marks can still change, and stores the others as they were
+planned (K520). `src/lib/programmeOrder.ts` reads the answer in the app, and works nothing out.

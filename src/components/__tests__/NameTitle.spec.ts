@@ -191,12 +191,12 @@ describe('The band names the tracker on show (K350, K373)', () => {
     expect(link.text()).toBe('View current week')
   })
 
-  it('has Edit plan on a programme tracker, and no Add until its run is known (K511, K512)', async () => {
+  it('has Edit programme on a programme tracker, and no Add until its run is known (K511, K512)', async () => {
     await mountApp()
     useTrackersStore().setProgrammes(['exercise'])
     await flushPromises()
     const groups = await openSidebar('band')
-    expect(groups[0]).toEqual(['Strength', ['Edit plan']])
+    expect(groups[0]).toEqual(['Strength', ['Edit programme']])
   })
 })
 

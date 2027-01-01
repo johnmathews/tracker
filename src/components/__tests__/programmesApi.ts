@@ -7,15 +7,23 @@ export type Reply = { status?: number; body?: unknown } | 'offline'
 export type Route = Reply | ((body: unknown) => Reply | Promise<Reply>)
 export type Call = { method: string; path: string; body: unknown }
 
+/** What `GET /state` gains: the server's today, the runs and their order. */
+type State = {
+  today?: string
+  runs: Record<string, unknown>
+  order?: unknown
+  orderOffer?: unknown
+}
+
 /**
  * The programme routes (spec §11.2) layered over the fake API: each "METHOD /path" in `routes`
- * answers from the table, `GET /state` gains `today` and `runs`, and everything else is the fake
+ * answers from the table, `GET /state` gains `extra`, and everything else is the fake
  * API's. Returns the programme calls made, in order.
  */
 export function withProgrammes(
   api: FakeApi,
   routes: Record<string, Route>,
-  extra: { today?: string; runs: Record<string, unknown> } = { today: '2026-11-12', runs: {} },
+  extra: State = { today: '2026-11-12', runs: {} },
 ): { calls: Call[]; routes: Record<string, Route>; extra: typeof extra } {
   const calls: Call[] = []
   const table = { routes, extra }

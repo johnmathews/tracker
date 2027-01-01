@@ -145,7 +145,8 @@ The large files that held several jobs are split by job (moving code only); each
   SettingsAppearance, SettingsData (with `dataFile.ts`, export and import) and SettingsLabs. An
   import waiting for its answer stays while another tab is open.
 - **`ProgrammesPage.vue`** holds the tabs and the library's rows. `src/components/programmes/` holds
-  StartProgramme (with `programmeStart.ts`) and AddProgramme (with `programmeAdd.ts`).
+  StartProgramme (with `programmeStart.ts`), AddProgramme (with `programmeAdd.ts`) and OrderTab (with
+  `orderArrange.ts` for moving a place, and `src/lib/orderRows.ts` for its rows).
   `referenceLibrary.ts` is the shared library and `programmeLanding.ts` a new row coming into sight.
 - **`src/stores/sync.ts`** sends, reads and settles conflicts. `src/lib/` holds what it stands on:
   `syncFormat.ts` (what is kept on the device, by version), `syncOps.ts` (the changes to send, and
@@ -196,8 +197,8 @@ On the week, Add and Work are the sidebar's Add exercise and Progress, for the t
 (`AppSidebar`, K369, K373); on a short screen a title line's Menu opens it for that line's
 tracker (K374). Both read `useTrackerLinks`, so they say the same: Work's address and name
 (the Work page, or a programme tracker's overview named for its week; none for a food tracker),
-Add's name, and the edit item's (`editWords`: "Edit plan" on a programme tracker, "Edit tracker" on
-any other, K512; these documents call the mode Edit plan on both). On a programme tracker Add is
+Add's name, and the edit item's (`editWords`: "Edit programme" on a programme tracker, "Edit tracker" on
+any other, K512, K519; these documents call the mode Edit plan on both). On a programme tracker Add is
 "Add activity" until the run has ended: it sets the programmes store's `adding` and goes to the
 overview, which reads and clears it as it mounts and opens the ChangeSheet on Add activity once the
 run has loaded, unless something else is open over the page by then (`somethingOverThePage`), and
@@ -321,7 +322,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 │                       (SidebarToggle) and the way back, named by the page's own tracker, else
 │                       `currentTracker`, else the first screen, "Today" while it shows (K432)
 ├── ProgrammesPage.vue  the Programmes page, at #/programmes (§8, K147, K161): the Started,
-│                       Library and Add tabs; Preview and start opens in place in the library
+│                       Order, Library, Reference and Add tabs; Preview and start opens in
+│                       place in the library
 ├── ProgrammeBuilder.vue  the programme builder, at #/programmes/new and #/programmes/<id>/edit
 │                       (K183): the form (ActivityCard, ValueField, ExceptionWeekEditor,
 │                       StartValueEditor) beside the weeks, and the foot bar with Save
@@ -355,7 +357,8 @@ App.vue                 picks the screen (a link, planner, Settings, an item's p
 ├── PlannerMessages.vue the four messages above, at the top of the planner's first screen: Today's,
 │                       or the first tracker's in Edit plan and another week (K432)
 ├── TodayScreen.vue     the TodayScreen card (K432, K433), before the trackers while the days on
-│   │                   show include today: what is planned for today, and Any day this week
+│   │                   show include today: what is planned for today, and what was missed
+│   │                   in the last 7 days or else tomorrow's (K517)
 │   └── TodayGroup.vue  a tracker's activities in one list: its name, a button to its screen, over
 │                       its colour's line, and a row each with today's DayMark
 └── TrackerSection.vue  one per tracker the week shows, in position order (K123): its
@@ -724,10 +727,10 @@ print, the week row's note (`TrackerSection`'s `noteFor`, '' for a hidden note, 
 summary reads every row (`docs`), since an import keeps an item with any.
 
 **Recommended days in the week** (K415). `TrackerSection`'s `recommendedFor(item)` gives the grid a
-flag for each column: a recommended day still to do. `recommendedLeft` (`src/lib/tracker.ts`) works
-out a week's seven: the item's recommended days without a mark, that aren't rest days, while its
-marks that week are below the week's goal. `recommendedFor` leaves out the days that have passed,
-reads each column's own week, and gives none while Labs has the colour on None. `TrackerGrid`
+flag for each column: a day the activity is planned on, past, marked or to come (K518). `plannedDay` (`src/lib/today.ts`) decides
+it. An activity the order plans has the order's days (`plannedOn`, K513), and any other its
+recommended days. Rest days and days its programme isn't running have none. `useActivityDays`
+(`src/composables/activityDays.ts`) reads an activity's weeks for it. `recommendedFor` gives none while Labs has the colour on None. `TrackerGrid`
 passes the flags to a row's `DayMark`s, and to a folded group's boxes for any of its items.
 
 A page that saves as you type keeps its own draft of the text and calls a setter on each change,
@@ -794,7 +797,7 @@ with storage blocked or full the app keeps working in memory.
 | `tracker-session-v1`                           | `{ user }`: the last signed-in user                                             | yes     |
 | `tracker-cache-v12:<user>`                     | the user's trackers with their `rev`, each one's data by id, and the settings    | yes     |
 | `tracker-outbox-v12:<user>`                    | writes not yet sent (§7)                                                        | yes     |
-| `tracker-runs-v1:<user>`                       | each programme tracker's run, for its locked days and values offline (§8); signing out removes it | yes     |
+| `tracker-runs-v1:<user>`                       | each programme tracker's run, for its locked days and values offline (§8), and the order of the programmes or the one offered; signing out removes it | yes     |
 | `tracker-ask-view-v1`                          | the Ask page's view on this device                                              | yes     |
 | `tracker-connections-seen-v1`                  | the new-connection banners dismissed in this tab, by connection id; in `sessionStorage`, the rest are in `localStorage` | yes     |
 | `tracker-import-v1:<user>`                     | the first-login prompt's answer, `imported` or `dismissed` (§7)                 | yes     |
@@ -1041,7 +1044,7 @@ carries `itemSections` when a type's item page is arranged (K66); a file's arran
 normalised like the cache's, and applies with the other settings only to an account that has none.
 The plans, marks and settings are the device's, unsynced changes included. Ask's conversations
 live only on the server, so Export reads them from `GET /api/export` (`api.md` §3) and adds that
-list; an account with none writes no `conversations` key, and offline the file downloads without
+list; an account with none writes no `conversations` key. The order of the programmes comes from there too. Offline, the file downloads without
 them and says so. The theme is not
 exported, because it belongs to the device rather than the person. Import… reads a file through
 `parseExport` (`src/lib/transfer.ts`), which rejects anything that is not JSON, has another
@@ -1381,7 +1384,7 @@ import and export as well: the API's tests (`api/tests/test_parity.py`) run the 
   name cell's widget, so Enter opens the page in one press, and F2 reaches the cell's other controls
   (§6.5).
 - **Config mode and normal mode.** Normal mode, the default on every load, only marks cells. The
-  sidebar's Edit tracker (Edit plan on a programme, K512), E, or the keyboard's hidden button of the
+  sidebar's Edit tracker (Edit programme on a programme, K519), E, or the keyboard's hidden button of the
   same name (K82, K91, K369) turns on
   config mode (Edit plan), where the bar is in view. The green Save at the end of its line (on a
   short screen, of each tracker's title line, K374), the sidebar's Finish editing, E, Esc or the
@@ -1962,7 +1965,7 @@ K284), where each tracker's title is a line above its grid whether the week fold
   drawer opened from the end of the top line. `#/ask` shows the week while `session.ask` is not
   `true`, and drops the address once it is `false`; signing out on either page drops it too.
 
-#### 6.6.3 The Today screen (K432, K433)
+#### 6.6.3 The Today screen (K432, K517)
 
 `TodayScreen` is one more `[data-planner-screen]` before the
 trackers, so the sprint, the wrap, the snaps and their copies, the arrows and focus need no case for
@@ -1981,9 +1984,10 @@ colon, so the two can't meet. `screenHeadingId` gives a screen's heading id, `to
 - **The messages** move between Today and the first tracker, so App keeps where the import question
   stands (`useImportAnswer`, `src/composables/importAnswer.ts`): put off, under way, or just added. The
   confirm banner's is the session store's `resend`.
-- **The lists.** `src/lib/today.ts` is the rule, over `weekGoal`, `totalFor` and `recommendedLeft`:
-  `todayStanding` takes today's mark out of the week before it asks them, so a marked row keeps its
-  list. `missedText` writes "Planned for Mon", and `planInWords`
+- **The lists** (K517). `src/lib/today.ts` is the rule, for the week's borders too: `todayStanding` gives an activity the
+  first list, missed with its day, or tomorrow. It reads the order's part from `listsOn` and the rest from the recommended days,
+  never today's own mark, so a marked row keeps its list. TodayScreen shows tomorrow's only when nothing was missed and
+  neither day is a rest day. `missedText` writes "Planned for Mon", and `planInWords`
   (`src/lib/trackerTypes.ts`) the plan, "2 sets of 15" (K502). The
   rule reads the recommended days whatever their Labs colour.
 - **The marks.** `useDayMarks` (`src/composables/dayMarks.ts`) gives what a tracker's DayMarks show
@@ -2383,7 +2387,7 @@ had weeks, mid-deploy. Each document then goes at its tracker's first week, as t
 it (§4).
 
 **Export and import** write and send version 7, rows by week (§4). The file also has the server's Ask
-conversations, programme library and runs, from `GET /api/export`; when that can't be read, the file goes without
+conversations, programme library, runs and their order, from `GET /api/export`; when that can't be read, the file goes without
 them and the page says so. Import says how many programmes a file adds. `exportFile` writes every row
 the details store holds, cleared ones too, and each tracker's day values as `planDays`.
 `importFile` sends the parsed file's rows by week and its `planDays`. A
@@ -2487,6 +2491,10 @@ MCP's item tools refuse one.
   `run_changes.py` starts, changes, ends, restarts and re-opens them, and `week_store.py` holds the
   lock on a day's mark. `programme_api.py`, `programme_tools.py` and `ask.py` call them, each with a `store.When`: now
   in Unix seconds and the server's `TIMEZONE`, from which today and the lock follow.
+- `programme_order.py` is the order of the programmes as pure rules (K513 to K515), and `order_store.py` keeps it (K520): it
+  replays the marks a day can still get, stores the days before those as they were planned, and builds `order` for
+  `/api/state`. `order_api.py` takes a new order, a restart passes the places on, and export and import carry it
+  ([programmes.md](programmes.md) §13, [api.md](api.md) §3.6).
 
 **The five principles** (spec §1) and what holds each:
 
@@ -2614,6 +2622,14 @@ back.
   ignores replies on their way, while the stores keep showing the week; `release` carries on for the
   same user, and `start` or `stop` also end a hold. `rename(from, to)` moves the cache, the outbox
   and the runs to the kept account's name.
+  It also keeps the state's `order` and `orderOffer` with the runs (K520), offline too. The server works the order out from
+  the marks, so a second after the last mark, rest day or details of a programme are sent, the store reads the state again
+  (`ORDER_DELAY`). `takeOrder` shows an order a save brought back, and a read sent before the save can't undo it. `settleOrder`
+  waits for a read that began before the mark and reads again. A save calls it first, and isn't sent when the
+  mark had moved the places.
+- **The order of the programmes.** `src/lib/programmeOrder.ts` checks and reads it: `plannedOn` says whether the order plans an
+  activity on a day, or null when the activity keeps its recommended days, and `listsOn` gives Today's part of it, from the
+  days ahead once the device is past the day it was sent. `saveOrder` in the programmes store sends a new one.
 - **The programmes store** (`src/stores/programmes.ts`) holds the library, the open overview's run
   (`run`) and each tracker's run as last read (`byTracker`). `loadPage` reads `/programmes` and
   `/state` for the Programmes page. `previewStart`, `start`, `loadRun`, `previewChange`,
@@ -2630,7 +2646,7 @@ back.
   the API types, the wording, the change bodies and `runsFromState`. `src/lib/work.ts` words the
   work charts (K179, spec 2026-11-19-work-charts §5): amounts with a thousands separator, the line
   over each chart, and the sentence naming what the total leaves out.
-- **The views.** `ProgrammesPage.vue` is `#/programmes`: the Started, Library and Add tabs (K161), and
+- **The views.** `ProgrammesPage.vue` is `#/programmes`: the Started, Order, Library, Reference and Add tabs (K161, K520), and
   Preview and start in place in the library list (K147). `ProgrammeBuilder.vue` is
   `#/programmes/new` and `#/programmes/<id>/edit` (K183 to K192): its state is the document
   itself, read and written by path through `src/lib/programmeDraft.ts`, and the weeks beside it
@@ -2687,7 +2703,7 @@ back.
   tracker. A mark or a rest day is never dropped silently. The grid gates a press on a locked
   day's name with `sync.locked`, as it gates a mark, so the refusal only meets a write queued
   before the day locked.
-- **Import.** The app's import passes the file's `programmes` and `runs` through to
+- **Import.** The app's import passes the file's `programmes`, `runs` and `order` through to
   `POST /api/import` as they are (`src/lib/transfer.ts`, `importFile` in the sync store). The
   server reads and checks them, so a run imported through the app keeps its log and its locked
-  days.
+  days. Settings says so when the server left the file's order out.

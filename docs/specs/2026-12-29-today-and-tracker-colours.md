@@ -9,6 +9,9 @@
 **Status:** John picked 1A and 2A on 2026-12-29, on the mockup
 [`261229-today-and-colours`](../../brand/design-system/mockups/261229-today-and-colours/README.md).
 
+**Amended by** [the order of the programmes](2027-01-01-programme-order.md) (K517, K518): which days keep the colour, and what
+Today lists.
+
 ## 1. The problem
 
 Several programmes run at once, each with activities on its own days. To see what is due today, a

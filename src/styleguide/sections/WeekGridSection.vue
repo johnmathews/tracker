@@ -95,9 +95,9 @@ const otherRest = days.map((_, i) => i === 2)
  */
 const satRest = days.map((_, i) => i === 5)
 const todayRest = days.map((_, i) => i === TODAY || i === 5)
-/** Recommended days in each colour (K416): the same rows, the day after today and Saturday to do. */
+/** Planned days in each colour (K416): Monday, which is marked, the day after today and Saturday. */
 const RECOMMENDED = RECOMMENDED_COLOURS.filter((c) => c !== 'none')
-const recommendedFor = () => days.map((_, i) => i === 4 || i === 5)
+const recommendedFor = () => days.map((_, i) => i === 0 || i === 4 || i === 5)
 const OTHER_BORDERS = ['ink', 'violet', 'sand'] as const
 
 /** The grid's keys (WeekGrid card, Accessibility; src/composables/gridNav.ts). */
@@ -454,7 +454,7 @@ function stripAsk(by: number | null): void {
     <StateExample
       v-for="colour in RECOMMENDED"
       :key="colour"
-      :state="`${colour[0]!.toUpperCase()}${colour.slice(1).replace('-', ' ')}: Friday and Saturday are still to do, their empty boxes’ borders in the colour (K415). Saturday rests in Band, to show the colour on it; in the week a rest day has none.`"
+      :state="`${colour[0]!.toUpperCase()}${colour.slice(1).replace('-', ' ')}: Monday, Friday and Saturday are planned, their boxes’ borders in the colour, marked or not (K415). Saturday rests in Band, to show the colour on it; in the week a rest day has none.`"
       class="w-full"
     >
       <div
