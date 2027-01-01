@@ -138,7 +138,6 @@ test.describe('a laptop', () => {
   test('offers an order, which Use this order starts from Monday', async ({ page }) => {
     const { sent } = await openOrder(page, { has: 'offer' })
     await expect(names(page)).toHaveText(USUAL)
-    await expect(grip(page, 1)).toHaveCount(0)
     await page.getByRole('button', { name: 'Use this order' }).click()
     await expect(grip(page, 1)).toBeFocused()
     await expect(page.getByTestId('order-use')).toHaveCount(0)
@@ -149,29 +148,46 @@ test.describe('a laptop', () => {
 test.describe('a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
-  test('a finger drags a place by its grip, and the page stays where it is', async ({ page }) => {
-    const { sent } = await openOrder(page)
-    // Scrolled a little, so a finger going down could bring the page back.
-    await page.setViewportSize({ width: 390, height: 640 })
-    await page.evaluate(() => window.scrollTo(0, 40))
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40)
-    const [from, to] = [await middle(grip(page, 1)), await middle(grip(page, 2))]
-    const cdp = await page.context().newCDPSession(page)
-    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
-      cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: y === undefined ? [] : [{ x: from.x, y }],
-      })
-    await touch('touchStart', from.y)
-    for (let i = 1; i <= 8; i++) await touch('touchMove', from.y + ((to.y - from.y) * i) / 8)
-    await expect(tab(page).locator('[data-held]')).toHaveCount(1)
-    await touch('touchEnd')
-    await expect(names(page)).toHaveText(SWAPPED)
-    await settle(page)
-    expect(sent).toEqual([SWAP])
-    expect(await page.evaluate(() => window.scrollY)).toBe(40)
-  })
+  for (const has of ['order', 'offer'] as const)
+    test(`${has}: a finger drags a place by its grip, and the page stays where it is`, async ({
+      page,
+    }) => {
+      const { sent } = await openOrder(page, { has })
+      await expect(grip(page, 1)).toBeInViewport()
+      // Scrolled a little, so a finger going down could bring the page back.
+      await page.setViewportSize({ width: 390, height: 640 })
+      await page.evaluate(() => window.scrollTo(0, 40))
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(40)
+      const [from, to] = [await middle(grip(page, 1)), await middle(grip(page, 2))]
+      const cdp = await page.context().newCDPSession(page)
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', y?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: y === undefined ? [] : [{ x: from.x, y }],
+        })
+      await touch('touchStart', from.y)
+      for (let i = 1; i <= 8; i++) await touch('touchMove', from.y + ((to.y - from.y) * i) / 8)
+      await expect(tab(page).locator('[data-held]')).toHaveCount(1)
+      await touch('touchEnd')
+      await expect(names(page)).toHaveText(SWAPPED)
+      await settle(page)
+      // The offer is started first, from Monday, and the move is made on it.
+      const starts = { places: ['k', 'h', 'b', 'k', 'h', 'b', null], rev: null }
+      expect(sent).toEqual(has === 'order' ? [SWAP] : [starts, { ...SWAP, rev: 'o2' }])
+      expect(await page.evaluate(() => window.scrollY)).toBe(40)
+    })
 })
+
+for (const has of ['order', 'offer'] as const)
+  test(`${has}: a press held on a row selects none of its words`, async ({ page }) => {
+    await openOrder(page, { has })
+    await expect(names(page)).toHaveCount(7)
+    const selects = await tab(page)
+      .getByTestId('order-row')
+      .locator('span')
+      .evaluateAll((all) => all.map((el) => getComputedStyle(el).userSelect))
+    expect(new Set(selects)).toEqual(new Set(['none']))
+  })
 
 for (const has of ['order', 'offer', 'nothing'] as const)
   for (const theme of THEMES)

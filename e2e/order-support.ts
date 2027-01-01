@@ -166,7 +166,8 @@ export async function openOrder(
       if (failing) return route.fulfill({ status: 500, json: {} })
       if (body.rev !== (order?.rev ?? null))
         return route.fulfill({ status: 409, json: { error: 'conflict', order } })
-      order = orderOf(body.places, `o${++n}`)
+      // A first order's places are from Monday, and its rows from today, as the offer's are.
+      order = body.rev ? orderOf(body.places, `o${++n}`) : orderOf(USUAL, `o${++n}`, 2)
       return route.fulfill({ json: { order } })
     }
     return route.fulfill({ json: {} })

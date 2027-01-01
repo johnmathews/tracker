@@ -46,7 +46,7 @@ const ORDER_MOVED = 'The order changed on another device. This is the newest one
 const ORDER_NEW_DAY = 'A new day has started, so the order has moved on. Make your change again.'
 
 /** A mark sent just before had moved the places on from the ones on the page. */
-const ORDER_MOVED_ON = 'The order has moved on. Make your change again.'
+export const ORDER_MOVED_ON = 'The order has moved on. Make your change again.'
 
 /** Why the Programmes page couldn't load. */
 function loadText(error: ApiError): string {

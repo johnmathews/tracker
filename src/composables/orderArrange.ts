@@ -2,7 +2,7 @@ import { computed, nextTick, ref, shallowRef, watch, type Ref } from 'vue'
 import { useListArrange } from '@/composables/listArrange'
 import { arranged, placed, type OrderRow } from '@/lib/orderRows'
 import type { OrderPlace } from '@/lib/programmeOrder'
-import { useProgrammesStore } from '@/stores/programmes'
+import { ORDER_MOVED_ON, useProgrammesStore } from '@/stores/programmes'
 import { useSyncStore } from '@/stores/sync'
 
 export interface OrderArrangeOptions {
@@ -24,6 +24,7 @@ const samePlaces = (
  * The order of the programmes as the Order tab arranges it (docs/specs/2027-01-01-programme-order.md
  * §4): its places moved by their grips and picked by their names, each change shown at once and
  * saved once. One that can't be saved goes back to what the server has, and `message` says why.
+ * Before there is an order the places are the offer's, and the first change starts it.
  */
 export function useOrderArrange(o: OrderArrangeOptions) {
   const store = useProgrammesStore()
@@ -36,14 +37,16 @@ export function useOrderArrange(o: OrderArrangeOptions) {
   /** Why the last change wasn't saved. */
   const message = ref<{ tone: 'error' | 'info'; text: string } | null>(null)
   /** The changes still to send, oldest first. */
-  const waiting: Places[] = []
+  const waiting: (Places | null)[] = []
   const saving = ref(false)
 
   const rowElements = () => [
     ...(o.root.value?.querySelectorAll<HTMLElement>('[data-arrange-row]') ?? []),
   ]
+  /** The places of the order, none without one. */
+  const standing = () => sync.order?.rows ?? []
   /** The day the order was worked out on. */
-  const today = () => sync.order?.today ?? ''
+  const today = () => sync.order?.today ?? sync.today ?? ''
 
   /** What each key's place holds, or held: a row put back is named after the order has moved on. */
   const trackers = new Map<string, string | null>()
@@ -54,17 +57,18 @@ export function useOrderArrange(o: OrderArrangeOptions) {
   }
 
   /**
-   * Draw the server's order. A place keeps its key while the places stay as they are, so focus and a
-   * carried row stay on it. In another order they are new ones, which puts a carried row back.
+   * Draw the server's order, or the one it offers. A place keeps its key while the places stay as
+   * they are, so focus and a carried row stay on it. In another order they are new ones, which puts
+   * a carried row back.
    */
   function adopt(): void {
-    const from = sync.order?.rows ?? []
+    const from = (sync.order ?? sync.orderOffer)?.rows ?? []
     const same = [rows.value, given].find((was) => samePlaces(was, from))
     given = from.map((r, i) => ({ ...r, key: same?.[i]!.key ?? `p${++keys}` }))
     show(given)
   }
   watch(
-    () => sync.order,
+    () => [sync.order, sync.orderOffer],
     () => {
       // The answer to one change isn't drawn over the next, still to be saved.
       if (!saving.value) adopt()
@@ -91,16 +95,31 @@ export function useOrderArrange(o: OrderArrangeOptions) {
   )
 
   /**
-   * Save places, after any still being saved: each is made on the order the one before it left, and
-   * one that fails takes those after it with it.
+   * Start the offer as it is. Its places go from this week's Monday and its rows from today, so a
+   * change to the rows can only be made once it is the order. `ok` is whether the order then has
+   * the rows shown.
    */
-  async function save(places: Places): Promise<void> {
+  async function start(): ReturnType<typeof store.saveOrder> {
+    const offer = sync.orderOffer
+    if (sync.order || !offer) return { ok: true }
+    const res = await store.saveOrder([...offer.places])
+    if (!res.ok || samePlaces(standing(), offer.rows)) return res
+    return { ok: false, moved: true, message: ORDER_MOVED_ON }
+  }
+
+  /**
+   * Save places, after any still being saved: each is made on the order the one before it left, and
+   * one that fails takes those after it with it. The first starts the offer; null only does that.
+   */
+  async function save(places: Places | null): Promise<void> {
     waiting.push(places)
     if (saving.value) return
     saving.value = true
     message.value = null
     while (waiting.length) {
-      const res = await store.saveOrder(waiting.shift()!)
+      const next = waiting.shift() ?? null
+      const started = await start()
+      const res = started.ok && next ? await store.saveOrder(next) : started
       if (res.ok) continue
       waiting.length = 0
       message.value = { tone: res.moved ? 'info' : 'error', text: res.message }
@@ -142,5 +161,5 @@ export function useOrderArrange(o: OrderArrangeOptions) {
     arranged(rows.value, arrange.rows(), today(), arrange.carried.value !== null),
   )
 
-  return { rows: drawn, arrange, pick, save, saving, message }
+  return { rows: drawn, arrange, pick, useOffer: () => save(null), saving, message }
 }

@@ -276,8 +276,8 @@ and Add tracker's place on a phone's bar (K124). JOH-34 records what each one ch
   on the page and on a tile, and axe passes in both themes.
 - `programme-order.spec.ts`: the Order tab (K520). A drag, the keys and a pick each save once, and
   Escape puts a place back. It shows an order changed on another device, and goes back to the saved one
-  when a move can't be saved. Use this order starts the offer from Monday. A finger drags by the grip while the page
-  stays put, each grip and name has 44px, and the five tabs fit one line on a phone. axe passes in both themes.
+  when a move can't be saved. Use this order starts the offer from Monday, and so does a first move of it, before the move is saved.
+  A finger drags by the grip while the page stays put, a press held on a row selects no words, each grip and name has 44px, and the five tabs fit one line on a phone. axe passes in both themes.
 - `recommended-days.spec.ts`: recommended days (K415 to K417, K518). In both themes each of the seven
   colours draws the border of every planned day's box, past days too, at the plain box's weight and at
   3:1 or more on the page, computed in the test since axe doesn't measure an SVG's stroke; paper keeps

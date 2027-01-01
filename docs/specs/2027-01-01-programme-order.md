@@ -66,7 +66,8 @@ An activity's recommended days say which sessions it is in, so nothing new is se
 - A drag or the grip's keys move a row (RowGrip). Pressing a name picks a running programme or Rest. Each change saves at once.
 - A line under the list says when a programme's places don't match its goal: "Heavy Clubs has one session here. Its goal is
   two a week."
-- **Before there is an order,** the tab offers one made from the recommended days, and **Use this order** starts it. It
+- **Before there is an order,** the tab offers one made from the recommended days. It can be moved and picked at
+  once: the first change starts it, and **Use this order** starts it as it is (K523). It
   counts from this week's Monday, so what was done this week has its place. Until then everything stays on its weekdays.
 
 ## 5. Today

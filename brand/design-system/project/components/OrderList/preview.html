@@ -11,7 +11,7 @@
   .gap { height: var(--space-8); }
   .stage { max-width: 960px; }
   .phone { width: 358px; max-width: 100%; }
-  .order { display: grid; grid-template-columns: auto fit-content(380px) minmax(0, 1fr) auto; margin: 0; padding: 0; list-style: none; }
+  .order { -webkit-user-select: none; user-select: none; display: grid; grid-template-columns: auto fit-content(380px) minmax(0, 1fr) auto; margin: 0; padding: 0; list-style: none; }
   .order li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; min-height: 76px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .order li.up { position: relative; z-index: 1; margin: 0 -8px; padding-inline: 8px; border-color: transparent; border-radius: var(--radius-sm); outline: 1px solid var(--line); background: var(--panel); box-shadow: var(--shadow-overlay); }
   .grip { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 8px 0 -10px; padding: 0; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink-secondary); cursor: grab; touch-action: none; }
@@ -43,11 +43,6 @@
   .phone .acts { grid-column: 2 / -1; grid-row: 2; font-size: 16px; line-height: 22px; }
   .phone .when { grid-column: 3; grid-row: 1; padding-left: 12px; font-size: 16px; line-height: 22px; }
   .phone .bare .grip { grid-row: 1; }
-  .phone .offer { grid-template-columns: minmax(0, 1fr) auto; }
-  .phone .offer .pick { grid-column: 1; }
-  .phone .offer .acts { grid-column: 1 / -1; }
-  .phone .offer .when { grid-column: 2; }
-  .offer { grid-template-columns: fit-content(380px) minmax(0, 1fr) auto; }
   @media (max-width: 639px) { body { padding: var(--space-4); } .none { font-size: 18px; } }
 </style>
 </head>
@@ -107,12 +102,11 @@
       const up = state === 'up' && i === 1
       const grip = `<button type="button" class="grip" aria-label="Move ${name}" aria-pressed="${up}"${off}>${GRIP}</button>`
       const pick = `${DOWN}<select aria-label="Place ${i + 1}"${off}>${Object.entries(T).map(([k, [n]]) => `<option${k === p ? ' selected' : ''}>${n}</option>`).join('')}</select>`
-      const offer = state === 'offer'
-      return `<li class="${up ? 'up ' : ''}${p === 'R' ? 'bare' : ''}">${offer ? '' : grip}<span class="pick${p === 'R' ? ' rest' : ''}"${tint ? ` style="--t: var(--tracker-${tint})"` : ''}><span class="n">${name}</span>${offer ? '' : pick}</span><span class="acts">${acts[part]}</span><span class="when${when === 'Today' ? ' now' : ''}">${when}</span></li>`
+      return `<li class="${up ? 'up ' : ''}${p === 'R' ? 'bare' : ''}">${grip}<span class="pick${p === 'R' ? ' rest' : ''}"${tint ? ` style="--t: var(--tracker-${tint})"` : ''}><span class="n">${name}</span>${pick}</span><span class="acts">${acts[part]}</span><span class="when${when === 'Today' ? ' now' : ''}">${when}</span></li>`
     }
     stage.innerHTML =
       (SAID[state] ? `<p class="im" role="status">${INFO}<span>${SAID[state]}</span></p>` : '') +
-      `<ol class="order${state === 'offer' ? ' offer' : ''}" aria-label="Order">${places.map(row).join('')}</ol>` +
+      `<ol class="order" aria-label="Order">${places.map(row).join('')}</ol>` +
       (state === 'goals' ? '<p class="tell">Bodyweight has one session here. Its goal is two a week.</p><p class="tell">Heavy Clubs isn’t in the order.</p>' : '') +
       (state === 'offer' ? '<button type="button" class="btn">Use this order</button>' : '')
   }

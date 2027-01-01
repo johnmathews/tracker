@@ -268,6 +268,17 @@ def test_a_change_made_on_an_old_order_is_refused_with_the_new_one(
     assert order(client) == new
 
 
+def test_the_offer_started_as_it_is_has_the_rows_it_was_offered_with(
+    client: TestClient, clock: Clock, johns: Programmes
+) -> None:
+    """The app shows the offer's rows to change, and starts the offer before it saves the change."""
+    live_the_week(client, clock, johns)
+    offer = state(client)["orderOffer"]
+    r = put(client, offer["places"], None)
+    assert r.status_code == 200
+    assert r.json()["order"]["rows"] == offer["rows"]
+
+
 def test_a_first_order_made_twice_is_refused(client: TestClient, johns: Programmes) -> None:
     save(client, johns, "KHBKHB-")
     assert put(client, [None] * 7, None).json()["error"] == "conflict"

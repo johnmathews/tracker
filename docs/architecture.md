@@ -2630,6 +2630,8 @@ back.
 - **The order of the programmes.** `src/lib/programmeOrder.ts` checks and reads it: `plannedOn` says whether the order plans an
   activity on a day, or null when the activity keeps its recommended days, and `listsOn` gives Today's part of it, from the
   days ahead once the device is past the day it was sent. `saveOrder` in the programmes store sends a new one.
+  Before there is an order, `orderArrange.ts` sends the offer first and the change after it: the offer's places go from
+  Monday, and its rows from today (K523).
 - **The programmes store** (`src/stores/programmes.ts`) holds the library, the open overview's run
   (`run`) and each tracker's run as last read (`byTracker`). `loadPage` reads `/programmes` and
   `/state` for the Programmes page. `previewStart`, `start`, `loadRun`, `previewChange`,
@@ -2682,7 +2684,7 @@ back.
   `TrackerSection.vue` reads the run's week for each paused activity's sentence, which `TrackerRow.vue` shows in place
   of its boxes; `TrackerGrid.vue` puts a lock by a locked day's name, and `DayMark`'s `locked`
   keeps its box from pressing (K146). App.vue routes the two addresses (`src/lib/routes.ts`), and
-  the sidebar's Programmes library, or P, opens the page (K160, K373).
+  the sidebar's Programmes, or P, opens the page (K160, K373).
 - **A plain tracker's work** (K289, K291). `GET /api/trackers/{id}/work?weeks=8` (`trackerWork`
   in `src/lib/api.ts`) sends the same shape as a run's `work`, its weeks with no programme week;
   `total` is null when nothing in the tracker counts reps or kg. `src/stores/work.ts` reads it

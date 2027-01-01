@@ -89,6 +89,8 @@ function saves(): void {
     if (rev !== (now?.rev ?? null))
       return { status: 409, body: { error: 'conflict', order: now ?? null } }
     extra.order = orderOf(places, `o${++n}`)
+    // A first order's places are from Monday, and its rows from today: the offer's.
+    if (rev === null) extra.order = { ...(extra.order as ProgrammeOrder), rows: OFFER.rows }
     extra.orderOffer = undefined
     return { body: { order: extra.order } }
   }
@@ -498,11 +500,9 @@ describe('the lines under the list', () => {
 })
 
 describe('before there is an order', () => {
-  it('shows the one offered with nothing to move, and Use this order starts it from Monday', async () => {
+  it('shows the one offered, and Use this order starts it from Monday', async () => {
     await open({ orderOffer: OFFER })
     expect(names()).toEqual(USUAL)
-    expect(grips()).toEqual([])
-    expect(picks()).toEqual([])
     const use = wrapper.get<HTMLButtonElement>('[data-testid="order-use"]')
     expect(use.text()).toBe('Use this order')
     const answer = hold()
@@ -515,6 +515,67 @@ describe('before there is an order', () => {
     expect(wrapper.find('[data-testid="order-use"]').exists()).toBe(false)
     expect(grips()).toHaveLength(7)
     expect(document.activeElement).toBe(grips()[0]!.element)
+  })
+
+  const STARTS = { places: OFFER.places, rev: null }
+  const RESTED = { places: ['k', null, 'b', null, 'k', 'h', 'b'], rev: 'o2' }
+
+  it('has the grips and pickers at once: a first pick starts the offer, then changes it', async () => {
+    await open({ orderOffer: OFFER })
+    expect([grips().length, picks().length]).toEqual([7, 7])
+    await picks()[1]!.setValue('')
+    expect(names()[1]).toBe('Rest')
+    await flushPromises()
+    expect(sent()).toEqual([STARTS, RESTED])
+    expect(names()[1]).toBe('Rest')
+    expect(wrapper.find('[data-testid="order-use"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="order-message"]').exists()).toBe(false)
+  })
+
+  it('moves a place of the offer by the keys, and saves nothing until it is put down', async () => {
+    await open({ orderOffer: OFFER })
+    const key = (name: string) =>
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }),
+      )
+    grips()[0]!.element.focus()
+    key(' ')
+    key('ArrowDown')
+    await flushPromises()
+    expect(names().slice(0, 2)).toEqual(['Heavy Clubs', 'Kettlebells'])
+    expect(sent()).toEqual([])
+    key(' ')
+    await flushPromises()
+    expect(sent()).toEqual([STARTS, { places: ['h', 'k', 'b', null, 'k', 'h', 'b'], rev: 'o2' }])
+  })
+
+  it('goes back to the offer when a first change can’t be saved, and the next one starts it', async () => {
+    await open({ orderOffer: OFFER })
+    const save = routes['PUT /order']!
+    routes['PUT /order'] = { status: 500, body: {} }
+    await picks()[1]!.setValue('')
+    await flushPromises()
+    expect(names()).toEqual(USUAL)
+    expect(sent()).toEqual([STARTS])
+    expect(texts('order-message')[0]).toContain('nothing changed')
+    routes['PUT /order'] = save
+    await picks()[1]!.setValue('')
+    await flushPromises()
+    expect(sent()).toEqual([STARTS, STARTS, RESTED])
+  })
+
+  it('leaves the change out when the offer starts with other places than those shown', async () => {
+    await open({ orderOffer: OFFER })
+    routes['PUT /order'] = () => {
+      extra.order = orderOf(['b', 'k', null, 'b', 'k', 'h', 'h'], 'o2')
+      extra.orderOffer = undefined
+      return { body: { order: extra.order } }
+    }
+    await picks()[1]!.setValue('')
+    await flushPromises()
+    expect(sent()).toEqual([STARTS])
+    expect(names()[0]).toBe('Bodyweight')
+    expect(texts('order-message')).toEqual(['The order has moved on. Make your change again.'])
   })
 
   it('keeps the offer when it can’t be started, and says why', async () => {
@@ -571,11 +632,13 @@ describe('offline', () => {
     window.dispatchEvent(new Event('online'))
   })
 
-  it('can’t start the one offered', async () => {
+  it('can’t start or change the one offered', async () => {
     await open({ orderOffer: OFFER })
     window.dispatchEvent(new Event('offline'))
     await flushPromises()
     expect(wrapper.get<HTMLButtonElement>('[data-testid="order-use"]').element.disabled).toBe(true)
+    expect(grips().every((g) => g.element.disabled)).toBe(true)
+    expect(picks().every((p) => p.element.disabled)).toBe(true)
     window.dispatchEvent(new Event('online'))
   })
 })

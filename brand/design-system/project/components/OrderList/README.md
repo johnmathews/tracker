@@ -10,11 +10,12 @@ The order of the programmes: seven places that repeat, today's first, each moved
 - **The day** is "Today" in `ink` at 600, "Tomorrow", or "Sun 3 Jan". A place whose session was done out of turn says "Done Thu 31 Dec", and is passed over once.
 - **On a phone** the activities go under the name, and the day stands level with the name at the row's end.
 - **A drag** is the RowGrip card's: after 4px the row lifts onto `panel` with a 1px `line` edge, `radius-sm` and the overlay shadow. It keeps to the list, and the others make room (160ms). Let go, it is saved. Near the window's top or foot the page scrolls under it.
+- **A press held on a row** selects none of its words: a phone would otherwise start picking text (K523).
 - **Saving:** every finished move or pick is saved once, and the list shows it at once. The days are dealt out again in the new order. Moves made while one is being saved are sent after it, in turn.
 - **Under the list,** in `ink` at the page's text size, one line for each programme it is true of:
   - "Heavy Clubs has one session here. Its goal is two a week." when its places don't match its goal.
   - "Heavy Clubs isn’t in the order." when it has no place.
-- **Before there is an order,** the rows show the one offered, with no grips and no pickers, and **Use this order** (Button, primary) under them starts it.
+- **Before there is an order,** the rows show the one offered, with the same grips and pickers. The first move or pick saves the offer and the change to it. **Use this order** (Button, primary) under them starts it as it is (K523).
 - **With no programme running** there is one line and no control: "No programme is running. Start one from the Library."
 
 ## States
@@ -23,7 +24,7 @@ The order of the programmes: seven places that repeat, today's first, each moved
 | --- | --- |
 | An order | seven rows, each with its grip and picker |
 | Carried | the row lifted on `panel`, its grip pressed |
-| Offered | the same rows without grips or pickers, then Use this order |
+| Offered | the same rows, then Use this order |
 | Being started | Use this order with `aria-busy="true"` |
 | A save that failed | the order as the server has it, and why in an InlineMessage (error) over the list |
 | Changed on another device | the newer order, and over it an InlineMessage (info): "The order changed on another device. This is the newest one." |
