@@ -39,7 +39,7 @@ const Page = defineComponent({
               ),
             ]),
             h(SidebarGroup, { label: 'Trackers' }, () => [
-              h(SidebarItem, { href: '#/programmes', keys: 'P' }, () => 'Programmes library'),
+              h(SidebarItem, { href: '#/programmes', keys: 'P' }, () => 'Programmes'),
             ]),
           ],
           foot: () =>

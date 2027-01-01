@@ -502,7 +502,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
       ['Strength', ['Add exercise', 'Edit tracker', 'Ask', 'Progress']],
       [
         'Manage trackers',
-        ['New tracker', 'Customise trackers', 'Programmes library', 'Delete tracker Strength'],
+        ['New tracker', 'Customise trackers', 'Programmes', 'Delete tracker Strength'],
       ],
       ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
@@ -656,7 +656,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     await flushPromises()
     expect(await openSidebar('band')).toEqual([
       ['Today', ['Ask']],
-      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes library']],
+      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes']],
       ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
   })
@@ -669,7 +669,7 @@ describe('The sidebar (K369, mockup 261221-sidebar)', () => {
     const groups = await openSidebar('band')
     expect(groups).toEqual([
       ['Go to', ['Ask']],
-      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes library']],
+      ['Manage trackers', ['New tracker', 'Customise trackers', 'Programmes']],
       ['(You)', ['Print…', 'Settings', 'Profile']],
     ])
     expect(sidebar()!.querySelector('[data-slot="sidebar-place"]')).toBeNull()

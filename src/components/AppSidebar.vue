@@ -185,7 +185,7 @@ useShortcuts(() => ({
   The sidebar (K369, mockup 261221-sidebar): Menu at the week band's start, or Edit plan's line's,
   opens it over the week. Three groups (John, 2026-12-22, K375): the tracker on show, under its
   name (Add exercise, or a programme's Add activity, K511; Edit tracker, or a programme's Edit programme, K512, or Finish editing; Ask, Progress); "Manage trackers" (New tracker,
-  Customise trackers, Programmes library, Delete tracker, for the one on show); and the person, pinned to the foot with
+  Customise trackers, Programmes, Delete tracker, for the one on show); and the person, pinned to the foot with
   no heading on screen ("You" for a screen reader, K372): Print…, Settings, Profile, last.
   Picking an item closes it. Ask shows only once the API answers questions; Add on every
   tracker but a programme's that has ended; Progress only for a tracker with a Work page, and
@@ -195,7 +195,7 @@ useShortcuts(() => ({
   which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
   short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
   On every other page (`page`, K398) it leaves out what acts on a tracker and Print…: "Go to" (Home,
-  Ask), "Manage trackers" (New tracker, Customise trackers, Programmes library) and the foot, the page's own item on
+  Ask), "Manage trackers" (New tracker, Customise trackers, Programmes) and the foot, the page's own item on
   the tile. On Today the first group is "Today", with Ask in it, or only its place while Ask is off.
   Manage trackers is at the same height on every screen (K441, mockup 261229-sidebar-steady).
 -->
@@ -278,7 +278,7 @@ useShortcuts(() => ({
         :current="page === 'programmes'"
         data-testid="sidebar-programmes"
         @select="pick"
-        ><template #icon><LibraryBig /></template>Programmes library</SidebarItem
+        ><template #icon><LibraryBig /></template>Programmes</SidebarItem
       >
       <SidebarItem
         v-if="here"

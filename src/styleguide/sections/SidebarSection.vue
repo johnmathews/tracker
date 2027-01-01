@@ -33,7 +33,7 @@ function openAs(screen: 'tracker' | 'today' | 'programme') {
 
 <!-- The app's sidebar (components/Sidebar/preview.html) behind Menu, as on the week band: the
      tracker's group under its name, Manage trackers, and the person's at the foot with no heading
-     on screen ("You" for a screen reader, K372). P is on Programmes library and Print… has no key
+     on screen ("You" for a screen reader, K372). P is on Programmes and Print… has no key
      (K373). The second Menu opens it as on Today: the first group keeps four items' height
      (`rows`) and SidebarRest stands in for Delete tracker, so Manage trackers is at the same
      height in both (K441). The third opens it as on a programme (K511, K512). Press Menu to open it; M inside it, Close, Escape, the scrim or any
@@ -122,7 +122,7 @@ function openAs(screen: 'tracker' | 'today' | 'programme') {
         ><template #icon><Palette /></template>Customise trackers</SidebarItem
       >
       <SidebarItem keys="P" @select="open = false"
-        ><template #icon><LibraryBig /></template>Programmes library</SidebarItem
+        ><template #icon><LibraryBig /></template>Programmes</SidebarItem
       >
       <SidebarItem v-if="!today" keys="D" @select="open = false"
         ><template #icon><Trash2 /></template>Delete tracker</SidebarItem

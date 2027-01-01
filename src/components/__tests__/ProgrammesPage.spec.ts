@@ -555,7 +555,7 @@ describe('the sidebar’s way in', () => {
     await settle()
     await openSidebar()
     const item = sidebarItem('sidebar-programmes')!
-    expect(item.textContent).toContain('Programmes library')
+    expect(item.textContent).toContain('Programmes')
     item.click()
     await settle()
     expect(location.hash).toBe('#/programmes')

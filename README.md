@@ -139,7 +139,7 @@
   Tuesday stay at 12. The week view's chip then reads "3 × 12 → 15 from Wed".
 - **Menu** (three lines) at the left of the week's line opens the **sidebar** from the left, over
   the page. On the week it has three groups: the tracker on show's (Add exercise, Edit tracker, Ask,
-  Progress; on a programme Add activity, Edit programme, Ask, Programme), **Manage trackers** (New tracker, Customise trackers, Programmes library, Delete tracker), and yours at its
+  Progress; on a programme Add activity, Edit programme, Ask, Programme), **Manage trackers** (New tracker, Customise trackers, Programmes, Delete tracker), and yours at its
   foot (Print…, Settings, Profile). On Today the first group has Ask alone, and on every other page **Home** and Ask;
   what acts on a tracker is left out there. Manage trackers is at the same height on every screen. **M** or **Q** opens and closes it, and **?** lists every
   keyboard shortcut: **C** for Ask, **T** for a new tracker, **R** to customise them, **D** to remove the tracker on show and

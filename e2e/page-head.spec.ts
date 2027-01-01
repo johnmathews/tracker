@@ -143,7 +143,7 @@ test.describe('on a laptop', () => {
     await expect(title(page)).toHaveText('Programmes')
     await page.keyboard.press('m')
     await expect(sidebar(page)).toBeVisible()
-    await expect(sidebar(page).locator('[aria-current="page"]')).toHaveText(/Programmes library/)
+    await expect(sidebar(page).locator('[aria-current="page"]')).toHaveText(/Programmes/)
     await settle(page)
     await page.keyboard.press('m')
     await expect(sidebar(page)).toHaveCount(0)

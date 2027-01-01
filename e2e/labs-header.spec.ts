@@ -189,7 +189,7 @@ for (const { width, height } of [
         'Progress',
         /^New tracker/,
         /^Customise trackers/,
-        /^Programmes library/,
+        /^Programmes/,
         /^Delete tracker/,
         /^Print…/,
         /^Settings/,
