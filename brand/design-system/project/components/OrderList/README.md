@@ -15,7 +15,7 @@ The order of the programmes: seven places that repeat, today's first, each moved
 - **Under the list,** in `ink` at the page's text size, one line for each programme it is true of:
   - "Heavy Clubs has one session here. Its goal is two a week." when its places don't match its goal.
   - "Heavy Clubs isn’t in the order." when it has no place.
-- **Before there is an order,** the rows show the one offered, with the same grips and pickers. The first move or pick saves the offer and the change to it. **Use this order** (Button, primary) under them starts it as it is (K523).
+- **Before there is an order,** the rows show the one offered, with the same grips and pickers. The first move or pick saves the offer and the change to it. An InlineMessage over the list says when only the offer was saved ("The order has started, but your change wasn’t saved. Make it again."), or when the order had moved on by then ("The order has moved on. Make your change again."). **Use this order** (Button, primary) under them starts it as it is (K523).
 - **With no programme running** there is one line and no control: "No programme is running. Start one from the Library."
 
 ## States

@@ -280,11 +280,12 @@ export const useSyncStore = defineStore('sync', () => {
 
   /**
    * The server works the order out from the marks, rest days and recommended days it has, so a
-   * programme's write sent to it may have moved the order: read it again once the marking pauses.
+   * programme's write sent to it may have moved the order, or its offer: read it again once the
+   * marking pauses.
    */
   function orderMayMove(op: Queued): boolean {
     return (
-      order.value !== null &&
+      (order.value !== null || orderOffer.value !== null) &&
       (op.kind === 'tick' || op.kind === 'rest' || op.kind === 'details') &&
       Object.hasOwn(runs.value, op.section)
     )

@@ -30,7 +30,7 @@ The Programmes page: the programmes running now, the order they take turns in, t
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | Started, a run running           | "**Week 4 of 8.** Started Mon 23 Nov. Ends Sun 17 Jan." (`data-state="running"`)                                                              |
 | Started, a run paused            | "**Week 3 of 9.** Paused since Mon 7 Dec. A cold." (`data-state="paused"`)                                                                    |
-| Order                            | The OrderList card: seven places, each with its grip, or the order offered                                                                    |
+| Order                            | The OrderList card: seven places, each with its grip; before there is an order, the ones offered, with Use this order under them                                                                    |
 | Library                          | Each programme with its actions: Preview and start, Edit, Duplicate, Remove                                                                   |
 | Library, empty                   | "The library is empty. Build one, or add one on the Add tab."                                                                                 |
 | A programme opened to start      | The ink frame with the fields, the preview and Cancel and Start programme; its own actions hidden                                             |

@@ -5,7 +5,7 @@
 > How the running programmes take turns through the days, what happens when a day is missed, and what
 > Today and the week show because of it. It is the authority for the build.
 
-**Status:** approved by John on 2027-01-01 ("approved, plan it and build it") and built as K513 to K521
+**Status:** approved by John on 2027-01-01 ("approved, plan it and build it") and built as K513 to K521, and amended by K523
 ([decisions.md](../decisions.md)). John's picks are on the mockup
 [`270101-programme-order`](../../brand/design-system/mockups/270101-programme-order/README.md): 1 A and 2 A, 2027-01-01.
 

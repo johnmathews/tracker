@@ -84,12 +84,16 @@ function moveOf(key: string): { transform: string } | undefined {
   return dy ? { transform: `translateY(${dy}px)` } : undefined
 }
 
-/** Start the order offered as it is. Its button goes with it, so focus goes on to the first grip. */
+/**
+ * Start the order offered as it is. Its button goes with it, and focus left on it goes on to the
+ * first grip.
+ */
 async function useOffer(): Promise<void> {
   if (saving.value) return
   await order.useOffer()
   await nextTick()
-  if (own.value) list.value?.querySelector<HTMLElement>('[data-slot="row-grip"]')?.focus()
+  if (own.value && document.activeElement === document.body)
+    list.value?.querySelector<HTMLElement>('[data-slot="row-grip"]')?.focus()
 }
 </script>
 

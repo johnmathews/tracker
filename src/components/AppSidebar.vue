@@ -191,7 +191,7 @@ useShortcuts(() => ({
   tracker but a programme's that has ended; Progress only for a tracker with a Work page, and
   Programme for a programme's. Full screen has no item: F still works. The keys stay, each shown
   at its item's end: A, E, C on Ask, T on New tracker, R on Customise trackers, D on Delete tracker (K383), P on Programmes
-  library (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
+  (K178) and S; Print… has none, ⌘P is the browser's. Each works with the sidebar open,
   which closes first; M or Q opens and closes it (K372, K376), and ? lists them all (K383). On a
   short screen each tracker's line has its own Menu, which opens the sidebar for that tracker (K374).
   On every other page (`page`, K398) it leaves out what acts on a tracker and Print…: "Go to" (Home,

@@ -209,6 +209,15 @@ describe('a programme’s marks', () => {
     expect(sync.order?.rev).toBe('o4')
   })
 
+  it('reads the offer again too, once a programme’s mark is sent', async () => {
+    serve({ orderOffer: OFFER })
+    await start()
+    const before = reads()
+    await mark('k', 'swing', 4)
+    await vi.advanceTimersByTimeAsync(ORDER_DELAY * 2)
+    expect(reads()).toBe(before + 1)
+  })
+
   it('reads nothing more for a tracker that isn’t a programme, or without an order', async () => {
     const { extra } = serve({ order: fridayOrder() })
     const sync = await start()
@@ -276,6 +285,18 @@ describe('saving an order', () => {
     routes['PUT /order'] = 'offline'
     expect(await store.saveOrder(PLACES)).toMatchObject({ ok: false, moved: false })
     expect(sync.order?.rev).toBe('o1')
+  })
+
+  it('reads the order again when a save had no answer: it may have been saved', async () => {
+    const { routes, extra, sync, store } = await signedIn({ orderOffer: OFFER })
+    routes['PUT /order'] = () => {
+      extra.order = changed('o2')
+      extra.orderOffer = undefined
+      return 'offline'
+    }
+    expect(await store.saveOrder(PLACES)).toMatchObject({ ok: false, moved: false })
+    await flushPromises()
+    expect([sync.order?.rev, sync.orderOffer]).toEqual(['o2', null])
   })
 
   it('isn’t undone by a read sent before the save', async () => {

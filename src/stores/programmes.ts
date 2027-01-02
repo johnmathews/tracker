@@ -45,7 +45,10 @@ const ORDER_MOVED = 'The order changed on another device. This is the newest one
 /** An order arranged on a page from before midnight: its first place was yesterday's. */
 const ORDER_NEW_DAY = 'A new day has started, so the order has moved on. Make your change again.'
 
-/** A mark sent just before had moved the places on from the ones on the page. */
+/**
+ * The places had moved on from the ones on the page: by a mark sent just before, or as the offer
+ * started.
+ */
 export const ORDER_MOVED_ON = 'The order has moved on. Make your change again.'
 
 /** Why the Programmes page couldn't load. */
@@ -396,6 +399,8 @@ export const useProgrammesStore = defineStore('programmes', () => {
       const message = day && sync.order?.today !== day ? ORDER_NEW_DAY : ORDER_MOVED
       return { ok: false, moved: true, message }
     }
+    // No answer doesn't mean it wasn't saved: see what the server has.
+    if (res.error.kind === 'offline') void sync.refresh()
     return { ok: false, moved: false, message: failureText(res.error) }
   }
 

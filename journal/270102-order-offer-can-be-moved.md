@@ -28,3 +28,14 @@ it is now, had no save from it: there, a finger drag is tested only in Chromium.
 
 - Use this order stays at the foot, for taking the offer as it is.
 - Dragging a row by its name: a finger on the row still scrolls the page.
+
+## 4. Found by the review after the release
+
+The code review and docs audit ran after the push, not before it. Each of these has a test that failed first.
+
+- **Confirmed by tracing:** when the offer was saved and the change to it wasn't, the page said nothing had changed. It says
+  now that the order has started.
+- Use this order could ask for a change to be made again when there was none.
+- Focus jumped to the first row when Use this order finished, and put down a row picked up meanwhile.
+- A save with no answer may have been saved, so the order is read again.
+- A programme's mark makes the app read the offer again, as it does the order.

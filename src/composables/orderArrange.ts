@@ -14,6 +14,11 @@ export interface OrderArrangeOptions {
   reduced: () => boolean
 }
 
+/** The offer was saved, and the change to it wasn't. */
+const STARTED_ONLY = 'The order has started, but your change wasn’t saved. Make it again.'
+/** The offer was accepted as it was, with no change to make again, and had moved on by then. */
+const STARTED_MOVED = 'The order has moved on. This is the newest one.'
+
 type Places = (string | null)[]
 const samePlaces = (
   a: readonly Pick<OrderPlace, 'tracker'>[],
@@ -118,11 +123,15 @@ export function useOrderArrange(o: OrderArrangeOptions) {
     message.value = null
     while (waiting.length) {
       const next = waiting.shift() ?? null
+      const offered = !sync.order
       const started = await start()
       const res = started.ok && next ? await store.saveOrder(next) : started
       if (res.ok) continue
       waiting.length = 0
-      message.value = { tone: res.moved ? 'info' : 'error', text: res.message }
+      let text = res.message
+      if (!next && text === ORDER_MOVED_ON) text = STARTED_MOVED
+      else if (offered && started.ok && !res.moved) text = STARTED_ONLY
+      message.value = { tone: res.moved ? 'info' : 'error', text }
     }
     saving.value = false
     adopt()

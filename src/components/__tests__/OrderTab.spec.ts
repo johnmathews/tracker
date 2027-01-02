@@ -578,6 +578,62 @@ describe('before there is an order', () => {
     expect(texts('order-message')).toEqual(['The order has moved on. Make your change again.'])
   })
 
+  it('says the order has started when only the change to it couldn’t be saved', async () => {
+    await open({ orderOffer: OFFER })
+    const save = routes['PUT /order'] as (body: unknown) => { body: unknown }
+    routes['PUT /order'] = (body) =>
+      (body as { rev: string | null }).rev === null ? save(body) : { status: 500, body: {} }
+    await picks()[1]!.setValue('')
+    await flushPromises()
+    expect(sent()).toEqual([STARTS, RESTED])
+    expect(names()).toEqual(USUAL)
+    expect(wrapper.find('[data-testid="order-use"]').exists()).toBe(false)
+    expect(texts('order-message')).toEqual([
+      'The order has started, but your change wasn’t saved. Make it again.',
+    ])
+    // It is an order now: a second failure changed nothing.
+    await picks()[1]!.setValue('')
+    await flushPromises()
+    expect(texts('order-message')[0]).toContain('nothing changed')
+  })
+
+  it('makes two quick changes to the offer one after the other', async () => {
+    await open({ orderOffer: OFFER })
+    const answer = hold()
+    await picks()[1]!.setValue('')
+    await picks()[2]!.setValue('')
+    answer()
+    await flushPromises()
+    expect(sent()).toEqual([
+      STARTS,
+      RESTED,
+      { places: ['k', null, null, null, 'k', 'h', 'b'], rev: 'o3' },
+    ])
+  })
+
+  it('asks for no change again when Use this order starts other places than those shown', async () => {
+    await open({ orderOffer: OFFER })
+    routes['PUT /order'] = () => {
+      extra.order = orderOf(['b', 'k', null, 'b', 'k', 'h', 'h'], 'o2')
+      extra.orderOffer = undefined
+      return { body: { order: extra.order } }
+    }
+    await wrapper.get('[data-testid="order-use"]').trigger('click')
+    await flushPromises()
+    expect(names()[0]).toBe('Bodyweight')
+    expect(texts('order-message')).toEqual(['The order has moved on. This is the newest one.'])
+  })
+
+  it('leaves focus where it went while Use this order was saving', async () => {
+    await open({ orderOffer: OFFER })
+    const answer = hold()
+    await wrapper.get('[data-testid="order-use"]').trigger('click')
+    grips()[3]!.element.focus()
+    answer()
+    await flushPromises()
+    expect(document.activeElement).toBe(grips()[3]!.element)
+  })
+
   it('keeps the offer when it can’t be started, and says why', async () => {
     await open({ orderOffer: OFFER })
     routes['PUT /order'] = { status: 500, body: {} }
